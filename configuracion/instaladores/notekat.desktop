@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Glosala
+Name=Notekat
 Comment=Markdown notes and connected ideas
 Comment[es]=Notas Markdown e ideas conectadas
-Exec=glosala
-Icon=glosala
+Exec=notekat
+Icon=notekat
 Terminal=false
 Categories=Office;Utility;TextEditor;
 StartupWMClass=app.glosala.glosala

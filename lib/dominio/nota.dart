@@ -148,7 +148,7 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
         ? parts.sublist(1).join('|').trim()
         : destino;
     final element = md.Element.text('a', label);
-    element.attributes['href'] = 'glosala:${Uri.encodeComponent(destino)}';
+    element.attributes['href'] = 'notekat:${Uri.encodeComponent(destino)}';
     parser.addNode(element);
     return true;
   }

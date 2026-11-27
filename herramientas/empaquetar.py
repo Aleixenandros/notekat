@@ -17,7 +17,7 @@ TEMPORAL = RAIZ / 'build/instaladores'
 RUTAS = {
     'linux': 'build/linux/x64/release/bundle',
     'windows': 'build/windows/x64/runner/Release',
-    'macos': 'build/macos/Build/Products/Release/glosala.app',
+    'macos': 'build/macos/Build/Products/Release/notekat.app',
     'ios': 'build/ios/iphoneos/Runner.app',
     'web': 'build/web',
     'android': 'build/app/outputs/flutter-apk/app-release.apk',
@@ -55,16 +55,16 @@ def zip_portable(origen, destino, extras=None):
 def linux(origen, numero):
     trabajo = preparar('linux')
     raiz = trabajo / 'raiz'
-    aplicacion = raiz / 'opt/glosala'
+    aplicacion = raiz / 'opt/notekat'
     shutil.copytree(origen, aplicacion, symlinks=True)
-    lanzador = raiz / 'usr/bin/glosala'
+    lanzador = raiz / 'usr/bin/notekat'
     lanzador.parent.mkdir(parents=True)
-    lanzador.write_text('#!/bin/sh\nexec /opt/glosala/glosala "$@"\n')
+    lanzador.write_text('#!/bin/sh\nexec /opt/notekat/notekat "$@"\n')
     lanzador.chmod(0o755)
     escritorio = raiz / 'usr/share/applications/app.glosala.glosala.desktop'
     escritorio.parent.mkdir(parents=True)
-    shutil.copy2(RAIZ / 'configuracion/instaladores/glosala.desktop', escritorio)
-    icono = raiz / 'usr/share/icons/hicolor/512x512/apps/glosala.png'
+    shutil.copy2(RAIZ / 'configuracion/instaladores/notekat.desktop', escritorio)
+    icono = raiz / 'usr/share/icons/hicolor/512x512/apps/notekat.png'
     icono.parent.mkdir(parents=True)
     shutil.copy2(RAIZ / 'web/icons/Icon-512.png', icono)
     ejecutar('desktop-file-validate', escritorio)
@@ -74,9 +74,9 @@ def linux(origen, numero):
     debian = trabajo / 'debian'
     debian.mkdir()
     (debian / 'control').write_text(
-        'Source: glosala\nSection: utils\nPriority: optional\n'
+        'Source: notekat\nSection: utils\nPriority: optional\n'
         'Maintainer: Aleixenandros <Aleixenandros@users.noreply.github.com>\n\n'
-        'Package: glosala\nArchitecture: amd64\nDescription: Notas Markdown\n')
+        'Package: notekat\nArchitecture: amd64\nDescription: Notas Markdown\n')
     binarios = []
     for archivo in aplicacion.rglob('*'):
         if archivo.is_file() and not archivo.is_symlink():
@@ -96,15 +96,16 @@ def linux(origen, numero):
     control.mkdir()
     tamano = sum(a.stat().st_size for a in raiz.rglob('*') if a.is_file()) // 1024 + 1
     (control / 'control').write_text(
-        f'Package: glosala\nVersion: {numero}\nArchitecture: amd64\n'
+        f'Package: notekat\nVersion: {numero}\nArchitecture: amd64\n'
+        'Replaces: glosala\nConflicts: glosala\n'
         'Section: utils\nPriority: optional\n'
         'Maintainer: Aleixenandros <Aleixenandros@users.noreply.github.com>\n'
         f'Installed-Size: {tamano}\nDepends: {dependencias}, libmpv2\n'
-        'Homepage: https://github.com/Aleixenandros/glosala\n'
+        'Homepage: https://github.com/Aleixenandros/notekat\n'
         'Description: Notas Markdown e ideas conectadas\n'
         ' Editor local con tareas, adjuntos y sincronizacion WebDAV.\n')
     ejecutar('dpkg-deb', '--build', '--root-owner-group', raiz,
-             SALIDA / f'glosala_{numero}_amd64.deb')
+             SALIDA / f'notekat_{numero}_amd64.deb')
     shutil.rmtree(control)
 
     # Excluir las bibliotecas privadas; conservar requisitos de símbolos del sistema.
@@ -113,28 +114,29 @@ def linux(origen, numero):
         datos = ejecutar('readelf', '-d', binario, capture_output=True, text=True).stdout
         privadas.update(re.findall(r'\(SONAME\).*\[(.+?)\]', datos))
     patron = '^(' + '|'.join(re.escape(n) for n in sorted(privadas)) + r')(\(.*\))?$'
-    especificacion = trabajo / 'glosala.spec'
+    especificacion = trabajo / 'notekat.spec'
     especificacion.write_text(
         '%global debug_package %{nil}\n%global __os_install_post %{nil}\n'
         '%global _build_id_links none\n'
         f'%global __requires_exclude {patron}\n'
-        '%global __provides_exclude_from ^/opt/glosala/.*$\n'
-        f'Name: glosala\nVersion: {numero}\nRelease: 1\n'
+        '%global __provides_exclude_from ^/opt/notekat/.*$\n'
+        f'Name: notekat\nVersion: {numero}\nRelease: 1\n'
+        f'Obsoletes: glosala < {numero}\nProvides: glosala = {numero}\n'
         'Summary: Notas Markdown e ideas conectadas\nLicense: Proprietary\n'
-        'URL: https://github.com/Aleixenandros/glosala\nBuildArch: x86_64\n'
+        'URL: https://github.com/Aleixenandros/notekat\nBuildArch: x86_64\n'
         'Requires: libmpv.so.2()(64bit)\n'
         '\n%description\nEditor local con tareas, adjuntos y sincronizacion WebDAV.\n'
         f'\n%install\nmkdir -p "%{{buildroot}}"\ncp -a "{raiz}/." "%{{buildroot}}/"\n'
-        '\n%files\n%defattr(-,root,root,-)\n/opt/glosala\n/usr/bin/glosala\n'
+        '\n%files\n%defattr(-,root,root,-)\n/opt/notekat\n/usr/bin/notekat\n'
         '/usr/share/applications/app.glosala.glosala.desktop\n'
-        '/usr/share/icons/hicolor/512x512/apps/glosala.png\n')
+        '/usr/share/icons/hicolor/512x512/apps/notekat.png\n')
     ejecutar('rpmbuild', '-bb', '--define', f'_topdir {trabajo / "rpm"}', especificacion)
     paquetes = list((trabajo / 'rpm/RPMS').rglob('*.rpm'))
     if len(paquetes) != 1:
         raise RuntimeError('No se ha generado un único paquete RPM.')
     shutil.copy2(paquetes[0], SALIDA / paquetes[0].name)
-    with tarfile.open(SALIDA / 'glosala-linux.tar.gz', 'w:gz') as archivo:
-        archivo.add(origen, arcname='glosala')
+    with tarfile.open(SALIDA / 'notekat-linux.tar.gz', 'w:gz') as archivo:
+        archivo.add(origen, arcname='notekat')
 
 
 def identificador(prefijo, ruta):
@@ -151,18 +153,18 @@ def generar_msi(origen, numero, destino):
         return ET.SubElement(padre, f'{{{espacio}}}{nombre}', atributos)
 
     raiz = ET.Element(f'{{{espacio}}}Wix')
-    paquete = nodo(raiz, 'Package', Name='Glosala', Manufacturer='Aleixenandros',
+    paquete = nodo(raiz, 'Package', Name='Notekat', Manufacturer='Aleixenandros',
                    Version=numero, Language='1034', UpgradeCode=str(ID_PRODUCTO),
                    ProductCode=str(uuid.uuid5(ID_PRODUCTO, numero)), Scope='perMachine')
-    nodo(paquete, 'MajorUpgrade', DowngradeErrorMessage='Ya hay una versión más reciente de Glosala instalada.')
+    nodo(paquete, 'MajorUpgrade', DowngradeErrorMessage='Ya hay una versión más reciente de Notekat instalada.')
     nodo(paquete, 'MediaTemplate', EmbedCab='yes')
-    nodo(paquete, 'Launch', Condition='VersionNT64', Message='Glosala requiere Windows de 64 bits.')
+    nodo(paquete, 'Launch', Condition='VersionNT64', Message='Notekat requiere Windows de 64 bits.')
     icono = RAIZ / 'windows/runner/resources/app_icon.ico'
-    nodo(paquete, 'Icon', Id='IconoGlosala', SourceFile=str(icono))
-    nodo(paquete, 'Property', Id='ARPPRODUCTICON', Value='IconoGlosala')
-    nodo(paquete, 'Property', Id='ARPURLINFOABOUT', Value='https://github.com/Aleixenandros/glosala')
+    nodo(paquete, 'Icon', Id='IconoNotekat', SourceFile=str(icono))
+    nodo(paquete, 'Property', Id='ARPPRODUCTICON', Value='IconoNotekat')
+    nodo(paquete, 'Property', Id='ARPURLINFOABOUT', Value='https://github.com/Aleixenandros/notekat')
     carpeta = nodo(paquete, 'StandardDirectory', Id='ProgramFiles64Folder')
-    aplicacion = nodo(carpeta, 'Directory', Id='INSTALLFOLDER', Name='Glosala')
+    aplicacion = nodo(carpeta, 'Directory', Id='INSTALLFOLDER', Name='Notekat')
     directorios = {'.': aplicacion}
     componentes = []
     for ruta in sorted(origen.rglob('*')):
@@ -175,15 +177,15 @@ def generar_msi(origen, numero, destino):
             componente = identificador('C', clave)
             componentes.append(componente)
             contenedor = nodo(padre, 'Component', Id=componente,
-                              Guid=str(uuid.uuid5(ID_PRODUCTO, 'archivo:' + clave)), Bitness='always64')
+                              Guid=str(uuid.uuid5(ID_PRODUCTO, 'notekat:archivo:' + clave)), Bitness='always64')
             archivo = nodo(contenedor, 'File', Id=identificador('F', clave), Source=str(ruta), KeyPath='yes')
-            if clave == 'glosala.exe':
-                nodo(archivo, 'Shortcut', Id='AbrirGlosala', Name='Glosala', Advertise='yes',
-                     Directory='MenuGlosala', WorkingDirectory='INSTALLFOLDER', Icon='IconoGlosala')
-                nodo(contenedor, 'RemoveFolder', Id='QuitarMenuGlosala', Directory='MenuGlosala', On='uninstall')
+            if clave == 'notekat.exe':
+                nodo(archivo, 'Shortcut', Id='AbrirNotekat', Name='Notekat', Advertise='yes',
+                     Directory='MenuNotekat', WorkingDirectory='INSTALLFOLDER', Icon='IconoNotekat')
+                nodo(contenedor, 'RemoveFolder', Id='QuitarMenuNotekat', Directory='MenuNotekat', On='uninstall')
     inicio = nodo(paquete, 'StandardDirectory', Id='ProgramMenuFolder')
-    nodo(inicio, 'Directory', Id='MenuGlosala', Name='Glosala')
-    funcion = nodo(paquete, 'Feature', Id='AplicacionCompleta', Title='Glosala', Level='1')
+    nodo(inicio, 'Directory', Id='MenuNotekat', Name='Notekat')
+    funcion = nodo(paquete, 'Feature', Id='AplicacionCompleta', Title='Notekat', Level='1')
     for componente in componentes:
         nodo(funcion, 'ComponentRef', Id=componente)
     ET.SubElement(paquete, f'{{{ui}}}WixUI', {'Id': 'WixUI_InstallDir', 'InstallDirectory': 'INSTALLFOLDER'})
@@ -200,17 +202,17 @@ def generar_msi(origen, numero, destino):
 def windows(origen, numero):
     trabajo = preparar('windows')
     # Runtime oficial junto al ejecutable: también funciona el MSI independiente.
-    runtime = Path(os.environ['GLOSALA_VC_REDIST'])
+    runtime = Path(os.environ['NOTEKAT_VC_REDIST'])
     if not (runtime / 'vcruntime140.dll').is_file():
         raise RuntimeError('No se ha localizado el runtime x64 de Visual C++.')
     for biblioteca in runtime.glob('*.dll'):
         shutil.copy2(biblioteca, origen / biblioteca.name)
     fuente = trabajo / 'producto.wxs'
     generar_msi(origen, numero, fuente)
-    msi = trabajo / f'glosala-{numero}-windows-x64.msi'
+    msi = trabajo / f'notekat-{numero}-windows-x64.msi'
     ejecutar('wix', 'build', fuente, '-arch', 'x64', '-culture', 'es-es',
              '-ext', 'WixToolset.UI.wixext', '-o', msi)
-    exe = trabajo / f'glosala-{numero}-windows-x64-setup.exe'
+    exe = trabajo / f'notekat-{numero}-windows-x64-setup.exe'
     ejecutar('wix', 'build', RAIZ / 'configuracion/instaladores/windows.wxs',
              '-arch', 'x64', '-ext', 'WixToolset.BootstrapperApplications.wixext',
              '-d', f'Version={numero}', '-d', f'Paquete={msi}',
@@ -219,8 +221,8 @@ def windows(origen, numero):
         shutil.copy2(archivo, SALIDA / archivo.name)
     contenido = trabajo / 'portable'
     shutil.copytree(origen, contenido)
-    (contenido / 'glosala.portable').write_text('Glosala portable\n', encoding='utf-8')
-    portable = SALIDA / f'glosala-{numero}-windows-x64_portable.exe'
+    (contenido / 'notekat.portable').write_text('Notekat portable\n', encoding='utf-8')
+    portable = SALIDA / f'notekat-{numero}-windows-x64_portable.exe'
     ejecutar('makensis', '/V2', f'/DVersion={numero}', f'/DAplicacion={contenido}',
              f'/DSalida={portable}', f'/DIcono={RAIZ / "windows/runner/resources/app_icon.ico"}',
              RAIZ / 'configuracion/instaladores/portable.nsi')
@@ -230,13 +232,13 @@ def macos(origen, numero):
     trabajo = preparar('macos')
     imagen = trabajo / 'imagen'
     imagen.mkdir()
-    ejecutar('ditto', origen, imagen / 'glosala.app')
+    ejecutar('ditto', origen, imagen / 'notekat.app')
     (imagen / 'Applications').symlink_to('/Applications')
-    ejecutar('hdiutil', 'create', '-volname', f'Glosala {numero}', '-srcfolder', imagen,
-             '-ov', '-format', 'UDZO', SALIDA / f'glosala-{numero}-macos.dmg')
+    ejecutar('hdiutil', 'create', '-volname', f'Notekat {numero}', '-srcfolder', imagen,
+             '-ov', '-format', 'UDZO', SALIDA / f'notekat-{numero}-macos.dmg')
     raiz = trabajo / 'raiz'
     (raiz / 'Applications').mkdir(parents=True)
-    ejecutar('ditto', origen, raiz / 'Applications/glosala.app')
+    ejecutar('ditto', origen, raiz / 'Applications/notekat.app')
     componentes = trabajo / 'componentes.plist'
     ejecutar('pkgbuild', '--analyze', '--root', raiz, componentes)
     datos = plistlib.loads(componentes.read_bytes())
@@ -245,9 +247,9 @@ def macos(origen, numero):
     componentes.write_bytes(plistlib.dumps(datos))
     ejecutar('pkgbuild', '--root', raiz, '--component-plist', componentes,
              '--identifier', 'app.glosala.glosala', '--version', numero,
-             '--install-location', '/', SALIDA / f'glosala-{numero}-macos.pkg')
+             '--install-location', '/', SALIDA / f'notekat-{numero}-macos.pkg')
     ejecutar('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', origen,
-             SALIDA / 'glosala-macos-sin-notarizar.zip')
+             SALIDA / 'notekat-macos-sin-notarizar.zip')
 
 
 def main():
@@ -261,12 +263,12 @@ def main():
     if plataforma in {'linux', 'windows', 'macos'}:
         globals()[plataforma](origen, version())
     elif plataforma == 'android':
-        shutil.copy2(origen, SALIDA / 'glosala-android-pruebas.apk')
+        shutil.copy2(origen, SALIDA / 'notekat-android-pruebas.apk')
     elif plataforma == 'ios':
         ejecutar('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', origen,
-                 SALIDA / 'glosala-ios-sin-firmar.zip')
+                 SALIDA / 'notekat-ios-sin-firmar.zip')
     else:
-        zip_portable(origen, SALIDA / 'glosala-web.zip')
+        zip_portable(origen, SALIDA / 'notekat-web.zip')
 
 
 if __name__ == '__main__':

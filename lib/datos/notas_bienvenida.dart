@@ -2,7 +2,7 @@ import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 
 // Muestra breve de Chiquito Ipsum: https://github.com/daviddavo/fistrum#readme.
-// El resto de los ejemplos está redactado para Glosala.
+// El resto de los ejemplos está redactado para Notekat.
 
 Boveda bovedaBienvenida() {
   final ahora = DateTime.now();
@@ -25,7 +25,7 @@ Boveda bovedaBienvenida() {
     idSeleccionada: 'welcome',
     carpetas: ['Primeros pasos', 'Personal', 'Proyectos'],
     notas: [
-      nota('welcome', 'Bienvenido a Glosala', 'Primeros pasos', '''
+      nota('welcome', 'Bienvenido a Notekat', 'Primeros pasos', '''
 # Un lugar para tus ideas… ¡con mucho arte!
 
 Aquí caben tus grandes planes, la lista de la compra y esa ocurrencia que llega justo cuando apagas la luz. Vamos a darles una casa antes de que salgan corriendo.
@@ -103,7 +103,7 @@ print(idea);
 
 ## Enlaces
 
-Vuelve a [[Bienvenido a Glosala]] o visita la [guía de Markdown](https://www.markdownguide.org/basic-syntax/).
+Vuelve a [[Bienvenido a Notekat]] o visita la [guía de Markdown](https://www.markdownguide.org/basic-syntax/).
 
 #guía #markdown
 '''),
@@ -124,7 +124,7 @@ Si aparece el síndrome de «No puedor», escribe una frase pequeña. Una. La se
 
 Hasta luego, Lucas. La nota se queda aquí esperándote.
 
-Relacionado con [[Bienvenido a Glosala]].
+Relacionado con [[Bienvenido a Notekat]].
 
 #ideas #personal
 '''),

@@ -1,4 +1,6 @@
-# Glosala
+# Notekat
+
+Antes llamado Glosala. La versión 0.2.2 prepara el cambio de nombre y conserva los datos existentes. Consulta la [compatibilidad del cambio](documentacion/cambio_nombre.md).
 
 Aplicación Flutter de notas Markdown e ideas conectadas, inspirada en el flujo de trabajo de Obsidian. Incluye tareas, traducciones XML editables, temas, sincronización y un primer plugin de exportación.
 
@@ -83,7 +85,7 @@ Las etiquetas `v*` repiten las verificaciones y crean un **borrador** de GitHub 
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `glosala-0.2.1-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Glosala y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.2.2-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 

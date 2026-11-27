@@ -12,6 +12,7 @@ TransporteSincronizacion crearTransporteCarpeta(String ruta) =>
 class TransporteCarpeta implements TransporteSincronizacion {
   TransporteCarpeta(this.ruta);
   final String ruta;
+  // El protocolo conserva sus nombres para compartir bóvedas con Glosala.
   File get _archivo => File(p.join(ruta, 'glosala-boveda.json'));
 
   @override

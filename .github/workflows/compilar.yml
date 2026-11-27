@@ -1,4 +1,4 @@
-name: Validar y compilar Glosala
+name: Validar y compilar Notekat
 
 on:
   workflow_call:
@@ -87,7 +87,7 @@ jobs:
         if: matrix.plataforma == 'windows'
         shell: pwsh
         run: |
-          $herramientas = Join-Path $env:RUNNER_TEMP 'glosala-wix'
+          $herramientas = Join-Path $env:RUNNER_TEMP 'notekat-wix'
           dotnet tool install wix --version $env:WIX_VERSION --tool-path $herramientas
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $wix = Join-Path $herramientas 'wix.exe'
@@ -102,7 +102,7 @@ jobs:
           $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $runtime = Get-ChildItem "$visualStudio/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $runtime) { throw 'No se ha encontrado el runtime x64 de Visual C++' }
-          "GLOSALA_VC_REDIST=$($runtime.FullName)" >> $env:GITHUB_ENV
+          "NOTEKAT_VC_REDIST=$($runtime.FullName)" >> $env:GITHUB_ENV
           $archivoNsis = Join-Path $env:RUNNER_TEMP 'nsis-3.13.zip'
           $descargaVerificada = $false
           foreach ($servidor in @('netix.dl.sourceforge.net', 'downloads.sourceforge.net', 'pilotfiber.dl.sourceforge.net')) {
@@ -148,7 +148,7 @@ jobs:
       - name: Guardar paquete
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: glosala-${{ matrix.plataforma }}
+          name: notekat-${{ matrix.plataforma }}
           path: distribucion/*
           if-no-files-found: error
           retention-days: 14

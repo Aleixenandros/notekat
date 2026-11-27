@@ -1,4 +1,4 @@
-# Reglas de análisis del código propio de Glosala.
+# Reglas de análisis del código propio de Notekat.
 include: package:flutter_lints/flutter.yaml
 
 analyzer:

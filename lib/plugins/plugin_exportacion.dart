@@ -19,13 +19,13 @@ class ArchivoExportado {
   final Uint8List bytes;
 }
 
-abstract interface class PluginGlosala {
+abstract interface class PluginNotekat {
   String get identificador;
   String get nombre;
   String get descripcion;
 }
 
-class PluginExportacion implements PluginGlosala {
+class PluginExportacion implements PluginNotekat {
   @override
   String get identificador => 'exportacion';
   @override
@@ -82,7 +82,7 @@ class PluginExportacion implements PluginGlosala {
     }
     final nombre = notas.length == 1
         ? notas.first.titulo.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_')
-        : 'Glosala';
+        : 'Notekat';
     switch (formato) {
       case FormatoExportacion.markdown:
         if (notas.length == 1) {
@@ -212,8 +212,8 @@ class PluginExportacion implements PluginGlosala {
       await rootBundle.load('recursos/fuentes/JetBrainsMono.ttf'),
     );
     final documento = pdf.Document(
-      title: notas.length == 1 ? notas.first.titulo : 'Glosala',
-      author: 'Glosala',
+      title: notas.length == 1 ? notas.first.titulo : 'Notekat',
+      author: 'Notekat',
     );
     for (final nota in notas) {
       documento.addPage(
@@ -230,7 +230,7 @@ class PluginExportacion implements PluginGlosala {
           footer: (contexto) => pdf.Align(
             alignment: pdf.Alignment.centerRight,
             child: pdf.Text(
-              'Glosala · ${contexto.pageNumber}',
+              'Notekat · ${contexto.pageNumber}',
               style: const pdf.TextStyle(fontSize: 8, color: PdfColors.grey),
             ),
           ),

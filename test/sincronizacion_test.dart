@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/dominio/boveda.dart';
-import 'package:glosala/dominio/nota.dart';
-import 'package:glosala/sincronizacion/servicio_sincronizacion.dart';
-import 'package:glosala/sincronizacion/transporte.dart';
-import 'package:glosala/sincronizacion/transporte_carpeta_nativo.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/sincronizacion/servicio_sincronizacion.dart';
+import 'package:notekat/sincronizacion/transporte.dart';
+import 'package:notekat/sincronizacion/transporte_carpeta_nativo.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -25,7 +25,7 @@ void main() {
     'El renombrado y borrado de carpetas se propagan sin perder notas',
     () async {
       final carpeta = await Directory.systemTemp.createTemp(
-        'glosala-carpetas-',
+        'notekat-carpetas-',
       );
       final a = ControladorBoveda(
         RepositorioMemoria()
@@ -153,7 +153,7 @@ void main() {
   test(
     'Dos bóvedas intercambian notas por carpeta y conservan conflictos',
     () async {
-      final carpeta = await Directory.systemTemp.createTemp('glosala-sync-');
+      final carpeta = await Directory.systemTemp.createTemp('notekat-sync-');
       final almacenamientoA = RepositorioMemoria()
         ..guardada = Boveda(notas: [nota('base')]);
       final almacenamientoB = RepositorioMemoria()

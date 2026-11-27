@@ -25,7 +25,7 @@ class VentanaEscritorio extends ChangeNotifier with WindowListener {
     await windowManager.setPreventClose(true);
     await windowManager.waitUntilReadyToShow(
       const WindowOptions(
-        title: 'Glosala',
+        title: 'Notekat',
         minimumSize: Size(640, 480),
         titleBarStyle: TitleBarStyle.hidden,
         windowButtonVisibility: false,

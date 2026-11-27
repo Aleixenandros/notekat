@@ -12,21 +12,21 @@ if os.environ.get('GITHUB_ACTIONS') != 'true':
 
 numero = version()
 if sys.argv[1] == 'linux':
-    paquete = SALIDA / f'glosala_{numero}_amd64.deb'
+    paquete = SALIDA / f'notekat_{numero}_amd64.deb'
     ejecutar('sudo', 'apt-get', 'install', '-y', paquete)
-    assert Path('/usr/bin/glosala').is_file()
-    assert Path('/opt/glosala/lib/libflutter_linux_gtk.so').is_file()
+    assert Path('/usr/bin/notekat').is_file()
+    assert Path('/opt/notekat/lib/libflutter_linux_gtk.so').is_file()
     ejecutar('desktop-file-validate', '/usr/share/applications/app.glosala.glosala.desktop')
-    resultado = subprocess.run(['timeout', '8s', 'xvfb-run', '-a', '/usr/bin/glosala'],
+    resultado = subprocess.run(['timeout', '8s', 'xvfb-run', '-a', '/usr/bin/notekat'],
                                env={**os.environ, 'LIBGL_ALWAYS_SOFTWARE': '1',
                                     'XDG_DATA_HOME': str(RAIZ / 'build/instaladores/datos-prueba')})
     if resultado.returncode != 124:
         raise RuntimeError(f'La aplicación terminó antes de tiempo: {resultado.returncode}')
-    ejecutar('sudo', 'apt-get', 'remove', '-y', 'glosala')
-    assert not Path('/usr/bin/glosala').exists()
+    ejecutar('sudo', 'apt-get', 'remove', '-y', 'notekat')
+    assert not Path('/usr/bin/notekat').exists()
     # Las dependencias automáticas del RPM deben conservar GTK/mpv y no exigir
     # como paquetes separados el motor o los plugins que ya se incluyen.
-    requisitos = ejecutar('rpm', '-qpR', SALIDA / f'glosala-{numero}-1.x86_64.rpm',
+    requisitos = ejecutar('rpm', '-qpR', SALIDA / f'notekat-{numero}-1.x86_64.rpm',
                           capture_output=True, text=True).stdout
     assert 'libmpv.so.2' in requisitos and 'libgtk-3.so.0' in requisitos
     assert 'libflutter_linux_gtk.so' not in requisitos
@@ -35,17 +35,17 @@ elif sys.argv[1] == 'macos':
     montaje = RAIZ / 'build/instaladores/montaje'
     montaje.mkdir()
     ejecutar('hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', montaje,
-             SALIDA / f'glosala-{numero}-macos.dmg')
+             SALIDA / f'notekat-{numero}-macos.dmg')
     try:
-        assert (montaje / 'glosala.app/Contents/MacOS/glosala').is_file()
+        assert (montaje / 'notekat.app/Contents/MacOS/notekat').is_file()
         assert (montaje / 'Applications').is_symlink()
     finally:
         ejecutar('hdiutil', 'detach', montaje)
-    ejecutar('sudo', 'installer', '-pkg', SALIDA / f'glosala-{numero}-macos.pkg', '-target', '/')
-    aplicacion = Path('/Applications/glosala.app')
+    ejecutar('sudo', 'installer', '-pkg', SALIDA / f'notekat-{numero}-macos.pkg', '-target', '/')
+    aplicacion = Path('/Applications/notekat.app')
     datos = plistlib.loads((aplicacion / 'Contents/Info.plist').read_bytes())
     assert datos['CFBundleShortVersionString'] == numero
-    assert (aplicacion / 'Contents/MacOS/glosala').is_file()
+    assert (aplicacion / 'Contents/MacOS/notekat').is_file()
 else:
     raise SystemExit('Plataforma no compatible.')
 print('Instaladores comprobados correctamente.')

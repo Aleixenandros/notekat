@@ -9,7 +9,7 @@ Pulsa una imagen, un enlace de archivo o una fila de la lista de adjuntos para a
 - **Documentos:** PDF, documentos de Office/OpenDocument y otros formatos habituales se abren con la aplicación asociada del sistema. En web se puede abrir el PDF en otra pestaña; los demás documentos se guardan para abrirlos localmente.
 - **Otros archivos:** se conservan y se pueden descargar mediante **Guardar una copia**.
 
-Los cambios realizados por otra aplicación afectan a una copia temporal. Para incorporar una versión editada, vuelve a adjuntarla en Glosala.
+Los cambios realizados por otra aplicación afectan a una copia temporal. Para incorporar una versión editada, vuelve a adjuntarla en Notekat.
 
 ## Edición y conservación
 
@@ -25,13 +25,13 @@ En escritorio y móvil, los binarios se guardan en `attachments/`, junto a `note
 
 La sincronización WebDAV/carpeta incluye los adjuntos y reúne las copias necesarias para las notas en conflicto, también cuando se adjunta un archivo durante el envío. No sincroniza rutas de origen ni credenciales. El documento remoto contiene los binarios codificados en base64, por lo que su tamaño y el tiempo de sincronización aumentan al añadir vídeos grandes.
 
-Las bóvedas con adjuntos utilizan el formato 2. Los clientes anteriores rechazan ese formato; actualiza Glosala en todos los dispositivos antes de sincronizarlos. Las bóvedas antiguas sin adjuntos siguen siendo compatibles.
+Las bóvedas con adjuntos utilizan el formato 2. Los clientes anteriores rechazan ese formato; actualiza Notekat en todos los dispositivos antes de sincronizarlos. Las bóvedas antiguas sin adjuntos siguen siendo compatibles.
 
 ## Exportación
 
 Si una nota contiene adjuntos, la exportación crea un **ZIP** con el documento Markdown, HTML, PDF u ODS y una carpeta `adjuntos/` con los archivos originales. Markdown y HTML utilizan enlaces relativos; extrae el ZIP completo para mantenerlos. El HTML incluye las imágenes locales. Los archivos de audio, vídeo y documentos se entregan por separado, sin incrustarlos en el PDF u ODS generado.
 
-Solo se incluyen los archivos referenciados por las notas seleccionadas. La importación de notas Markdown sigue siendo de texto: un ZIP exportado no se importa automáticamente como bóveda. Para trasladar las notas con sus adjuntos entre instalaciones de Glosala, utiliza la sincronización.
+Solo se incluyen los archivos referenciados por las notas seleccionadas. La importación de notas Markdown sigue siendo de texto: un ZIP exportado no se importa automáticamente como bóveda. Para trasladar las notas con sus adjuntos entre instalaciones de Notekat, utiliza la sincronización.
 
 ## Reproducción en Linux
 

@@ -65,7 +65,7 @@ class _EstadoPanelAcerca extends State<PanelAcerca> {
       ),
       const SizedBox(height: 22),
       const Text(
-        'Glosala',
+        'Notekat',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700),
       ),
@@ -125,7 +125,7 @@ class _EstadoPanelAcerca extends State<PanelAcerca> {
         child: TextButton(
           onPressed: () => showLicensePage(
             context: context,
-            applicationName: 'Glosala',
+            applicationName: 'Notekat',
             applicationVersion: versionAplicacion,
           ),
           child: Text(t('Licencias de terceros')),

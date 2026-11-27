@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## [0.2.2] — Sin publicar
+
+- Glosala pasa a llamarse Notekat: interfaz, ejemplos, cinco idiomas, código Flutter, ejecutables, instaladores y CI.
+- Se conservan las notas, los adjuntos, las preferencias, los identificadores de instalación y el protocolo de sincronización de las versiones anteriores.
+- Los instaladores Linux sustituyen al paquete Glosala; Windows mantiene la identidad de actualización y reabre su bóveda anterior.
+
 ## [0.2.1] — 2026-11-18
 
 - Instaladores DEB y RPM para Linux, MSI y EXE para Windows, y DMG y PKG para macOS, además de los paquetes portables.

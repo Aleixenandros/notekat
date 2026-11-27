@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/actualizaciones/servicio_actualizaciones.dart';
+import 'package:notekat/actualizaciones/servicio_actualizaciones.dart';
 
 void main() {
   test('Compara versiones semánticas numéricamente', () {

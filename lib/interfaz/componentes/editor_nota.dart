@@ -1115,7 +1115,7 @@ class EstadoEditorNota extends State<EditorNota> {
       }
       return;
     }
-    if (href.startsWith('glosala:')) {
+    if (href.startsWith('notekat:') || href.startsWith('glosala:')) {
       widget.controller.abrirEnlaceInterno(
         Uri.decodeComponent(href.substring(8)),
       );

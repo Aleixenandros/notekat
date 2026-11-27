@@ -14,13 +14,41 @@ Future<RepositorioBoveda> crearRepositorioBoveda() async {
   final portable = await directorioBovedaPortable(
     Directory(p.dirname(Platform.resolvedExecutable)),
     esWindows: Platform.isWindows,
-    raizPortable: Platform.environment['GLOSALA_PORTABLE_DIR'],
+    raizPortable:
+        Platform.environment['NOTEKAT_PORTABLE_DIR'] ??
+        Platform.environment['GLOSALA_PORTABLE_DIR'],
   );
   if (portable != null) return RepositorioBovedaNativo(portable);
   final soporte = await getApplicationSupportDirectory();
   return RepositorioBovedaNativo(
-    Directory(p.join(soporte.path, 'Glosala', 'vault')),
+    await directorioBovedaInstalada(
+      soporte,
+      esWindows: Platform.isWindows,
+      esLinux: Platform.isLinux,
+    ),
   );
+}
+
+/// El nombre comercial cambia, pero la ubicación de los datos permanece estable.
+/// Windows deriva el soporte de CompanyName/ProductName; los demás sistemas
+/// conservan el identificador de aplicación. No se mueven ni duplican bóvedas.
+Future<Directory> directorioBovedaInstalada(
+  Directory soporte, {
+  required bool esWindows,
+  bool esLinux = false,
+}) async {
+  final base = esWindows
+      ? p.join(p.dirname(soporte.path), 'Glosala')
+      : soporte.path;
+  final boveda = Directory(p.join(base, 'Glosala', 'vault'));
+  if (esLinux && !await boveda.exists()) {
+    // path_provider también admitía el nombre del ejecutable antes del ID GTK.
+    final anterior = Directory(
+      p.join(p.dirname(soporte.path), 'glosala', 'Glosala', 'vault'),
+    );
+    if (await anterior.exists()) return anterior;
+  }
+  return boveda;
 }
 
 /// El lanzador portable incluye este marcador y transmite su ubicación original;
@@ -32,8 +60,10 @@ Future<Directory?> directorioBovedaPortable(
   required bool esWindows,
   String? raizPortable,
 }) async {
-  if (!esWindows ||
-      !await File(p.join(aplicacion.path, 'glosala.portable')).exists()) {
+  if (!esWindows) return null;
+  final marcadorActual = File(p.join(aplicacion.path, 'notekat.portable'));
+  final marcadorAnterior = File(p.join(aplicacion.path, 'glosala.portable'));
+  if (!await marcadorActual.exists() && !await marcadorAnterior.exists()) {
     return null;
   }
   final raiz = raizPortable == null || raizPortable.isEmpty

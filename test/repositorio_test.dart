@@ -1,22 +1,94 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/datos/repositorio_boveda_nativo.dart';
-import 'package:glosala/dominio/boveda.dart';
-import 'package:glosala/dominio/nota.dart';
+import 'package:notekat/datos/repositorio_boveda_nativo.dart';
+import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/nota.dart';
 
 void main() {
   late Directory directorio;
   setUp(() async {
-    directorio = await Directory.systemTemp.createTemp('glosala-pruebas-');
+    directorio = await Directory.systemTemp.createTemp('notekat-pruebas-');
   });
   tearDown(() async {
     await directorio.delete(recursive: true);
   });
 
+  test('Notekat reabre la bóveda instalada de Glosala en Windows', () async {
+    final anterior = Directory(
+      '${directorio.path}/app.glosala/Glosala/Glosala/vault',
+    );
+    final nota = Nota(
+      id: 'antes-del-cambio',
+      titulo: 'Mi nota de Glosala',
+      contenido: 'Conservar el texto del usuario, incluido [[Glosala]].',
+      creadaEl: DateTime(2026),
+      modificadaEl: DateTime(2026),
+    );
+    await RepositorioBovedaNativo(anterior)
+        .guardar(Boveda(notas: [nota], preferencias: {'idioma': 'de'}));
+    final elegida = await directorioBovedaInstalada(
+      Directory('${directorio.path}/app.glosala/Notekat'),
+      esWindows: true,
+    );
+    final cargada = await RepositorioBovedaNativo(elegida).cargar();
+    expect(elegida.path, anterior.path);
+    expect(cargada!.notas.single.aJson(), nota.aJson());
+    expect(cargada.preferencias['idioma'], 'de');
+    expect(
+      await Directory('${directorio.path}/app.glosala/Notekat').exists(),
+      isFalse,
+    );
+  });
+
+  test('Conserva el soporte nativo y la ruta histórica de Linux', () async {
+    final soporte = Directory('${directorio.path}/app.glosala.glosala');
+    final actual = Directory('${soporte.path}/Glosala/vault');
+    expect(
+      (await directorioBovedaInstalada(soporte, esWindows: false)).path,
+      actual.path,
+    );
+    final anterior = await Directory('${directorio.path}/glosala/Glosala/vault')
+        .create(recursive: true);
+    expect(
+      (await directorioBovedaInstalada(
+        soporte,
+        esWindows: false,
+        esLinux: true,
+      )).path,
+      anterior.path,
+    );
+    await actual.create(recursive: true);
+    expect(
+      (await directorioBovedaInstalada(
+        soporte,
+        esWindows: false,
+        esLinux: true,
+      )).path,
+      actual.path,
+    );
+  });
+
+  test(
+    'El marcador portable anterior conserva datos junto al ejecutable',
+    () async {
+      await File('${directorio.path}/glosala.portable')
+          .writeAsString('Glosala portable');
+      final elegida = await directorioBovedaPortable(
+        directorio,
+        esWindows: true,
+      );
+      expect(elegida!.path, '${directorio.path}/datos/boveda');
+      expect(
+        await directorioBovedaPortable(directorio, esWindows: false),
+        isNull,
+      );
+    },
+  );
+
   test('Solo el marcador de Windows activa la bóveda portable', () async {
     expect(await directorioBovedaPortable(directorio, esWindows: true), isNull);
-    await File('${directorio.path}/glosala.portable').writeAsString('portable');
+    await File('${directorio.path}/notekat.portable').writeAsString('portable');
     expect(
       await directorioBovedaPortable(directorio, esWindows: false),
       isNull,
@@ -34,9 +106,9 @@ void main() {
   });
 
   test('Mover la carpeta portable conserva las notas y preferencias', () async {
-    final aplicacion = await Directory('${directorio.path}/Glosala USB')
+    final aplicacion = await Directory('${directorio.path}/Notekat USB')
         .create();
-    await File('${aplicacion.path}/glosala.portable').writeAsString('portable');
+    await File('${aplicacion.path}/notekat.portable').writeAsString('portable');
     final ubicacion = await directorioBovedaPortable(
       aplicacion,
       esWindows: true,
@@ -73,7 +145,7 @@ void main() {
         ),
         isNull,
       );
-      await File('${extraida.path}/glosala.portable').writeAsString('portable');
+      await File('${extraida.path}/notekat.portable').writeAsString('portable');
       final boveda = await directorioBovedaPortable(
         extraida,
         esWindows: true,

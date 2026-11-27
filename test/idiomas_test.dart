@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/idiomas/gestor_idiomas.dart';
+import 'package:notekat/idiomas/gestor_idiomas.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

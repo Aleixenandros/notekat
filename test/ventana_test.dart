@@ -4,11 +4,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show Key, ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/aplicacion_glosala.dart';
-import 'package:glosala/idiomas/gestor_idiomas.dart';
-import 'package:glosala/interfaz/componentes/controles_ventana.dart';
-import 'package:glosala/interfaz/ventana_escritorio.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/aplicacion_notekat.dart';
+import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/controles_ventana.dart';
+import 'package:notekat/interfaz/ventana_escritorio.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -63,7 +63,7 @@ void main() {
     addTearDown(controlador.dispose);
     final ventana = VentanaEscritorio.instancia;
     ventana.activa = true;
-    await probador.pumpWidget(AplicacionGlosala(controller: controlador));
+    await probador.pumpWidget(AplicacionNotekat(controller: controlador));
     await probador.pumpAndSettle();
     final pestana = find.byKey(
       ValueKey('pestana-${controlador.notaSeleccionada!.id}'),

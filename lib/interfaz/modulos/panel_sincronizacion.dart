@@ -137,7 +137,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           enabled: !_ocupado,
           decoration: InputDecoration(
             labelText: t('URL de la carpeta WebDAV'),
-            hintText: 'https://servidor/remote.php/dav/files/usuario/Glosala/',
+            hintText: 'https://servidor/remote.php/dav/files/usuario/Notekat/',
           ),
         ),
         const SizedBox(height: 18),

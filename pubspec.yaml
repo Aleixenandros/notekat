@@ -1,8 +1,8 @@
-name: glosala
+name: notekat
 description: "Un espacio local para tus notas Markdown y tus ideas conectadas."
 publish_to: 'none'
 
-version: 0.2.1+3
+version: 0.2.2+4
 
 environment:
   sdk: ^3.14.0

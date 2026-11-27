@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/dominio/nota.dart';
+import 'package:notekat/dominio/nota.dart';
 import 'package:markdown/markdown.dart' as md;
 
 void main() {
@@ -37,7 +37,7 @@ void main() {
       '[[Otra nota|Ir]] `[[Código]]`',
       inlineSyntaxes: [SintaxisEnlaceInterno()],
     );
-    expect(html, contains('href="glosala:Otra%20nota"'));
+    expect(html, contains('href="notekat:Otra%20nota"'));
     expect(html, contains('>Ir</a>'));
     expect(html, contains('<code>[[Código]]</code>'));
   });

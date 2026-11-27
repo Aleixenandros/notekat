@@ -1,9 +1,9 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/aplicacion_glosala.dart';
-import 'package:glosala/idiomas/gestor_idiomas.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/aplicacion_notekat.dart';
+import 'package:notekat/idiomas/gestor_idiomas.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -19,7 +19,7 @@ void main() {
     final controlador = ControladorBoveda(RepositorioMemoria());
     await controlador.inicializar();
     addTearDown(controlador.dispose);
-    await probador.pumpWidget(AplicacionGlosala(controller: controlador));
+    await probador.pumpWidget(AplicacionNotekat(controller: controlador));
     await probador.pumpAndSettle();
     return controlador;
   }
@@ -28,7 +28,7 @@ void main() {
     'Escritorio: crear, escribir, leer y buscar sin errores de diseño',
     (probador) async {
       final controlador = await preparar(probador, const Size(1440, 1000));
-      expect(find.text('Glosala'), findsOneWidget);
+      expect(find.text('Notekat'), findsOneWidget);
       await probador.tap(find.text('Nueva nota'));
       await probador.pumpAndSettle();
       await probador.enterText(
@@ -189,7 +189,7 @@ void main() {
       final reabierto = ControladorBoveda(c.repositorio);
       await reabierto.inicializar();
       addTearDown(reabierto.dispose);
-      await probador.pumpWidget(AplicacionGlosala(controller: reabierto));
+      await probador.pumpWidget(AplicacionNotekat(controller: reabierto));
       await probador.pumpAndSettle();
       expect(columna, findsNothing);
       expect(detalles, findsNothing);

@@ -1,3 +1,3 @@
-import 'aplicacion_glosala.dart' as glosala;
+import 'aplicacion_notekat.dart' as notekat;
 
-Future<void> main() => glosala.main();
+Future<void> main() => notekat.main();

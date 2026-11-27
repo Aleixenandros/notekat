@@ -4,14 +4,14 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/datos/repositorio_boveda_nativo.dart';
-import 'package:glosala/dominio/adjunto.dart';
-import 'package:glosala/dominio/boveda.dart';
-import 'package:glosala/dominio/nota.dart';
-import 'package:glosala/plugins/plugin_exportacion.dart';
-import 'package:glosala/sincronizacion/servicio_sincronizacion.dart';
-import 'package:glosala/sincronizacion/transporte.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/datos/repositorio_boveda_nativo.dart';
+import 'package:notekat/dominio/adjunto.dart';
+import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/plugins/plugin_exportacion.dart';
+import 'package:notekat/sincronizacion/servicio_sincronizacion.dart';
+import 'package:notekat/sincronizacion/transporte.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -97,7 +97,7 @@ void main() {
   });
 
   test('El repositorio conserva binarios sin reescribirlos al editar; detecta daños', () async {
-    final carpeta = await Directory.systemTemp.createTemp('glosala-adjuntos-');
+    final carpeta = await Directory.systemTemp.createTemp('notekat-adjuntos-');
     addTearDown(() => carpeta.delete(recursive: true));
     final adjunto = archivo('informe.pdf', '%PDF-1.7\narchivo');
     final original = nota(adjunto.markdown);

@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: glosala-*
+          pattern: notekat-*
           path: distribucion
           merge-multiple: true
       - name: Calcular integridad de los paquetes
@@ -43,6 +43,6 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --json isDraft > /tmp/version.json 2>/dev/null; then
             python3 -c 'import json; assert json.load(open("/tmp/version.json"))["isDraft"], "La versión ya está publicada: no se sobrescribe."'
           else
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Glosala $GITHUB_REF_NAME" --notes-file documentacion/notas_distribucion.md
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Notekat $GITHUB_REF_NAME" --notes-file documentacion/notas_distribucion.md
           fi
           gh release upload "$GITHUB_REF_NAME" distribucion/* --clobber

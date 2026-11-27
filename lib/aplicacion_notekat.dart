@@ -18,17 +18,17 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) await BrowserContextMenu.disableContextMenu();
   await VentanaEscritorio.instancia.inicializar();
-  runApp(const InicioGlosala());
+  runApp(const InicioNotekat());
 }
 
-class InicioGlosala extends StatefulWidget {
-  const InicioGlosala({super.key});
+class InicioNotekat extends StatefulWidget {
+  const InicioNotekat({super.key});
 
   @override
-  State<InicioGlosala> createState() => _EstadoInicioGlosala();
+  State<InicioNotekat> createState() => _EstadoInicioNotekat();
 }
 
-class _EstadoInicioGlosala extends State<InicioGlosala> {
+class _EstadoInicioNotekat extends State<InicioNotekat> {
   ControladorBoveda? _controlador;
   Object? _error;
 
@@ -74,7 +74,7 @@ class _EstadoInicioGlosala extends State<InicioGlosala> {
   @override
   Widget build(BuildContext context) {
     if (_controlador != null) {
-      return AplicacionGlosala(controller: _controlador!);
+      return AplicacionNotekat(controller: _controlador!);
     }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -90,7 +90,7 @@ class _EstadoInicioGlosala extends State<InicioGlosala> {
                     width: double.infinity,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('Glosala'),
+                      child: Text('Notekat'),
                     ),
                   ),
                 ),
@@ -122,15 +122,15 @@ class _EstadoInicioGlosala extends State<InicioGlosala> {
   }
 }
 
-class AplicacionGlosala extends StatelessWidget {
-  const AplicacionGlosala({super.key, required this.controller});
+class AplicacionNotekat extends StatelessWidget {
+  const AplicacionNotekat({super.key, required this.controller});
   final ControladorBoveda controller;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) => MaterialApp(
-      title: 'Glosala',
+      title: 'Notekat',
       debugShowCheckedModeBanner: false,
       builder: (context, child) => BordeVentana(child: child!),
       locale: Locale(GestorIdiomas.instancia.actual),

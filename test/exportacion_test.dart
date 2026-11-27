@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/dominio/nota.dart';
-import 'package:glosala/plugins/plugin_exportacion.dart';
+import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/plugins/plugin_exportacion.dart';
 import 'package:xml/xml.dart';
 
 void main() {

@@ -4,6 +4,7 @@ import io
 import tarfile
 import tempfile
 import unittest
+import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -15,24 +16,24 @@ class DistribucionTest(unittest.TestCase):
     def test_un_portable_no_sustituye_a_los_instaladores(self):
         with tempfile.TemporaryDirectory() as temporal:
             carpeta = Path(temporal)
-            with tarfile.open(carpeta / 'glosala-linux.tar.gz', 'w:gz') as archivo:
+            with tarfile.open(carpeta / 'notekat-linux.tar.gz', 'w:gz') as archivo:
                 datos = bytes(range(256)) * 40
-                entrada = tarfile.TarInfo('glosala/glosala')
+                entrada = tarfile.TarInfo('notekat/notekat')
                 entrada.size = len(datos)
                 archivo.addfile(entrada, io.BytesIO(datos))
             # Evitar que el tamaño comprimido sea el motivo de rechazo.
-            with (carpeta / 'glosala-linux.tar.gz').open('ab') as archivo:
+            with (carpeta / 'notekat-linux.tar.gz').open('ab') as archivo:
                 archivo.write(b'\0' * 1024)
-            with self.assertRaisesRegex(ValueError, r'glosala_0.2.1_amd64.deb'):
+            with self.assertRaisesRegex(ValueError, r'notekat_0.2.1_amd64.deb'):
                 verificar(carpeta, 'linux', '0.2.1')
 
     def test_rechaza_un_zip_renombrado_como_ejecutable_o_msi(self):
         with tempfile.TemporaryDirectory() as temporal:
             carpeta = Path(temporal)
-            portable = carpeta / 'glosala-0.2.1-windows-x64_portable.exe'
-            for nombre in [portable.name, 'glosala-0.2.1-windows-x64.msi']:
+            portable = carpeta / 'notekat-0.2.1-windows-x64_portable.exe'
+            for nombre in [portable.name, 'notekat-0.2.1-windows-x64.msi']:
                 with zipfile.ZipFile(carpeta / nombre, 'w') as archivo:
-                    archivo.writestr('glosala.exe', b'MZ' + b'\0' * 2048)
+                    archivo.writestr('notekat.exe', b'MZ' + b'\0' * 2048)
             with self.assertRaisesRegex(ValueError, 'Formato incorrecto: .*_portable.exe'):
                 verificar(carpeta, 'windows', '0.2.1')
             portable.write_bytes(b'MZ' + b'\0' * 2048)
@@ -44,7 +45,7 @@ class DistribucionTest(unittest.TestCase):
             carpeta = Path(temporal)
             origen = carpeta / 'binarios'
             (origen / 'data/acción & notas').mkdir(parents=True)
-            (origen / 'glosala.exe').write_bytes(b'MZ')
+            (origen / 'notekat.exe').write_bytes(b'MZ')
             (origen / 'data/acción & notas/fuente.ttf').write_bytes(b'fuente')
             versiones = []
             for numero in ['0.2.1', '0.2.2']:
@@ -58,6 +59,12 @@ class DistribucionTest(unittest.TestCase):
             componentes = [{c.get('Id'): c.get('Guid') for c in v.findall('.//w:Component', espacio)}
                            for v in versiones]
             self.assertEqual(componentes[0], componentes[1])
+            # El nuevo destino Program Files/Notekat necesita componentes propios,
+            # aunque conserve UpgradeCode para sustituir la aplicación anterior.
+            self.assertNotIn(
+                str(uuid.uuid5(uuid.UUID(anterior.get('UpgradeCode')), 'archivo:data/acción & notas/fuente.ttf')),
+                componentes[0].values(),
+            )
             self.assertEqual(len(componentes[0]), 2)
             referencias = {c.get('Id') for c in nueva.findall('.//w:ComponentRef', espacio)}
             self.assertEqual(referencias, set(componentes[1]))

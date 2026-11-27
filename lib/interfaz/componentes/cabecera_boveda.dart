@@ -20,7 +20,7 @@ class CabeceraBoveda extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Glosala',
+                  'Notekat',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,

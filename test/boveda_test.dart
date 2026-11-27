@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/dominio/nota.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/dominio/nota.dart';
 
 import 'soporte/repositorio_memoria.dart';
 

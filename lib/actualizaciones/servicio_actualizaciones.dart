@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 
-const versionAplicacion = '0.2.1';
-const repositorioProyecto = 'https://github.com/Aleixenandros/glosala';
+const versionAplicacion = '0.2.2';
+const repositorioProyecto = 'https://github.com/Aleixenandros/notekat';
 
 class Actualizacion {
   const Actualizacion(this.version, this.direccion, this.disponible);
@@ -20,7 +20,7 @@ class ServicioActualizaciones {
     );
     try {
       final respuesta = await cliente.get<Map<String, dynamic>>(
-        'https://api.github.com/repos/Aleixenandros/glosala/releases/latest',
+        'https://api.github.com/repos/Aleixenandros/notekat/releases/latest',
         options: Options(
           headers: {'Accept': 'application/vnd.github+json'},
           validateStatus: (estado) => estado == 200 || estado == 404,

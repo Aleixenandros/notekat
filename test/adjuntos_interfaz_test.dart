@@ -5,12 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/aplicacion_glosala.dart';
-import 'package:glosala/dominio/adjunto.dart';
-import 'package:glosala/idiomas/gestor_idiomas.dart';
-import 'package:glosala/interfaz/componentes/visor_adjunto.dart';
-import 'package:glosala/interfaz/componentes/boton_reproduccion.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/aplicacion_notekat.dart';
+import 'package:notekat/dominio/adjunto.dart';
+import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/visor_adjunto.dart';
+import 'package:notekat/interfaz/componentes/boton_reproduccion.dart';
 
 import 'soporte/repositorio_memoria.dart';
 import 'soporte/selector_archivos_memoria.dart';
@@ -71,7 +71,7 @@ void main() {
     await c.inicializar();
     addTearDown(c.dispose);
     c.crearNota(titulo: 'Archivos', contenido: 'Conservar texto');
-    await probador.pumpWidget(AplicacionGlosala(controller: c));
+    await probador.pumpWidget(AplicacionNotekat(controller: c));
     await probador.pumpAndSettle();
     return (c, selector);
   }

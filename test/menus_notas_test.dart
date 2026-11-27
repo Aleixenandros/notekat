@@ -7,11 +7,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:glosala/aplicacion/controlador_boveda.dart';
-import 'package:glosala/aplicacion_glosala.dart';
-import 'package:glosala/dominio/boveda.dart';
-import 'package:glosala/dominio/nota.dart';
-import 'package:glosala/idiomas/gestor_idiomas.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/aplicacion_notekat.dart';
+import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/idiomas/gestor_idiomas.dart';
 
 import 'soporte/repositorio_memoria.dart';
 import 'soporte/selector_archivos_memoria.dart';
@@ -55,7 +55,7 @@ void main() {
     final controlador = ControladorBoveda(repositorio);
     await controlador.inicializar();
     addTearDown(controlador.dispose);
-    await probador.pumpWidget(AplicacionGlosala(controller: controlador));
+    await probador.pumpWidget(AplicacionNotekat(controller: controlador));
     await probador.pumpAndSettle();
     return controlador;
   }

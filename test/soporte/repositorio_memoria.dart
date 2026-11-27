@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:glosala/datos/repositorio_boveda.dart';
-import 'package:glosala/dominio/boveda.dart';
+import 'package:notekat/datos/repositorio_boveda.dart';
+import 'package:notekat/dominio/boveda.dart';
 
 class RepositorioMemoria implements RepositorioBoveda {
   Boveda? guardada;

@@ -35,6 +35,6 @@ Los botones **Deshacer/Rehacer** trabajan con la nota abierta. Con el foco en el
 
 ## Ejemplos con humor
 
-La bienvenida incluye una muestra breve de [Chiquito Ipsum](https://www.chiquitoipsum.com/), recogida también en [fistrum](https://github.com/daviddavo/fistrum), junto a textos redactados para Glosala. Se mantienen ejemplos funcionales de listas, tareas, citas, tablas, código y enlaces internos.
+La bienvenida incluye una muestra breve de [Chiquito Ipsum](https://www.chiquitoipsum.com/), recogida también en [fistrum](https://github.com/daviddavo/fistrum), junto a textos redactados para Notekat. Se mantienen ejemplos funcionales de listas, tareas, citas, tablas, código y enlaces internos.
 
 Para añadirlos a una bóveda existente, utiliza **Opciones → Bóveda local → Añadir notas de ejemplo**. Se crean tres notas nuevas con títulos únicos y enlaces entre ellas. El contenido de los ejemplos está en castellano; el selector de idioma cambia los textos de la interfaz.

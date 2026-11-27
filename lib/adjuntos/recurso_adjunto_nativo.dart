@@ -10,7 +10,7 @@ import 'recurso_adjunto.dart';
 Future<File> _copiaTemporal(Adjunto adjunto) async {
   final temporal = await getTemporaryDirectory();
   final carpeta = await Directory(
-    p.join(temporal.path, 'glosala-adjuntos', adjunto.id),
+    p.join(temporal.path, 'notekat-adjuntos', adjunto.id),
   ).create(recursive: true);
   final archivo = File(p.join(carpeta.path, 'adjunto-${adjunto.nombre}'));
   await archivo.writeAsBytes(adjunto.bytes, flush: true);

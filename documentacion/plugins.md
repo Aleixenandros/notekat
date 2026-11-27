@@ -1,6 +1,6 @@
 # Plugins y exportación
 
-`PluginGlosala` define identificador, nombre y descripción. `PluginExportacion` es la primera implementación incluida. Se activa o desactiva desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compila con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+`PluginNotekat` define identificador, nombre y descripción. `PluginExportacion` es la primera implementación incluida. Se activa o desactiva desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compila con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
 
 ## Usar el exportador
 
@@ -27,7 +27,7 @@ Si las notas contienen adjuntos, cualquiera de los formatos se entrega en un ZIP
 
 ## Añadir otro plugin
 
-1. Implementar `PluginGlosala` en un archivo de `lib/plugins/`.
+1. Implementar `PluginNotekat` en un archivo de `lib/plugins/`.
 2. Añadir su configuración y activación a la sección de plugins dentro de Opciones. Registrar sus acciones donde se utilicen (por ejemplo, en los menús de notas y selección), respetando su estado habilitado.
 3. Guardar sus preferencias a través de `ControladorBoveda.configurar`.
 4. Incluir textos en los cinco catálogos XML y probar su comportamiento y los formatos que produzca.

@@ -9,15 +9,15 @@ from empaquetar import SALIDA, version
 
 def esperados(numero):
     return {
-        'linux': ['glosala-linux.tar.gz', f'glosala_{numero}_amd64.deb',
-                  f'glosala-{numero}-1.x86_64.rpm'],
-        'windows': [f'glosala-{numero}-windows-x64_portable.exe', f'glosala-{numero}-windows-x64.msi',
-                    f'glosala-{numero}-windows-x64-setup.exe'],
-        'macos': ['glosala-macos-sin-notarizar.zip', f'glosala-{numero}-macos.dmg',
-                  f'glosala-{numero}-macos.pkg'],
-        'android': ['glosala-android-pruebas.apk'],
-        'ios': ['glosala-ios-sin-firmar.zip'],
-        'web': ['glosala-web.zip'],
+        'linux': ['notekat-linux.tar.gz', f'notekat_{numero}_amd64.deb',
+                  f'notekat-{numero}-1.x86_64.rpm'],
+        'windows': [f'notekat-{numero}-windows-x64_portable.exe', f'notekat-{numero}-windows-x64.msi',
+                    f'notekat-{numero}-windows-x64-setup.exe'],
+        'macos': ['notekat-macos-sin-notarizar.zip', f'notekat-{numero}-macos.dmg',
+                  f'notekat-{numero}-macos.pkg'],
+        'android': ['notekat-android-pruebas.apk'],
+        'ios': ['notekat-ios-sin-firmar.zip'],
+        'web': ['notekat-web.zip'],
     }
 
 
@@ -45,13 +45,13 @@ def verificar(carpeta, plataforma, numero):
                 if archivo.testzip() is not None:
                     raise ValueError(f'Archivo comprimido dañado: {nombre}')
                 contenido = archivo.namelist()
-                requerido = {'windows': 'glosala.exe', 'web': 'index.html',
+                requerido = {'windows': 'notekat.exe', 'web': 'index.html',
                              'android': 'AndroidManifest.xml'}.get(plataforma)
                 if requerido and requerido not in contenido:
                     raise ValueError(f'Falta {requerido} en {nombre}')
         elif nombre.endswith('.tar.gz'):
             with tarfile.open(ruta) as archivo:
-                if 'glosala/glosala' not in archivo.getnames():
+                if 'notekat/notekat' not in archivo.getnames():
                     raise ValueError('El portable Linux no contiene el ejecutable.')
     return nombres
 
