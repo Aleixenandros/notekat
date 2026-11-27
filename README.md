@@ -2,6 +2,8 @@
 
 Antes llamado Glosala. La versión 0.2.2 prepara el cambio de nombre y conserva los datos existentes. Consulta la [compatibilidad del cambio](documentacion/cambio_nombre.md).
 
+Iconos propios del gato Notekat para las seis plataformas. Los maestros y las variantes están descritos en [la documentación de iconos](documentacion/iconos.md).
+
 Aplicación Flutter de notas Markdown e ideas conectadas, inspirada en el flujo de trabajo de Obsidian. Incluye tareas, traducciones XML editables, temas, sincronización y un primer plugin de exportación.
 
 ## Ejecutar

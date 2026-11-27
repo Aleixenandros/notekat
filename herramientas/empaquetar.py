@@ -64,9 +64,8 @@ def linux(origen, numero):
     escritorio = raiz / 'usr/share/applications/app.glosala.glosala.desktop'
     escritorio.parent.mkdir(parents=True)
     shutil.copy2(RAIZ / 'configuracion/instaladores/notekat.desktop', escritorio)
-    icono = raiz / 'usr/share/icons/hicolor/512x512/apps/notekat.png'
-    icono.parent.mkdir(parents=True)
-    shutil.copy2(RAIZ / 'web/icons/Icon-512.png', icono)
+    # Todos los tamaños y el SVG del escritorio; independientes del icono PWA.
+    shutil.copytree(RAIZ / 'linux/icons/hicolor', raiz / 'usr/share/icons/hicolor')
     ejecutar('desktop-file-validate', escritorio)
 
     # Las bibliotecas privadas se resuelven en lib/ y carecen de ficha Debian.
@@ -129,7 +128,7 @@ def linux(origen, numero):
         f'\n%install\nmkdir -p "%{{buildroot}}"\ncp -a "{raiz}/." "%{{buildroot}}/"\n'
         '\n%files\n%defattr(-,root,root,-)\n/opt/notekat\n/usr/bin/notekat\n'
         '/usr/share/applications/app.glosala.glosala.desktop\n'
-        '/usr/share/icons/hicolor/512x512/apps/notekat.png\n')
+        '/usr/share/icons/hicolor/*/apps/notekat.*\n')
     ejecutar('rpmbuild', '-bb', '--define', f'_topdir {trabajo / "rpm"}', especificacion)
     paquetes = list((trabajo / 'rpm/RPMS').rglob('*.rpm'))
     if len(paquetes) != 1:

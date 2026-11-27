@@ -2,6 +2,7 @@
 
 ## [0.2.2] — Sin publicar
 
+- Iconos propios de Notekat en las seis plataformas, instaladores, portable y Acerca de; variantes de apariencia, iconos adaptativos Android y recursos PWA.
 - Glosala pasa a llamarse Notekat: interfaz, ejemplos, cinco idiomas, código Flutter, ejecutables, instaladores y CI.
 - Se conservan las notas, los adjuntos, las preferencias, los identificadores de instalación y el protocolo de sincronización de las versiones anteriores.
 - Los instaladores Linux sustituyen al paquete Glosala; Windows mantiene la identidad de actualización y reabre su bóveda anterior.

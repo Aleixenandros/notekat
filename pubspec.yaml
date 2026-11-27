@@ -49,6 +49,8 @@ flutter:
     - recursos/idiomas/
     - recursos/fuentes/Inter.ttf
     - recursos/fuentes/JetBrainsMono.ttf
+    - recursos/iconos/notekat_oscuro.png
+    - recursos/iconos/notekat_claro.png
   fonts:
     - family: Inter
       fonts:

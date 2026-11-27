@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../actualizaciones/servicio_actualizaciones.dart';
 import '../../idiomas/gestor_idiomas.dart';
+import '../componentes/logotipo_notekat.dart';
 
 class PanelAcerca extends StatefulWidget {
   const PanelAcerca({super.key});
@@ -58,11 +59,7 @@ class _EstadoPanelAcerca extends State<PanelAcerca> {
     padding: const EdgeInsets.all(32),
     children: [
       const SizedBox(height: 30),
-      Icon(
-        Icons.auto_stories_rounded,
-        size: 60,
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      const Center(child: LogotipoNotekat()),
       const SizedBox(height: 22),
       const Text(
         'Notekat',
@@ -127,6 +124,7 @@ class _EstadoPanelAcerca extends State<PanelAcerca> {
             context: context,
             applicationName: 'Notekat',
             applicationVersion: versionAplicacion,
+            applicationIcon: const LogotipoNotekat(tamano: 64),
           ),
           child: Text(t('Licencias de terceros')),
         ),

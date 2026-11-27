@@ -34,6 +34,20 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "Notekat");
+  gtk_window_set_icon_name(window, "notekat");
+  // El portable carga el mismo icono sin instalarlo en el tema del escritorio.
+  g_autofree gchar* ejecutable = g_file_read_link("/proc/self/exe", nullptr);
+  if (ejecutable != nullptr) {
+    g_autofree gchar* carpeta = g_path_get_dirname(ejecutable);
+    g_autofree gchar* icono = g_build_filename(
+        carpeta, "data", "icons", "hicolor", "512x512", "apps", "notekat.png",
+        nullptr);
+    g_autoptr(GError) error_icono = nullptr;
+    if (!gtk_window_set_icon_from_file(window, icono, &error_icono)) {
+      g_warning("No se ha podido cargar el icono de Notekat: %s",
+                error_icono->message);
+    }
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

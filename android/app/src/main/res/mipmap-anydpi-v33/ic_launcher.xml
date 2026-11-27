@@ -1,0 +1,5 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/notekat_fondo_icono"/>
+  <foreground android:drawable="@drawable/notekat_primer_plano"/>
+  <monochrome android:drawable="@drawable/notekat_monocromo"/>
+</adaptive-icon>

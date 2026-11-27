@@ -3,8 +3,8 @@
     "short_name": "Notekat",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#1C1C21",
+    "theme_color": "#171D23",
     "description": "Un espacio local para tus notas Markdown y tus ideas conectadas.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
@@ -12,12 +12,14 @@
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-maskable-192.png",
