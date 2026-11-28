@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
+import '../tema_aplicacion.dart';
 import '../../sincronizacion/servicio_sincronizacion.dart';
 import '../../sincronizacion/transporte.dart';
 import '../../sincronizacion/transporte_carpeta.dart';
@@ -92,21 +93,44 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(28),
+    padding: const EdgeInsets.fromLTRB(32, 32, 32, 40),
     children: [
+      Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _contenido(context),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  List<Widget> _contenido(BuildContext context) {
+    final explicacion = TextStyle(
+      fontSize: 13,
+      height: 1.6,
+      color: TemaAplicacion.tenue(context),
+    );
+    return [
       Text(
         t('Tus notas, en tus dispositivos.'),
-        style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700),
+        style: TemaAplicacion.tituloPagina.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
       Text(
         t(
           'Sincronización manual de notas, carpetas y adjuntos. Los conflictos se conservan como copias.',
         ),
+        style: explicacion,
       ),
-      const SizedBox(height: 25),
+      const SizedBox(height: 24),
       Wrap(
-        spacing: 10,
+        spacing: 8,
         children: [
           ChoiceChip(
             label: const Text('WebDAV'),
@@ -158,14 +182,14 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           t(
             'La contraseña solo se conserva mientras este panel está abierto. Usa HTTPS para proteger las credenciales.',
           ),
-          style: const TextStyle(fontSize: 12, height: 1.7),
+          style: explicacion,
         ),
         const SizedBox(height: 12),
         Text(
           t(
             'Compatible con Nextcloud, ownCloud y NAS con WebDAV. Crea primero la carpeta en el servidor.',
           ),
-          style: const TextStyle(fontSize: 12, height: 1.7),
+          style: explicacion,
         ),
         if (kIsWeb)
           Padding(
@@ -174,6 +198,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
               t(
                 'En web, el servidor debe permitir CORS para GET/PUT, Authorization, If-Match e If-None-Match, y exponer ETag.',
               ),
+              style: explicacion,
             ),
           ),
       ] else ...[
@@ -196,6 +221,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           t(
             'Monta tu recurso SMB/NFS en el sistema y selecciona su carpeta. El NAS debe admitir bloqueos de archivo.',
           ),
+          style: explicacion,
         ),
       ],
       const SizedBox(height: 25),
@@ -226,8 +252,8 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
                   as String? ??
               t('Nunca'),
         }),
-        style: const TextStyle(fontSize: 12),
+        style: explicacion,
       ),
-    ],
-  );
+    ];
+  }
 }

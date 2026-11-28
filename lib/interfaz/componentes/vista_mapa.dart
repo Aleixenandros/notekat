@@ -7,6 +7,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../tema_aplicacion.dart';
+import 'elementos_comunes.dart';
 
 class VistaMapa extends StatelessWidget {
   const VistaMapa({super.key, required this.controller});
@@ -26,11 +28,15 @@ class VistaMapa extends StatelessWidget {
           center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
     }
     final aristas = <(Offset, Offset)>[];
+    // Las notas más conectadas se dibujan mayores.
+    final conexiones = <String, int>{};
     for (final nota in notas) {
       for (final link in nota.enlaces) {
         final destino = controller.notaPorTitulo(link);
         if (destino != null && destino.id != nota.id) {
           aristas.add((posiciones[nota.id]!, posiciones[destino.id]!));
+          conexiones[nota.id] = (conexiones[nota.id] ?? 0) + 1;
+          conexiones[destino.id] = (conexiones[destino.id] ?? 0) + 1;
         }
       }
     }
@@ -38,32 +44,36 @@ class VistaMapa extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.all(26),
+          padding: EdgeInsets.fromLTRB(28, 32, 28, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 t('Tus ideas, conectadas.'),
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.7,
+                style: TemaAplicacion.tituloPagina.copyWith(
+                  color: color.onSurface,
                 ),
               ),
-              SizedBox(height: 8),
+              SizedBox(height: 6),
               Text(
                 t(
                   '{notas} notas · {enlaces} enlaces. Toca una nota para abrirla.',
                   {'notas': notas.length, 'enlaces': aristas.length},
                 ),
-                style: TextStyle(fontSize: 12, color: color.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: TemaAplicacion.tenue(context),
+                ),
               ),
             ],
           ),
         ),
         Expanded(
           child: notas.isEmpty
-              ? Center(child: Text(t('Crea una nota para empezar tu mapa.')))
+              ? EstadoVacio(
+                  icono: Icons.hub_outlined,
+                  mensaje: t('Crea una nota para empezar tu mapa.'),
+                )
               : LayoutBuilder(
                   builder: (context, constraints) => InteractiveViewer(
                     constrained: false,
@@ -80,48 +90,53 @@ class VistaMapa extends StatelessWidget {
                             child: CustomPaint(
                               painter: _PintorMapa(
                                 aristas,
-                                color.primary.withValues(alpha: .22),
+                                color.primary.withValues(alpha: .38),
                               ),
                             ),
                           ),
                           for (final nota in notas)
                             Positioned(
                               left: posiciones[nota.id]!.dx - 72,
-                              top: posiciones[nota.id]!.dy - 27,
+                              top: posiciones[nota.id]!.dy - 32.5,
                               width: 144,
-                              height: 70,
+                              height: 76,
                               child: InkWell(
                                 onTap: () =>
                                     controller.seleccionarNota(nota.id),
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(12),
                                 child: Column(
                                   children: [
-                                    Container(
-                                      width: 17,
-                                      height: 17,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: color.primary,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: color.primary.withValues(
-                                              alpha: .2,
-                                            ),
-                                            blurRadius: 16,
-                                            spreadRadius: 4,
+                                    SizedBox(
+                                      width: 28,
+                                      height: 28,
+                                      child: Center(
+                                        child: Container(
+                                          width: _diametro(conexiones[nota.id]),
+                                          height: _diametro(
+                                            conexiones[nota.id],
                                           ),
-                                        ],
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: color.primary,
+                                            // El borde separa el nodo de sus líneas.
+                                            border: Border.all(
+                                              color: color.surface,
+                                              width: 2,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                    SizedBox(height: 9),
+                                    SizedBox(height: 4),
                                     Text(
                                       nota.titulo,
                                       textAlign: TextAlign.center,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 11,
-                                        height: 1.5,
+                                        fontSize: 12,
+                                        height: 1.4,
+                                        color: color.onSurface,
                                       ),
                                     ),
                                   ],
@@ -138,6 +153,9 @@ class VistaMapa extends StatelessWidget {
     );
   }
 }
+
+/// De 14 px sin enlaces a 24 px con cinco o más.
+double _diametro(int? conexiones) => 14 + 2.0 * (conexiones ?? 0).clamp(0, 5);
 
 class _PintorMapa extends CustomPainter {
   _PintorMapa(this.aristas, this.color);

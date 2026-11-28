@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/plugin_exportacion.dart';
+import '../tema_aplicacion.dart';
 
 /// Sección de Opciones que activa las capacidades añadidas por los plugins.
 class PanelPlugins extends StatelessWidget {
@@ -18,12 +19,14 @@ class PanelPlugins extends StatelessWidget {
       children: [
         Text(
           t('Plugins'),
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          style: TemaAplicacion.tituloPagina.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -36,23 +39,31 @@ class PanelPlugins extends StatelessWidget {
                   onChanged: (valor) =>
                       controlador.configurar('plugin_exportacion', valor),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
                   t(
                     'Haz clic derecho sobre una nota y elige «Exportar a…». En móvil, mantén pulsada la nota o usa su botón de opciones.',
                   ),
-                  style: const TextStyle(fontSize: 12, height: 1.7),
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    color: TemaAplicacion.tenue(context),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Text(
           t(
             'Los plugins de esta versión están integrados en la aplicación. No se ejecuta código descargado de terceros.',
           ),
-          style: const TextStyle(fontSize: 12, height: 1.7),
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.6,
+            color: TemaAplicacion.tenue(context),
+          ),
         ),
       ],
     );

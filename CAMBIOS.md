@@ -2,6 +2,8 @@
 
 ## [0.2.2] — Sin publicar
 
+- Interfaz revisada: la tipografía Inter se aplica en toda la aplicación, con tamaños y jerarquía más legibles y una vista de lectura a medida fija; cada tema de color tiñe también paneles y fondos.
+- Apertura rápida de notas navegable con el teclado, ayuda de atajos en forma de tabla, selector visual de temas, estados vacíos explicativos, y menús, diálogos y avisos con un mismo estilo. Las acciones de cada fila aparecen al pasar el ratón.
 - Iconos propios de Notekat en las seis plataformas, instaladores, portable y Acerca de; variantes de apariencia, iconos adaptativos Android y recursos PWA.
 - Glosala pasa a llamarse Notekat: interfaz, ejemplos, cinco idiomas, código Flutter, ejecutables, instaladores y CI.
 - Se conservan las notas, los adjuntos, las preferencias, los identificadores de instalación y el protocolo de sincronización de las versiones anteriores.

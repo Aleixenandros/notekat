@@ -18,6 +18,8 @@ import '../../dominio/nota.dart';
 import 'menu_contextual.dart';
 import 'dialogo_adjuntos.dart';
 import 'visor_adjunto.dart';
+import 'elementos_comunes.dart';
+import '../tema_aplicacion.dart';
 
 class EditorNota extends StatefulWidget {
   const EditorNota({
@@ -390,7 +392,11 @@ class EstadoEditorNota extends State<EditorNota> {
                         : 0,
                     'total': coincidencias.length,
                   }),
-                  style: const TextStyle(fontSize: 11),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontFeatures: TemaAplicacion.cifrasTabulares,
+                    color: TemaAplicacion.tenue(context),
+                  ),
                 ),
               ),
               IconButton(
@@ -467,7 +473,6 @@ class EstadoEditorNota extends State<EditorNota> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final nota = widget.nota;
-    final theme = Theme.of(context);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -490,8 +495,8 @@ class EstadoEditorNota extends State<EditorNota> {
                   Padding(
                     key: const Key('herramientas-nota'),
                     padding: EdgeInsets.symmetric(
-                      horizontal: compacto ? 14 : 26,
-                      vertical: 12,
+                      horizontal: compacto ? 14 : 22,
+                      vertical: 9,
                     ),
                     child: Row(
                       children: [
@@ -500,10 +505,10 @@ class EstadoEditorNota extends State<EditorNota> {
                             children: [
                               Icon(
                                 Icons.folder_open_outlined,
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
+                                size: 15,
+                                color: TemaAplicacion.tenue(context),
                               ),
-                              SizedBox(width: 7),
+                              SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   nota.carpeta.isEmpty
@@ -512,8 +517,8 @@ class EstadoEditorNota extends State<EditorNota> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 12.5,
+                                    color: TemaAplicacion.tenue(context),
                                   ),
                                 ),
                               ),
@@ -682,37 +687,28 @@ class EstadoEditorNota extends State<EditorNota> {
                   child: mode == ModoEditor.dividir
                       ? Row(
                           children: [
-                            Expanded(child: _panelEdicion(context)),
+                            Expanded(child: _panelEdicion(context, true)),
                             VerticalDivider(width: 1),
-                            Expanded(child: _vistaPrevia(context, compacto)),
+                            Expanded(child: _vistaPrevia(context, true)),
                           ],
                         )
                       : mode == ModoEditor.leer
                       ? _vistaPrevia(context, compacto)
-                      : _panelEdicion(context),
+                      : _panelEdicion(context, compacto),
                 ),
                 if (!widget.sinDistracciones) Divider(),
                 if (!widget.sinDistracciones)
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                    padding: EdgeInsets.symmetric(horizontal: 22, vertical: 8),
                     child: Row(
                       children: [
-                        Text(
-                          t('Markdown'),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                        Text(t('Markdown'), style: _estiloPie(context)),
                         Spacer(),
                         Text(
                           t('{cantidad} palabras', {
                             'cantidad': nota.numeroPalabras,
                           }),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                          style: _estiloPie(context),
                         ),
                         if (!compacto) ...[
                           SizedBox(width: 18),
@@ -720,10 +716,7 @@ class EstadoEditorNota extends State<EditorNota> {
                             t('{cantidad} caracteres', {
                               'cantidad': nota.contenido.characters.length,
                             }),
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                            style: _estiloPie(context),
                           ),
                         ],
                       ],
@@ -771,22 +764,27 @@ class EstadoEditorNota extends State<EditorNota> {
           color: value == selected
               ? color.withValues(alpha: .13)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(7),
           child: InkWell(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(7),
             onTap: () => widget.controller.cambiarModoEditor(value),
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
-                  Icon(icon, size: 15, color: value == selected ? color : null),
+                  Icon(icon, size: 16, color: value == selected ? color : null),
                   if (!compacto) ...[
                     SizedBox(width: 6),
                     Text(
                       t(label),
                       style: TextStyle(
-                        fontSize: 11,
-                        color: value == selected ? color : null,
+                        fontSize: 12.5,
+                        fontWeight: value == selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: value == selected
+                            ? color
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -833,10 +831,11 @@ class EstadoEditorNota extends State<EditorNota> {
           child: Text(
             widget.nota.titulo,
             style: TextStyle(
-              fontSize: 27,
+              fontSize: 30,
               fontWeight: FontWeight.w700,
-              letterSpacing: -.8,
-              height: 1.3,
+              letterSpacing: -.7,
+              height: 1.25,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),
@@ -860,94 +859,123 @@ class EstadoEditorNota extends State<EditorNota> {
     ],
   );
 
-  Widget _panelEdicion(BuildContext context) => Padding(
+  TextStyle _estiloPie(BuildContext context) => TextStyle(
+    fontSize: 11.5,
+    fontFeatures: TemaAplicacion.cifrasTabulares,
+    color: TemaAplicacion.tenue(context),
+  );
+
+  /// Ancho máximo del texto: la línea no crece con la ventana.
+  static const _medida = 720.0;
+
+  Widget _panelEdicion(BuildContext context, bool estrecho) => Padding(
     key: _campoEdicion,
-    padding: EdgeInsets.fromLTRB(26, 24, 26, 10),
-    child: Column(
-      children: [
-        _titulo(context),
-        SizedBox(height: 22),
-        Expanded(
-          child: KeyedSubtree(
-            key: ValueKey('edicion-${widget.nota.id}'),
-            child: CallbackShortcuts(
-              // En web algunos atajos se delegan al navegador. El historial de
-              // la nota debe recibirlos también después de un reemplazo.
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-                    _restaurarEdicion,
-                const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
-                    _restaurarEdicion,
-                const SingleActivator(
-                  LogicalKeyboardKey.keyZ,
-                  control: true,
-                  shift: true,
-                ): () =>
-                    _restaurarEdicion(rehacer: true),
-                const SingleActivator(
-                  LogicalKeyboardKey.keyZ,
-                  meta: true,
-                  shift: true,
-                ): () =>
-                    _restaurarEdicion(rehacer: true),
-                const SingleActivator(
-                  LogicalKeyboardKey.keyY,
-                  control: true,
-                ): () =>
-                    _restaurarEdicion(rehacer: true),
-              },
-              child: Actions(
-                actions: {
-                  UndoTextIntent: CallbackAction<UndoTextIntent>(
-                    onInvoke: (_) {
-                      _restaurarEdicion();
-                      return null;
+    padding: EdgeInsets.fromLTRB(
+      estrecho ? 24 : 48,
+      28,
+      estrecho ? 24 : 48,
+      10,
+    ),
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _medida),
+        child: Column(
+          children: [
+            _titulo(context),
+            SizedBox(height: 20),
+            Expanded(
+              child: KeyedSubtree(
+                key: ValueKey('edicion-${widget.nota.id}'),
+                child: CallbackShortcuts(
+                  // En web algunos atajos se delegan al navegador. El historial de
+                  // la nota debe recibirlos también después de un reemplazo.
+                  bindings: {
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyZ,
+                      control: true,
+                    ): _restaurarEdicion,
+                    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+                        _restaurarEdicion,
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyZ,
+                      control: true,
+                      shift: true,
+                    ): () =>
+                        _restaurarEdicion(rehacer: true),
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyZ,
+                      meta: true,
+                      shift: true,
+                    ): () =>
+                        _restaurarEdicion(rehacer: true),
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyY,
+                      control: true,
+                    ): () =>
+                        _restaurarEdicion(rehacer: true),
+                  },
+                  child: Actions(
+                    actions: {
+                      UndoTextIntent: CallbackAction<UndoTextIntent>(
+                        onInvoke: (_) {
+                          _restaurarEdicion();
+                          return null;
+                        },
+                      ),
+                      RedoTextIntent: CallbackAction<RedoTextIntent>(
+                        onInvoke: (_) {
+                          _restaurarEdicion(rehacer: true);
+                          return null;
+                        },
+                      ),
                     },
-                  ),
-                  RedoTextIntent: CallbackAction<RedoTextIntent>(
-                    onInvoke: (_) {
-                      _restaurarEdicion(rehacer: true);
-                      return null;
-                    },
-                  ),
-                },
-                child: TextField(
-                  key: Key('markdown-editor'),
-                  readOnly: widget.nota.eliminada,
-                  controller: _texto,
-                  focusNode: _foco,
-                  scrollController: _desplazamientoEditor,
-                  expands: true,
-                  minLines: null,
-                  maxLines: null,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  smartDashesType: SmartDashesType.disabled,
-                  smartQuotesType: SmartQuotesType.disabled,
-                  style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
-                    fontSize: 13,
-                    height: 1.85,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: t(
-                      'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                    child: TextField(
+                      key: Key('markdown-editor'),
+                      readOnly: widget.nota.eliminada,
+                      controller: _texto,
+                      focusNode: _foco,
+                      scrollController: _desplazamientoEditor,
+                      expands: true,
+                      minLines: null,
+                      maxLines: null,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      smartDashesType: SmartDashesType.disabled,
+                      smartQuotesType: SmartQuotesType.disabled,
+                      style: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 13.5,
+                        height: 1.75,
+                        letterSpacing: 0,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: t(
+                          'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                        ),
+                        hintStyle: TextStyle(
+                          fontFamily: 'JetBrainsMono',
+                          fontSize: 13.5,
+                          height: 1.75,
+                          color: TemaAplicacion.tenue(context),
+                        ),
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 
@@ -958,27 +986,27 @@ class EstadoEditorNota extends State<EditorNota> {
       key: PageStorageKey('preview-${widget.nota.id}'),
       padding: EdgeInsets.fromLTRB(
         compacto ? 24 : 48,
-        32,
+        28,
         compacto ? 24 : 48,
         60,
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 730),
+          constraints: BoxConstraints(maxWidth: _medida),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _titulo(context),
-              if (!widget.sinDistracciones) SizedBox(height: 10),
+              if (!widget.sinDistracciones) SizedBox(height: 8),
               if (!widget.sinDistracciones)
                 Text(
                   '${_fecha(widget.nota.modificadaEl)}  ·  ${t('{cantidad} palabras', {'cantidad': widget.nota.numeroPalabras})}',
                   style: TextStyle(
-                    fontSize: 10,
-                    color: color.onSurfaceVariant.withValues(alpha: .7),
+                    fontSize: 12,
+                    color: TemaAplicacion.tenue(context),
                   ),
                 ),
-              SizedBox(height: 30),
+              SizedBox(height: 28),
               if (widget.nota.contenido.trim().isEmpty)
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 50),
@@ -987,8 +1015,9 @@ class EstadoEditorNota extends State<EditorNota> {
                       'Todo empieza con una idea.\nPulsa Editar para escribir la tuya.',
                     ),
                     style: TextStyle(
-                      color: color.onSurfaceVariant,
-                      height: 1.8,
+                      fontSize: 15,
+                      color: TemaAplicacion.tenue(context),
+                      height: 1.7,
                     ),
                   ),
                 ),
@@ -1033,68 +1062,84 @@ class EstadoEditorNota extends State<EditorNota> {
                 },
                 onTapLink: (label, href, title) => _abrirEnlace(href),
                 styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                  p: TextStyle(
-                    fontSize: 14,
-                    height: 1.85,
-                    color: color.onSurface.withValues(alpha: .85),
-                  ),
+                  // Tamaño de lectura: mayor que el de la interfaz.
+                  p: TextStyle(fontSize: 16, height: 1.7),
                   h1: TextStyle(
-                    fontSize: 26,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -.7,
-                    height: 1.5,
+                    letterSpacing: -.5,
+                    height: 1.3,
+                    color: color.onSurface,
                   ),
                   h2: TextStyle(
-                    fontSize: 19,
+                    fontSize: 20,
                     fontWeight: FontWeight.w600,
                     letterSpacing: -.3,
-                    height: 1.7,
+                    height: 1.35,
+                    color: color.onSurface,
                   ),
                   h3: TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    height: 1.7,
+                    height: 1.4,
+                    color: color.onSurface,
                   ),
-                  h2Padding: EdgeInsets.only(top: 18, bottom: 8),
-                  h3Padding: EdgeInsets.only(top: 12, bottom: 5),
+                  // Más aire sobre un título que bajo él: pertenece a lo que sigue.
+                  h1Padding: EdgeInsets.only(top: 12, bottom: 4),
+                  h2Padding: EdgeInsets.only(top: 22, bottom: 2),
+                  h3Padding: EdgeInsets.only(top: 14),
                   blockSpacing: 16,
-                  listBullet: TextStyle(fontSize: 14, color: color.primary),
+                  listBullet: TextStyle(fontSize: 16, color: color.primary),
+                  listIndent: 26,
+                  // El subrayado distingue el enlace sin depender del color.
                   a: TextStyle(
                     color: color.primary,
-                    decoration: TextDecoration.none,
+                    decoration: TextDecoration.underline,
+                    decorationColor: color.primary.withValues(alpha: .45),
+                  ),
+                  strong: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: color.onSurface,
                   ),
                   code: TextStyle(
                     fontFamily: 'JetBrainsMono',
-                    fontSize: 12,
+                    fontSize: 13.5,
+                    letterSpacing: 0,
                     color: color.primary,
-                    backgroundColor: color.primary.withValues(alpha: .07),
+                    backgroundColor: color.primary.withValues(alpha: .09),
                   ),
                   codeblockDecoration: BoxDecoration(
-                    color: color.primary.withValues(alpha: .055),
+                    color: TemaAplicacion.sidebar(context),
+                    border: Border.all(color: theme.dividerColor),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  codeblockPadding: EdgeInsets.all(18),
+                  codeblockPadding: EdgeInsets.all(16),
                   blockquote: TextStyle(
                     color: color.onSurfaceVariant,
                     fontStyle: FontStyle.italic,
-                    fontSize: 14,
-                    height: 1.8,
+                    fontSize: 16,
+                    height: 1.7,
                   ),
                   blockquoteDecoration: BoxDecoration(
-                    color: color.primary.withValues(alpha: .055),
                     border: Border(
-                      left: BorderSide(color: color.primary, width: 3),
+                      left: BorderSide(color: color.outline, width: 2),
                     ),
                   ),
-                  blockquotePadding: EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
-                  ),
+                  blockquotePadding: EdgeInsets.fromLTRB(18, 2, 0, 2),
                   horizontalRuleDecoration: BoxDecoration(
                     border: Border(top: BorderSide(color: theme.dividerColor)),
                   ),
                   tableBorder: TableBorder.all(color: theme.dividerColor),
-                  tableCellsPadding: EdgeInsets.all(10),
+                  tableCellsPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  tableHead: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: color.onSurface,
+                  ),
+                  tableBody: TextStyle(fontSize: 14, height: 1.5),
                 ),
               ),
             ],
@@ -1136,9 +1181,7 @@ class EstadoEditorNota extends State<EditorNota> {
   }
 
   void _mensaje(String text) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-    }
+    if (mounted) mostrarAviso(context, text);
   }
 
   String _fecha(DateTime fecha) =>

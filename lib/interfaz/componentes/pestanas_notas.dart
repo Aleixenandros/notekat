@@ -24,7 +24,7 @@ class PestanasNotas extends StatefulWidget {
 
 class _EstadoPestanasNotas extends State<PestanasNotas> {
   final _scroll = ScrollController();
-  double _anchoPestana = 190;
+  double _anchoPestana = 208;
   double? _anchoDisponible;
 
   @override
@@ -75,7 +75,7 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
         // En móvil, evitar que asome solo el cierre de la pestaña anterior.
         _anchoPestana = limites.maxWidth < 380
             ? limites.maxWidth.clamp(80.0, 380.0)
-            : 190;
+            : 208;
         _mostrarSeleccionada();
       }
       final tema = Theme.of(context);
@@ -111,7 +111,11 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
                   padding: const EdgeInsets.only(left: 12, right: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.description_outlined, size: 13),
+                      Icon(
+                        Icons.description_outlined,
+                        size: 14,
+                        color: seleccionada ? tema.colorScheme.primary : null,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Tooltip(
@@ -119,15 +123,28 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
                           child: Text(
                             nota.titulo,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: seleccionada
+                                  ? FontWeight.w500
+                                  : FontWeight.w400,
+                              color: seleccionada
+                                  ? tema.colorScheme.onSurface
+                                  : tema.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
                       IconButton(
                         tooltip: t('Cerrar {titulo}', {'titulo': nota.titulo}),
                         onPressed: () => widget.alCerrar(nota.id),
-                        icon: const Icon(Icons.close, size: 13),
+                        icon: const Icon(Icons.close, size: 14),
                         visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 28,
+                          height: 28,
+                        ),
                       ),
                     ],
                   ),

@@ -28,12 +28,16 @@ class InspectorNota extends StatelessWidget {
     return ColoredBox(
       color: TemaAplicacion.sidebar(context),
       child: ListView(
-        padding: EdgeInsets.all(22),
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 22),
         children: [
           Row(
             children: [
               Expanded(
-                child: _encabezado('EN ESTA NOTA', Icons.subject_rounded),
+                child: _encabezado(
+                  context,
+                  'EN ESTA NOTA',
+                  Icons.subject_rounded,
+                ),
               ),
               if (alOcultar != null)
                 IconButton(
@@ -44,26 +48,27 @@ class InspectorNota extends StatelessWidget {
                 ),
             ],
           ),
-          SizedBox(height: 20),
+          SizedBox(height: 10),
           if (nota.encabezados.isEmpty)
-            _ayudaTexto('Los encabezados de tu nota aparecerán aquí.'),
+            _ayudaTexto(context, 'Los encabezados de tu nota aparecerán aquí.'),
           for (final encabezado in nota.encabezados)
             Padding(
-              padding: EdgeInsets.only(
-                left: (encabezado.level - 1) * 10.0,
-                bottom: 3,
-              ),
+              padding: EdgeInsets.only(left: (encabezado.level - 1) * 12.0),
               child: InkWell(
                 onTap: nota.eliminada
                     ? null
                     : () => alEncabezado(encabezado.offset),
                 borderRadius: BorderRadius.circular(4),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
+                  padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                   child: Text(
                     encabezado.text,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12.5,
+                      height: 1.4,
+                      fontWeight: encabezado.level == 1
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       color: encabezado.level == 1
                           ? color.onSurface
                           : color.onSurfaceVariant,
@@ -74,22 +79,26 @@ class InspectorNota extends StatelessWidget {
                 ),
               ),
             ),
-          SizedBox(height: 27),
+          SizedBox(height: 22),
           Divider(),
-          SizedBox(height: 27),
-          _encabezado('ENLACES ENTRANTES', Icons.link_rounded),
-          SizedBox(height: 17),
+          SizedBox(height: 22),
+          _encabezado(context, 'ENLACES ENTRANTES', Icons.link_rounded),
+          SizedBox(height: 14),
           if (enlacesEntrantes.isEmpty)
-            _ayudaTexto('Cuando otra nota enlace a esta, la encontrarás aquí.'),
+            _ayudaTexto(
+              context,
+              'Cuando otra nota enlace a esta, la encontrarás aquí.',
+            ),
           for (final enlazada in enlacesEntrantes)
             Padding(
-              padding: EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(bottom: 8),
               child: InkWell(
                 onTap: () => controller.seleccionarNota(enlazada.id),
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
                   padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
                     border: Border.all(color: Theme.of(context).dividerColor),
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -111,22 +120,23 @@ class InspectorNota extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: color.primary,
-                                fontSize: 11,
-                                height: 1.5,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      SizedBox(height: 7),
+                      SizedBox(height: 6),
                       Text(
                         enlazada.extracto,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
-                          height: 1.6,
-                          color: color.onSurfaceVariant,
+                          fontSize: 11.5,
+                          height: 1.5,
+                          color: TemaAplicacion.tenue(context),
                         ),
                       ),
                     ],
@@ -134,13 +144,13 @@ class InspectorNota extends StatelessWidget {
                 ),
               ),
             ),
-          SizedBox(height: 25),
+          SizedBox(height: 14),
           Divider(),
-          SizedBox(height: 25),
-          _encabezado('ETIQUETAS', Icons.tag_rounded),
-          SizedBox(height: 16),
+          SizedBox(height: 22),
+          _encabezado(context, 'ETIQUETAS', Icons.tag_rounded),
+          SizedBox(height: 14),
           if (nota.etiquetas.isEmpty)
-            _ayudaTexto('Añade #etiquetas para organizar tus ideas.'),
+            _ayudaTexto(context, 'Añade #etiquetas para organizar tus ideas.'),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -153,7 +163,7 @@ class InspectorNota extends StatelessWidget {
                     ),
                     label: Text(
                       '#$tag',
-                      style: TextStyle(fontSize: 10, color: color.primary),
+                      style: TextStyle(fontSize: 11.5, color: color.primary),
                     ),
                     visualDensity: VisualDensity.compact,
                     side: BorderSide.none,
@@ -162,51 +172,48 @@ class InspectorNota extends StatelessWidget {
                 )
                 .toList(),
           ),
-          SizedBox(height: 40),
-          Container(
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: color.primary.withValues(alpha: .045),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
+          SizedBox(height: 32),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(
                   Icons.lightbulb_outline_rounded,
-                  size: 18,
+                  size: 16,
                   color: color.primary,
                 ),
-                SizedBox(height: 10),
-                _ayudaTexto(
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: _ayudaTexto(
+                  context,
                   'Las ideas crecen cuando se conectan. Usa [[nombre de nota]] para crear un enlace.',
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _encabezado(String title, IconData icon) => Row(
+  Widget _encabezado(BuildContext context, String title, IconData icon) => Row(
     children: [
-      Icon(icon, size: 15),
+      Icon(icon, size: 15, color: TemaAplicacion.tenue(context)),
       SizedBox(width: 8),
       Expanded(
-        child: Text(
-          t(title),
-          style: TextStyle(
-            fontSize: 9,
-            letterSpacing: 1.1,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        child: Text(t(title), style: TemaAplicacion.etiquetaSeccion(context)),
       ),
     ],
   );
-  Widget _ayudaTexto(String text) => Text(
+
+  Widget _ayudaTexto(BuildContext context, String text) => Text(
     t(text),
-    style: TextStyle(fontSize: 11, height: 1.8, color: Color(0xFF8D899A)),
+    style: TextStyle(
+      fontSize: 12,
+      height: 1.6,
+      color: TemaAplicacion.tenue(context),
+    ),
   );
 }

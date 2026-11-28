@@ -10,6 +10,7 @@ import '../../idiomas/gestor_idiomas.dart';
 import 'panel_plugins.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
+import '../tema_aplicacion.dart';
 
 class PanelOpciones extends StatefulWidget {
   const PanelOpciones({
@@ -182,35 +183,28 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 208,
-            child: LayoutBuilder(
-              builder: (context, limites) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: limites.maxHeight),
-                  child: IntrinsicHeight(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 14, 12, 22),
-                            child: Text(
-                              t('Opciones'),
-                              style: const TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          for (final clave in _secciones.keys.where(
-                            (clave) => clave != 'sincronizacion',
-                          ))
-                            _destino(clave),
-                          const Spacer(),
-                          const Divider(),
-                          _destino('sincronizacion'),
-                        ],
+            width: 216,
+            child: Material(
+              color: TemaAplicacion.sidebar(context),
+              child: LayoutBuilder(
+                builder: (context, limites) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: limites.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final clave in _secciones.keys.where(
+                              (clave) => clave != 'sincronizacion',
+                            ))
+                              _destino(clave),
+                            const Spacer(),
+                            const Divider(),
+                            _destino('sincronizacion'),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -228,56 +222,147 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   Widget _destino(String clave) {
     final (icono, titulo) = _secciones[clave]!;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: ListTile(
         key: ValueKey('opciones-$clave'),
-        leading: Icon(icono, size: 20),
-        title: Text(t(titulo), style: const TextStyle(fontSize: 13)),
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: Icon(icono, size: 18),
+        title: Text(t(titulo)),
         selected: _seccion == clave,
         selectedTileColor: Theme.of(context).colorScheme.primary
-            .withValues(alpha: .1),
+            .withValues(alpha: .12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         onTap: () => setState(() => _seccion = clave),
       ),
     );
   }
 
+  /// Los ajustes no se estiran con la ventana: se leen en una columna.
   Widget _pagina(List<Widget> contenido) => ListView(
     key: ValueKey('contenido-$_seccion'),
-    padding: const EdgeInsets.all(24),
-    children: contenido,
+    padding: const EdgeInsets.fromLTRB(32, 32, 32, 40),
+    children: [
+      Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: contenido,
+          ),
+        ),
+      ),
+    ],
   );
+
+  Widget _titulo(String texto) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Text(
+      t(texto),
+      style: TemaAplicacion.tituloPagina.copyWith(
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    ),
+  );
+
+  Widget _apartado(String texto) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      t(texto),
+      style: TemaAplicacion.tituloApartado.copyWith(
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    ),
+  );
+
+  TextStyle get _explicacion => TextStyle(
+    fontSize: 13,
+    height: 1.6,
+    color: TemaAplicacion.tenue(context),
+  );
+
+  /// Cada tema se elige viendo su color, no solo su nombre.
+  Widget _muestraTema(String clave, String nombre, bool elegido) {
+    final tema = Theme.of(context);
+    return Semantics(
+      button: true,
+      selected: elegido,
+      child: Material(
+        color: elegido
+            ? tema.colorScheme.primary.withValues(alpha: .1)
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: elegido ? tema.colorScheme.primary : tema.dividerColor,
+            width: elegido ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          key: ValueKey('tema-$clave'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => widget.controlador.configurar('tema', clave),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 9, 14, 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: TemaAplicacion.semillas[clave],
+                  ),
+                  child: elegido
+                      ? const Icon(Icons.check, size: 13, color: Colors.white)
+                      : null,
+                ),
+                const SizedBox(width: 9),
+                Text(
+                  t(nombre),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: elegido ? FontWeight.w600 : FontWeight.w500,
+                    color: tema.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _apariencia() {
     final c = widget.controlador;
     return _pagina([
-      Text(
-        t('Apariencia'),
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
+      _titulo('Apariencia'),
+      SegmentedButton<String>(
+        showSelectedIcon: false,
+        segments: [
           for (final entrada in {
-            'oscuro': 'Oscuro',
-            'claro': 'Claro',
-            'sistema': 'Sistema',
+            'oscuro': (Icons.dark_mode_outlined, 'Oscuro'),
+            'claro': (Icons.light_mode_outlined, 'Claro'),
+            'sistema': (Icons.brightness_auto_outlined, 'Sistema'),
           }.entries)
-            ChoiceChip(
-              label: Text(t(entrada.value)),
-              selected:
-                  (c.preferencias['apariencia'] ??
-                      (c.modoOscuro ? 'oscuro' : 'claro')) ==
-                  entrada.key,
-              onSelected: (_) => c.configurar('apariencia', entrada.key),
+            ButtonSegment(
+              value: entrada.key,
+              icon: Icon(entrada.value.$1, size: 16),
+              label: Text(t(entrada.value.$2)),
             ),
         ],
+        selected: {
+          (c.preferencias['apariencia'] as String?) ??
+              (c.modoOscuro ? 'oscuro' : 'claro'),
+        },
+        onSelectionChanged: (valor) => c.configurar('apariencia', valor.first),
       ),
-      const SizedBox(height: 18),
-      Text(t('Tema de color')),
-      const SizedBox(height: 10),
+      const SizedBox(height: 28),
+      _apartado('Tema de color'),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -288,10 +373,10 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
             'oceano': 'Océano',
             'ambar': 'Ámbar',
           }.entries)
-            ChoiceChip(
-              label: Text(t(entrada.value)),
-              selected: (c.preferencias['tema'] ?? 'amatista') == entrada.key,
-              onSelected: (_) => c.configurar('tema', entrada.key),
+            _muestraTema(
+              entrada.key,
+              entrada.value,
+              (c.preferencias['tema'] ?? 'amatista') == entrada.key,
             ),
         ],
       ),
@@ -301,11 +386,8 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   Widget _idiomas() {
     final c = widget.controlador;
     return _pagina([
-      Text(
-        t('Idioma de la aplicación'),
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 12),
+      _titulo('Idiomas'),
+      _apartado('Idioma de la aplicación'),
       DropdownButtonFormField<String>(
         initialValue: GestorIdiomas.instancia.actual,
         items: GestorIdiomas.disponibles.entries
@@ -322,19 +404,15 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           c.configurar('idioma', valor);
         },
       ),
-      const SizedBox(height: 26),
-      Text(
-        t('Editor de traducciones XML'),
-        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 32),
+      _apartado('Editor de traducciones XML'),
       Text(
         t(
           'Edita los valores de texto, conserva las claves y los marcadores {cantidad} o {fecha}. Los cambios se aplican al guardar.',
         ),
-        style: const TextStyle(height: 1.7),
+        style: _explicacion,
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       DropdownButtonFormField<String>(
         key: ValueKey(_catalogo),
         initialValue: _catalogo,
@@ -362,11 +440,11 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         enableSuggestions: false,
         style: const TextStyle(
           fontFamily: 'JetBrainsMono',
-          fontSize: 11,
+          fontSize: 12,
           height: 1.6,
+          letterSpacing: 0,
         ),
         onChanged: (_) => _modificado = true,
-        decoration: const InputDecoration(border: OutlineInputBorder()),
       ),
       const SizedBox(height: 16),
       Wrap(
@@ -398,19 +476,17 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   Widget _boveda() {
     final c = widget.controlador;
     return _pagina([
-      Text(
-        t('Notas de ejemplo'),
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 12),
+      _titulo('Bóveda local'),
+      _apartado('Notas de ejemplo'),
       Text(
         t(
           'Añade tres notas con ejemplos de Markdown y un toque de Chiquito Ipsum.',
         ),
+        style: _explicacion,
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       OutlinedButton.icon(
-        icon: const Icon(Icons.auto_stories_outlined),
+        icon: const Icon(Icons.auto_stories_outlined, size: 18),
         label: Text(t('Añadir notas de ejemplo')),
         onPressed: () {
           c.anadirNotasEjemplo();
@@ -419,26 +495,23 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
       ),
       const SizedBox(height: 28),
       const Divider(),
-      const SizedBox(height: 22),
-      Text(
-        t('Ubicación de la bóveda'),
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 28),
+      _apartado('Ubicación de la bóveda'),
       SelectableText(
         c.repositorio.location,
         style: const TextStyle(
           fontFamily: 'JetBrainsMono',
-          fontSize: 11,
-          height: 1.7,
+          fontSize: 12.5,
+          height: 1.6,
+          letterSpacing: 0,
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 10),
       Text(
         t(
           'Las notas y tareas se guardan en este dispositivo. Exporta tus notas o sincroniza para conservar otra copia.',
         ),
-        style: const TextStyle(fontSize: 12, height: 1.8),
+        style: _explicacion,
       ),
     ]);
   }

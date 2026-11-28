@@ -5,6 +5,8 @@ import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/tarea.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../componentes/dialogo_texto.dart';
+import '../componentes/elementos_comunes.dart';
+import '../tema_aplicacion.dart';
 
 class PanelTareas extends StatefulWidget {
   const PanelTareas({super.key, required this.controlador});
@@ -37,8 +39,26 @@ class _EstadoPanelTareas extends State<PanelTareas> {
     final completadas = widget.controlador.tareas
         .where((tarea) => tarea.completada)
         .length;
+    // La lista conserva una medida cómoda y la barra de desplazamiento
+    // permanece en el borde de la ventana.
+    return LayoutBuilder(
+      builder: (context, limites) => _contenido(
+        context,
+        tareas,
+        completadas,
+        ((limites.maxWidth - 760) / 2).clamp(24.0, double.infinity),
+      ),
+    );
+  }
+
+  Widget _contenido(
+    BuildContext context,
+    List<Tarea> tareas,
+    int completadas,
+    double margen,
+  ) {
     return ListView(
-      padding: const EdgeInsets.all(26),
+      padding: EdgeInsets.fromLTRB(margen, 32, margen, 40),
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -51,52 +71,65 @@ class _EstadoPanelTareas extends State<PanelTareas> {
               children: [
                 Text(
                   t('De la idea a la acción.'),
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
+                  style: TemaAplicacion.tituloPagina.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 Text(
                   t('{cantidad} tareas completadas', {'cantidad': completadas}),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: TemaAplicacion.tenue(context),
+                  ),
                 ),
               ],
             ),
             FilledButton.icon(
               onPressed: () => _anadir(),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add, size: 18),
               label: Text(t('Nueva tarea')),
             ),
           ],
         ),
-        const SizedBox(height: 26),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final entrada in {
-              'todas': 'Todas',
-              'pendientes': 'Pendientes',
-              'completadas': 'Completadas',
-            }.entries)
-              ChoiceChip(
-                label: Text(t(entrada.value)),
-                selected: _filtro == entrada.key,
-                onSelected: (_) => setState(() => _filtro = entrada.key),
-              ),
-          ],
+        const SizedBox(height: 24),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: [
+              for (final entrada in {
+                'todas': 'Todas',
+                'pendientes': 'Pendientes',
+                'completadas': 'Completadas',
+              }.entries)
+                ButtonSegment(
+                  value: entrada.key,
+                  label: Text(t(entrada.value)),
+                ),
+            ],
+            selected: {_filtro},
+            onSelectionChanged: (valor) =>
+                setState(() => _filtro = valor.first),
+          ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
         if (tareas.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(50),
-            child: Center(child: Text(t('No hay tareas en esta vista.'))),
+            padding: const EdgeInsets.only(top: 32),
+            child: EstadoVacio(
+              icono: Icons.checklist_rounded,
+              mensaje: t('No hay tareas en esta vista.'),
+            ),
           ),
         for (final tarea in tareas)
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: _fila(tarea, 0),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
+                child: _fila(tarea, 0),
+              ),
             ),
           ),
       ],
@@ -117,6 +150,7 @@ class _EstadoPanelTareas extends State<PanelTareas> {
               tarea.titulo,
               style: TextStyle(
                 fontSize: 14,
+                color: tarea.completada ? TemaAplicacion.tenue(context) : null,
                 decoration: tarea.completada
                     ? TextDecoration.lineThrough
                     : null,
@@ -125,6 +159,7 @@ class _EstadoPanelTareas extends State<PanelTareas> {
           ),
           PopupMenuButton<String>(
             tooltip: t('Opciones de tarea'),
+            icon: const Icon(Icons.more_horiz, size: 18),
             onSelected: (accion) async {
               if (accion == 'anadir') {
                 await _anadir(padre: tarea.id);
@@ -178,7 +213,7 @@ class _EstadoPanelTareas extends State<PanelTareas> {
       ),
       for (final subtarea in tarea.subtareas)
         Padding(
-          padding: EdgeInsets.only(left: nivel < 3 ? 20 : 0),
+          padding: EdgeInsets.only(left: nivel < 3 ? 28 : 0),
           child: _fila(subtarea, nivel + 1),
         ),
     ],

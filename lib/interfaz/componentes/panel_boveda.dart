@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'menu_contextual.dart';
 import 'cabecera_boveda.dart';
+import 'elementos_comunes.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/nota.dart';
@@ -75,9 +76,10 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
               key: Key('sidebar-search'),
               controller: _buscador,
               onChanged: c.cambiarBusqueda,
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13),
               decoration: InputDecoration(
                 hintText: t('Buscar en tus notas…'),
+                contentPadding: EdgeInsets.symmetric(vertical: 10),
                 prefixIcon: Icon(Icons.search_rounded, size: 18),
                 suffixIcon: c.busqueda.isEmpty
                     ? null
@@ -129,17 +131,22 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           'titulo': carpeta,
                         }),
                         acciones: widget.accionesCarpeta(carpeta),
-                        construir: (boton) => _navegacion(
-                          context,
-                          Icons.folder_outlined,
-                          carpeta,
-                          c.carpeta == carpeta,
-                          () => c.cambiarFiltro(
-                            FiltroNotas.todas,
-                            enCarpeta: carpeta,
+                        construir: (boton) => RevelarAlPasar(
+                          construir: (context, visible) => _navegacion(
+                            context,
+                            Icons.folder_outlined,
+                            carpeta,
+                            c.carpeta == carpeta,
+                            () => c.cambiarFiltro(
+                              FiltroNotas.todas,
+                              enCarpeta: carpeta,
+                            ),
+                            compacto: true,
+                            adicional: Opacity(
+                              opacity: visible || c.carpeta == carpeta ? 1 : 0,
+                              child: boton,
+                            ),
                           ),
-                          compacto: true,
-                          adicional: boton,
                         ),
                       ),
                   ],
@@ -163,7 +170,10 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                       t('{cantidad} seleccionadas', {
                         'cantidad': marcadas.length,
                       }),
-                      style: const TextStyle(fontSize: 11),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontFeatures: TemaAplicacion.cifrasTabulares,
+                      ),
                     ),
                   ),
                   if (marcadas.isNotEmpty)
@@ -180,17 +190,18 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           ? '#${c.tag}'
                           : t('NOTAS'),
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.4,
-                      ),
+                      style: TemaAplicacion.etiquetaSeccion(context),
                     ),
                   ),
                   Text(
                     '${visibles.length}',
-                    style: const TextStyle(fontSize: 11),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFeatures: TemaAplicacion.cifrasTabulares,
+                      color: TemaAplicacion.tenue(context),
+                    ),
                   ),
+                  const SizedBox(width: 4),
                 ],
                 PopupMenuButton<OrdenNotas>(
                   tooltip: t('Ordenar notas'),
@@ -241,20 +252,12 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                 },
               },
               child: visibles.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          t(
-                            'No hay notas aquí.\nPrueba otra búsqueda o crea una nueva.',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF8D899A),
-                            height: 1.8,
-                          ),
-                        ),
+                  ? EstadoVacio(
+                      icono: c.busqueda.isEmpty
+                          ? Icons.description_outlined
+                          : Icons.search_off_rounded,
+                      mensaje: t(
+                        'No hay notas aquí.\nPrueba otra búsqueda o crea una nueva.',
                       ),
                     )
                   : ListView.builder(
@@ -273,119 +276,130 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           acciones: widget.accionesNotas(
                             marcada ? marcadas : [nota],
                           ),
-                          construir: (boton) => Padding(
-                            padding: EdgeInsets.only(bottom: 2),
-                            child: Material(
-                              color: (selected || marcada)
-                                  ? theme.colorScheme.primary.withValues(
-                                      alpha: .12,
-                                    )
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                              child: InkWell(
+                          construir: (boton) => RevelarAlPasar(
+                            construir: (context, visible) => Padding(
+                              padding: EdgeInsets.only(bottom: 2),
+                              child: Material(
+                                color: (selected || marcada)
+                                    ? theme.colorScheme.primary.withValues(
+                                        alpha: .12,
+                                      )
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
-                                onTap: () {
-                                  final teclado = HardwareKeyboard.instance;
-                                  if (_modoSeleccion ||
-                                      teclado.isControlPressed ||
-                                      teclado.isMetaPressed ||
-                                      teclado.isShiftPressed) {
-                                    c.marcarNota(
-                                      nota.id,
-                                      rango: teclado.isShiftPressed,
-                                      acumular:
-                                          !teclado.isShiftPressed ||
-                                          teclado.isControlPressed ||
-                                          teclado.isMetaPressed,
-                                    );
-                                  } else {
-                                    c.limpiarSeleccion();
-                                    widget.alSeleccionar(nota);
-                                  }
-                                },
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 6,
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (seleccionando)
-                                        SizedBox(
-                                          width: 28,
-                                          height: 28,
-                                          child: Checkbox(
-                                            value: marcada,
-                                            semanticLabel: t(
-                                              'Seleccionar {titulo}',
-                                              {'titulo': nota.titulo},
-                                            ),
-                                            onChanged: (_) =>
-                                                c.marcarNota(nota.id),
-                                          ),
-                                        )
-                                      else
-                                        Padding(
-                                          padding: EdgeInsets.only(top: 2),
-                                          child: Icon(
-                                            Icons.description_outlined,
-                                            size: 16,
-                                            color: selected
-                                                ? theme.colorScheme.primary
-                                                : null,
-                                          ),
-                                        ),
-                                      SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              nota.titulo,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: selected
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w400,
-                                                color: selected
-                                                    ? theme.colorScheme.primary
-                                                    : null,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () {
+                                    final teclado = HardwareKeyboard.instance;
+                                    if (_modoSeleccion ||
+                                        teclado.isControlPressed ||
+                                        teclado.isMetaPressed ||
+                                        teclado.isShiftPressed) {
+                                      c.marcarNota(
+                                        nota.id,
+                                        rango: teclado.isShiftPressed,
+                                        acumular:
+                                            !teclado.isShiftPressed ||
+                                            teclado.isControlPressed ||
+                                            teclado.isMetaPressed,
+                                      );
+                                    } else {
+                                      c.limpiarSeleccion();
+                                      widget.alSeleccionar(nota);
+                                    }
+                                  },
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(10, 7, 4, 7),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (seleccionando)
+                                          SizedBox(
+                                            width: 28,
+                                            height: 28,
+                                            child: Checkbox(
+                                              value: marcada,
+                                              semanticLabel: t(
+                                                'Seleccionar {titulo}',
+                                                {'titulo': nota.titulo},
                                               ),
+                                              onChanged: (_) =>
+                                                  c.marcarNota(nota.id),
                                             ),
-                                            SizedBox(height: 3),
-                                            Text(
-                                              nota.extracto.isEmpty
-                                                  ? t('Una página en blanco')
-                                                  : nota.extracto,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant
-                                                    .withValues(alpha: .6),
+                                          )
+                                        else
+                                          Padding(
+                                            padding: EdgeInsets.only(top: 2),
+                                            child: Icon(
+                                              Icons.description_outlined,
+                                              size: 16,
+                                              color: selected
+                                                  ? theme.colorScheme.primary
+                                                  : null,
+                                            ),
+                                          ),
+                                        SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                nota.titulo,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: selected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                  color: selected
+                                                      ? theme
+                                                            .colorScheme
+                                                            .primary
+                                                      : theme
+                                                            .colorScheme
+                                                            .onSurface,
+                                                ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (nota.favorita)
-                                        Padding(
-                                          padding: EdgeInsets.only(left: 5),
-                                          child: Icon(
-                                            Icons.star_rounded,
-                                            size: 12,
-                                            color: theme.colorScheme.primary,
+                                              SizedBox(height: 2),
+                                              Text(
+                                                nota.extracto.isEmpty
+                                                    ? t('Una página en blanco')
+                                                    : nota.extracto,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: TemaAplicacion.tenue(
+                                                    context,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      boton,
-                                    ],
+                                        if (nota.favorita)
+                                          Padding(
+                                            padding: EdgeInsets.only(
+                                              left: 6,
+                                              top: 3,
+                                            ),
+                                            child: Icon(
+                                              Icons.star_rounded,
+                                              size: 13,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                          ),
+                                        Opacity(
+                                          opacity:
+                                              visible || selected || marcada
+                                              ? 1
+                                              : 0,
+                                          child: boton,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -424,7 +438,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           child: ActionChip(
                             label: Text(
                               '#$tag',
-                              style: TextStyle(fontSize: 10),
+                              style: TextStyle(fontSize: 11.5),
                             ),
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
@@ -464,7 +478,10 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                 Expanded(
                   child: Text(
                     t('Bóveda local'),
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: TemaAplicacion.tenue(context),
+                    ),
                   ),
                 ),
                 IconButton(
@@ -515,7 +532,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
               label: Text(
                 titulo,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, letterSpacing: 1),
+                style: TemaAplicacion.etiquetaSeccion(context),
               ),
             ),
           ),
@@ -539,7 +556,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 1),
       child: Material(
-        color: selected ? primary.withValues(alpha: .09) : Colors.transparent,
+        color: selected ? primary.withValues(alpha: .12) : Colors.transparent,
         borderRadius: BorderRadius.circular(7),
         child: InkWell(
           onTap: onTap,
@@ -559,7 +576,8 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                       color: selected ? primary : null,
                     ),
                   ),
@@ -569,8 +587,9 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   Text(
                     '$count',
                     style: TextStyle(
-                      fontSize: 10,
-                      color: selected ? primary : Color(0xFF8D899A),
+                      fontSize: 11,
+                      fontFeatures: TemaAplicacion.cifrasTabulares,
+                      color: selected ? primary : TemaAplicacion.tenue(context),
                     ),
                   ),
               ],

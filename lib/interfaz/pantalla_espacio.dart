@@ -20,6 +20,10 @@ import 'componentes/controles_ventana.dart';
 import 'componentes/cabecera_boveda.dart';
 import 'componentes/separador_panel.dart';
 import 'componentes/pestanas_notas.dart';
+import 'componentes/apertura_rapida.dart';
+import 'componentes/dialogo_ayuda.dart';
+import 'componentes/elementos_comunes.dart';
+import 'componentes/logotipo_notekat.dart';
 import 'ventana_escritorio.dart';
 import '../idiomas/gestor_idiomas.dart';
 import 'modulos/panel_tareas.dart';
@@ -413,6 +417,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     child: IconButton(
       tooltip: t(tooltip),
       onPressed: onPressed,
+      style: IconButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
       icon: Icon(
         icon,
         size: 20,
@@ -421,6 +428,48 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       padding: EdgeInsets.zero,
     ),
   );
+
+  /// El guardado correcto es discreto; un fallo se nombra junto al icono.
+  Widget _indicadorGuardado(BuildContext context, String estado) {
+    final error = c.estadoGuardado == EstadoGuardado.error;
+    final color = error
+        ? Theme.of(context).colorScheme.error
+        : c.estadoGuardado == EstadoGuardado.guardando
+        ? TemaAplicacion.tenue(context)
+        : TemaAplicacion.exito(context);
+    return Tooltip(
+      message: estado,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              error
+                  ? Icons.error_outline
+                  : c.estadoGuardado == EstadoGuardado.guardando
+                  ? Icons.more_horiz
+                  : Icons.check_circle_outline,
+              semanticLabel: estado,
+              size: 15,
+              color: color,
+            ),
+            if (error) ...[
+              const SizedBox(width: 6),
+              Text(
+                estado,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   void _alternarConcentracion() {
     if (_modulo != 'notas' || c.mapaVisible || c.notaSeleccionada == null) {
@@ -449,32 +498,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                    color: TemaAplicacion.tenue(context),
                   ),
                 ),
               ),
             ),
           ),
         ),
-        Tooltip(
-          message: estado,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Icon(
-              c.estadoGuardado == EstadoGuardado.error
-                  ? Icons.error_outline
-                  : c.estadoGuardado == EstadoGuardado.guardando
-                  ? Icons.more_horiz
-                  : Icons.check_circle_outline,
-              semanticLabel: estado,
-              size: 14,
-              color: c.estadoGuardado == EstadoGuardado.error
-                  ? Theme.of(context).colorScheme.error
-                  : const Color(0xFF85AB99),
-            ),
-          ),
-        ),
+        _indicadorGuardado(context, estado),
         if (!c.notaSeleccionada!.eliminada)
           IconButton(
             tooltip: t(c.modoEditor == ModoEditor.leer ? 'Editar' : 'Leer'),
@@ -586,15 +618,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                           t(
                             _modulo == 'notas'
                                 ? c.mapaVisible
-                                      ? 'MAPA DE IDEAS'
-                                      : 'MI ESPACIO'
+                                      ? 'Mapa de ideas'
+                                      : 'Notas'
                                 : _nombresModulos[_modulo]!,
                           ),
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10,
+                          style: TextStyle(
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            letterSpacing: 1.8,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),
@@ -615,24 +647,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 height: 44,
               ),
             ),
-          Tooltip(
-            message: estado,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Icon(
-                c.estadoGuardado == EstadoGuardado.guardando
-                    ? Icons.more_horiz
-                    : c.estadoGuardado == EstadoGuardado.error
-                    ? Icons.error_outline
-                    : Icons.check_circle_outline,
-                semanticLabel: estado,
-                size: 14,
-                color: c.estadoGuardado == EstadoGuardado.error
-                    ? Theme.of(context).colorScheme.error
-                    : const Color(0xFF85AB99),
-              ),
-            ),
-          ),
+          _indicadorGuardado(context, estado),
           if (_modulo == 'notas' &&
               !c.mapaVisible &&
               c.notaSeleccionada != null)
@@ -666,53 +681,69 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
-  Widget _navegacionMovil(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Divider(),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+  Widget _navegacionMovil(BuildContext context) {
+    final primario = Theme.of(context).colorScheme.primary;
+    final enMapa = _modulo == 'notas' && c.mapaVisible;
+    final conNota =
+        _modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null;
+    return ColoredBox(
+      color: TemaAplicacion.sidebar(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            tooltip: t('Nueva nota'),
-            onPressed: _crearNota,
-            icon: Icon(Icons.note_add_outlined),
-          ),
-          IconButton(
-            tooltip: t('Buscar nota'),
-            onPressed: _aperturaRapida,
-            icon: Icon(Icons.search),
-          ),
-          IconButton(
-            tooltip: t('Mapa de ideas'),
-            onPressed: () {
-              _cambiarModulo('notas');
-              c.mostrarMapa(!c.mapaVisible);
-            },
-            icon: Icon(Icons.hub_outlined),
-          ),
-          IconButton(
-            tooltip: t('Detalles de la nota'),
-            onPressed: _mostrarDetalles,
-            icon: Icon(Icons.subject),
-          ),
-          PopupMenuButton<String>(
-            tooltip: t('Módulos'),
-            icon: Icon(Icons.apps),
-            onSelected: _cambiarModulo,
-            itemBuilder: (_) => _nombresModulos.entries
-                .map(
-                  (entrada) => PopupMenuItem(
-                    value: entrada.key,
-                    child: Text(t(entrada.value)),
-                  ),
-                )
-                .toList(),
+          Divider(),
+          SizedBox(
+            height: 56,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                IconButton(
+                  tooltip: t('Nueva nota'),
+                  onPressed: _crearNota,
+                  icon: Icon(Icons.note_add_outlined, size: 22),
+                ),
+                IconButton(
+                  tooltip: t('Buscar nota'),
+                  onPressed: _aperturaRapida,
+                  icon: Icon(Icons.search_rounded, size: 22),
+                ),
+                IconButton(
+                  tooltip: t('Mapa de ideas'),
+                  isSelected: enMapa,
+                  onPressed: () {
+                    _cambiarModulo('notas');
+                    c.mostrarMapa(!c.mapaVisible);
+                  },
+                  icon: Icon(Icons.hub_outlined, size: 22),
+                  selectedIcon: Icon(Icons.hub, size: 22, color: primario),
+                ),
+                IconButton(
+                  tooltip: t('Detalles de la nota'),
+                  // Sin una nota abierta no hay detalles que mostrar.
+                  onPressed: conNota ? _mostrarDetalles : null,
+                  icon: Icon(Icons.subject_rounded, size: 22),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: t('Módulos'),
+                  icon: Icon(Icons.apps_rounded, size: 22),
+                  initialValue: _modulo,
+                  onSelected: _cambiarModulo,
+                  itemBuilder: (_) => _nombresModulos.entries
+                      .map(
+                        (entrada) => PopupMenuItem(
+                          value: entrada.key,
+                          child: Text(t(entrada.value)),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-    ],
-  );
+    );
+  }
 
   Widget _estadoVacio(BuildContext context) => Center(
     child: Padding(
@@ -720,37 +751,37 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.auto_stories_outlined,
-            size: 52,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          SizedBox(height: 25),
+          const LogotipoNotekat(tamano: 56),
+          SizedBox(height: 24),
           Text(
             t('Espacio para tu próxima idea.'),
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -.8,
+            style: TemaAplicacion.tituloPagina.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-          SizedBox(height: 14),
+          SizedBox(height: 10),
           Text(
             t('Abre una nota o empieza una nueva historia.'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF8D899A), fontSize: 13),
+            style: TextStyle(
+              color: TemaAplicacion.tenue(context),
+              fontSize: 14,
+            ),
           ),
-          SizedBox(height: 25),
+          SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _crearNota,
             icon: Icon(Icons.add, size: 18),
             label: Text(t('Crear una nota')),
           ),
-          SizedBox(height: 18),
+          SizedBox(height: 16),
           Text(
             t('Ctrl / Cmd + P para abrir una nota'),
-            style: TextStyle(fontSize: 10, color: Color(0xFF8D899A)),
+            style: TextStyle(
+              fontSize: 12,
+              color: TemaAplicacion.tenue(context),
+            ),
           ),
         ],
       ),
@@ -882,25 +913,20 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _estructura.currentState?.closeDrawer();
     final ids = notas.map((nota) => nota.id).toList();
     c.enviarNotasPapelera(ids);
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            notas.length == 1
-                ? t('«{titulo}» está en la papelera.', {
-                    'titulo': notas.single.titulo,
-                  })
-                : t('{cantidad} notas enviadas a la papelera.', {
-                    'cantidad': notas.length,
-                  }),
-          ),
-          action: SnackBarAction(
-            label: t('Deshacer'),
-            onPressed: () => c.restaurarNotas(ids),
-          ),
-        ),
-      );
+    mostrarAviso(
+      context,
+      notas.length == 1
+          ? t('«{titulo}» está en la papelera.', {
+              'titulo': notas.single.titulo,
+            })
+          : t('{cantidad} notas enviadas a la papelera.', {
+              'cantidad': notas.length,
+            }),
+      accion: SnackBarAction(
+        label: t('Deshacer'),
+        onPressed: () => c.restaurarNotas(ids),
+      ),
+    );
   }
 
   List<Widget> _accionesNotas(List<Nota> notas) {
@@ -1103,89 +1129,13 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   Future<void> _aperturaRapida() async {
-    await showDialog<void>(
+    final id = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        var busqueda = '';
-        return StatefulBuilder(
-          builder: (context, update) {
-            final coincidencias = c.notasActivas
-                .where(
-                  (nota) => '${nota.titulo}\n${nota.contenido}'
-                      .toLowerCase()
-                      .contains(busqueda.toLowerCase()),
-                )
-                .toList();
-            return AlertDialog(
-              contentPadding: EdgeInsets.all(16),
-              content: SizedBox(
-                width: 500,
-                height: 400,
-                child: Column(
-                  children: [
-                    TextField(
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        hintText: t('¿Qué idea estás buscando?'),
-                        prefixIcon: Icon(Icons.search),
-                      ),
-                      onChanged: (value) => update(() => busqueda = value),
-                      onSubmitted: (_) {
-                        if (coincidencias.isNotEmpty) {
-                          _cambiarModulo('notas');
-                          c.seleccionarNota(coincidencias.first.id);
-                          Navigator.pop(dialogContext);
-                        }
-                      },
-                    ),
-                    SizedBox(height: 12),
-                    Expanded(
-                      child: coincidencias.isEmpty
-                          ? Center(
-                              child: Text(t('No se han encontrado notas.')),
-                            )
-                          : ListView.builder(
-                              itemCount: coincidencias.length,
-                              itemBuilder: (context, index) {
-                                final nota = coincidencias[index];
-                                return ListTile(
-                                  leading: Icon(
-                                    Icons.description_outlined,
-                                    size: 18,
-                                  ),
-                                  title: Text(
-                                    nota.titulo,
-                                    style: TextStyle(fontSize: 13),
-                                  ),
-                                  subtitle: Text(
-                                    nota.carpeta.isEmpty
-                                        ? t('Mi bóveda')
-                                        : nota.carpeta,
-                                    style: TextStyle(fontSize: 10),
-                                  ),
-                                  onTap: () {
-                                    _cambiarModulo('notas');
-                                    c.seleccionarNota(nota.id);
-                                    Navigator.pop(dialogContext);
-                                  },
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(t('Cerrar')),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => AperturaRapida(notas: c.notasActivas),
     );
+    if (id == null || !mounted) return;
+    _cambiarModulo('notas');
+    c.seleccionarNota(id);
   }
 
   void _mostrarDetalles() {
@@ -1194,6 +1144,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SizedBox(
         height: MediaQuery.sizeOf(context).height * .75,
         child: InspectorNota(
@@ -1211,31 +1162,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
 
   void _ayuda() => showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(t('Un poco de ayuda')),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Text(
-            t('ayuda_contenido'),
-            style: TextStyle(fontSize: 13, height: 1.9),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(t('Entendido')),
-        ),
-      ],
-    ),
+    builder: (context) => const DialogoAyuda(),
   );
 
   void _mensaje(String text) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
-    }
+    if (mounted) mostrarAviso(context, text);
   }
 }
