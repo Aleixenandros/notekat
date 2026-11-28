@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## [0.2.3] — 2026-11-28
+
+- Preparada para Google Play con el identificador `io.github.aleixenandros.notekat`, firma de publicación opcional y política de privacidad.
+- Android solo solicita acceso a internet; se retiran los permisos de fotos, vídeo, audio y almacenamiento que no se usaban.
+- Las Releases de GitHub se publican solas cuando tienen todos los paquetes.
+- «Sistema» en Opciones → Apariencia ya no se parte en dos líneas en pantallas estrechas.
+
 ## [0.2.2] — 2026-11-28
 
 - La columna de notas es un árbol: cada carpeta se pliega y muestra sus notas debajo. **Opciones → Apariencia → Lista de notas** permite volver a carpetas y notas separadas.
