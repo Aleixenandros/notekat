@@ -1,8 +1,8 @@
 /// Identificadores OAuth de Notekat en Google Cloud.
 ///
-/// Se inyectan al compilar con `--dart-define-from-file=configuracion/google_drive.json`
-/// (y el secreto de escritorio con `--dart-define`), de modo que una compilación
-/// sin ellos sigue funcionando y solo oculta la conexión con Google Drive.
+/// No se versionan: se inyectan al compilar, desde las variables de GitHub
+/// Actions o con `--dart-define-from-file=configuracion/google_drive.json`. Una
+/// compilación sin ellos funciona con la conexión a Google Drive desactivada.
 const idClienteGoogleEscritorio = String.fromEnvironment(
   'NOTEKAT_GOOGLE_ESCRITORIO_ID',
 );
@@ -15,6 +15,9 @@ const secretoClienteGoogleEscritorio = String.fromEnvironment(
 
 /// Cliente web: autoriza en el navegador y actúa como `serverClientId` en Android.
 const idClienteGoogleWeb = String.fromEnvironment('NOTEKAT_GOOGLE_WEB_ID');
+
+/// Cliente de iOS; su esquema de retorno se configura en `Google.xcconfig`.
+const idClienteGoogleIos = String.fromEnvironment('NOTEKAT_GOOGLE_IOS_ID');
 
 /// Solo la carpeta privada de la aplicación en Drive: Notekat no ve ni toca
 /// el resto de archivos del usuario.

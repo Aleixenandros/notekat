@@ -131,8 +131,18 @@ jobs:
           cache: true
       - name: Instalar dependencias fijadas
         run: flutter pub get --enforce-lockfile
+      - name: Configurar el retorno de Google en iOS
+        if: matrix.plataforma == 'ios' && vars.NOTEKAT_GOOGLE_IOS_ID != ''
+        env:
+          IOS_ID: ${{ vars.NOTEKAT_GOOGLE_IOS_ID }}
+        run: echo "NOTEKAT_GOOGLE_IOS_ESQUEMA=com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}" > ios/Flutter/Google.xcconfig
       - name: Compilar aplicación
-        run: ${{ matrix.comando }} --dart-define-from-file=configuracion/google_drive.json --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_SECRETO=${{ secrets.NOTEKAT_GOOGLE_ESCRITORIO_SECRETO }}
+        run: >-
+          ${{ matrix.comando }}
+          --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_ID=${{ vars.NOTEKAT_GOOGLE_ESCRITORIO_ID }}
+          --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_SECRETO=${{ contains(fromJSON('["linux","windows","macos"]'), matrix.plataforma) && secrets.NOTEKAT_GOOGLE_ESCRITORIO_SECRETO || '' }}
+          --dart-define=NOTEKAT_GOOGLE_WEB_ID=${{ vars.NOTEKAT_GOOGLE_WEB_ID }}
+          --dart-define=NOTEKAT_GOOGLE_IOS_ID=${{ vars.NOTEKAT_GOOGLE_IOS_ID }}
       - name: Empaquetar aplicación completa
         run: python herramientas/empaquetar.py ${{ matrix.plataforma }}
       - name: Comprobar paquetes esperados

@@ -35,21 +35,27 @@ CuentaGoogle _crearCuenta() {
   return CuentaGoogleSistema();
 }
 
-/// Android y web usan los servicios de identidad del sistema o del navegador.
+/// Android, iOS y web usan los servicios de identidad del sistema o del navegador.
 class CuentaGoogleSistema implements CuentaGoogle {
   Future<void>? _inicio;
   String? _token;
 
   @override
   bool get disponible =>
-      idClienteGoogleWeb.isNotEmpty &&
-      (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
+      _esIos ? idClienteGoogleIos.isNotEmpty : idClienteGoogleWeb.isNotEmpty;
+
+  static bool get _esIos =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   /// En web, la ventana de permiso debe abrirse desde la pulsación del usuario:
   /// conviene inicializar antes para no consumir ese gesto esperando.
   Future<void> preparar() => _inicio ??= GoogleSignIn.instance.initialize(
-    clientId: kIsWeb ? idClienteGoogleWeb : null,
-    serverClientId: kIsWeb ? null : idClienteGoogleWeb,
+    clientId: kIsWeb
+        ? idClienteGoogleWeb
+        : _esIos
+        ? idClienteGoogleIos
+        : null,
+    serverClientId: kIsWeb || _esIos ? null : idClienteGoogleWeb,
   );
 
   @override

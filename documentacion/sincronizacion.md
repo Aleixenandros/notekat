@@ -16,22 +16,32 @@ Desde web, el servidor debe permitir CORS desde el origen de Notekat: métodos G
 
 ## Google Drive
 
-Disponible en Linux, Windows, macOS, Android y web si la compilación incluye credenciales. En **Opciones → Sincronización → Google Drive**, **Sincronizar ahora** abre Google para elegir la cuenta. El permiso (`drive.appdata`) solo alcanza la carpeta privada de Notekat: no aparece entre tus archivos y Notekat no puede ver los demás. Si eliminas los datos ocultos de la aplicación desde los ajustes de Drive, se borra esa copia.
+Disponible en Linux, Windows, macOS, Android, iOS y web si la compilación incluye credenciales. En **Opciones → Sincronización → Google Drive**, **Sincronizar ahora** abre Google para elegir la cuenta. El permiso (`drive.appdata`) solo alcanza la carpeta privada de Notekat: no aparece entre tus archivos y Notekat no puede ver los demás. Si eliminas los datos ocultos de la aplicación desde los ajustes de Drive, se borra esa copia.
 
-En escritorio y web el acceso se mantiene en memoria y se pide de nuevo al reiniciar; en Android lo gestiona el sistema. El correo de la cuenta se guarda en las preferencias locales.
+En escritorio y web el acceso se mantiene en memoria y se pide de nuevo al reiniciar; en Android e iOS lo gestiona el sistema. El correo de la cuenta se guarda en las preferencias locales.
 
 Cada sincronización crea un archivo con un identificador reservado por la versión anterior. Si dos dispositivos escriben a la vez, Drive acepta uno y el otro recibe un error recuperable; vuelve a sincronizar. Se conserva también la versión inmediatamente anterior.
 
 ### Credenciales para compilar
 
-En un mismo proyecto de Google Cloud, con la API de Google Drive activada y la pantalla de consentimiento configurada, se necesitan tres clientes OAuth: «Aplicación de escritorio», «Aplicación web» (con el origen donde se sirva Notekat) y «Android» (paquete `io.github.aleixenandros.notekat` y las huellas SHA-1 de la firma de Play y de las compilaciones locales). Los identificadores de escritorio y web van en `configuracion/google_drive.json`; el secreto de escritorio, en el secreto de GitHub `NOTEKAT_GOOGLE_ESCRITORIO_SECRETO`, nunca en el repositorio. En local:
+En un mismo proyecto de Google Cloud, con la API de Google Drive activada y la pantalla de consentimiento configurada, se crean los clientes OAuth. Ningún valor se guarda en el repositorio: GitHub Actions los lee de **Settings → Secrets and variables → Actions**.
+
+| Cliente OAuth | Dónde se configura |
+| --- | --- |
+| Aplicación de escritorio | Variable `NOTEKAT_GOOGLE_ESCRITORIO_ID` y secreto `NOTEKAT_GOOGLE_ESCRITORIO_SECRETO` |
+| Aplicación web, con el origen donde se sirva Notekat | Variable `NOTEKAT_GOOGLE_WEB_ID`, que también usa Android |
+| iOS (`app.glosala.glosala`) | Variable `NOTEKAT_GOOGLE_IOS_ID` |
+| Android (`io.github.aleixenandros.notekat`), uno por cada huella SHA-1 de firma | Solo en Google Cloud |
+
+El secreto de escritorio se incluye en los ejecutables de escritorio: Google no lo considera confidencial en aplicaciones instaladas y la autorización se protege con PKCE.
+
+Para compilar en local, copia `configuracion/google_drive.ejemplo.json` como `configuracion/google_drive.json`, que Git ignora, y rellénalo:
 
 ```bash
-flutter run --dart-define-from-file=configuracion/google_drive.json \
-  --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_SECRETO=…
+flutter run --dart-define-from-file=configuracion/google_drive.json
 ```
 
-Sin ellas, la opción aparece desactivada. La web también debe servirse desde un origen autorizado.
+En iOS añade además `ios/Flutter/Google.xcconfig`, también ignorado, con el identificador invertido: `NOTEKAT_GOOGLE_IOS_ESQUEMA=com.googleusercontent.apps.…`. La aplicación debe estar firmada. Sin credenciales, la opción aparece desactivada.
 
 ## Carpeta o NAS
 
