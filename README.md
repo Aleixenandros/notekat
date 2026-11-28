@@ -80,7 +80,7 @@ Los workflows se inspiran en la separación entre validación y compilación de 
 | Linux x64 | Instaladores `.deb` y `.rpm`, y portable `.tar.gz` |
 | Windows x64 | Instaladores `.msi` y `.exe`, y ejecutable `_portable.exe` |
 | macOS | Imagen `.dmg`, instalador `.pkg` y aplicación `.zip`, sin notarización |
-| Android | APK de pruebas, firmado con clave de desarrollo |
+| Android | Google Play (`io.github.aleixenandros.notekat`); APK de pruebas en Releases, firmado con clave de desarrollo |
 | iOS | ZIP de la aplicación sin firmar; no instalable directamente |
 | Web | ZIP de los archivos estáticos y motor local |
 
@@ -112,3 +112,7 @@ Nuestros archivos y conceptos están en castellano. Los nombres exigidos por Flu
 ## Alcance de esta primera versión
 
 No incluye compatibilidad completa con una bóveda de Obsidian: aún no hay selección de bóvedas arbitrarias, observación de cambios externos en caliente, sincronización automática, edición colaborativa, enlaces a bloques ni transclusiones. Los adjuntos se añaden desde el selector de archivos; todavía no se pueden pegar o arrastrar al editor ni eliminar definitivamente de la bóveda. Markdown admite imágenes locales y por URL en lectura; el PDF no descarga ni incrusta imágenes. Las actualizaciones se consultan y descargan manualmente.
+
+## Privacidad
+
+Notekat no recoge datos. Consulta la [política de privacidad](PRIVACIDAD.md).

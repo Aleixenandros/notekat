@@ -1,7 +1,18 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// La clave de subida a Google Play vive fuera del repositorio. Sin
+// android/key.properties (CI, pruebas) se mantiene la firma de desarrollo.
+val propiedadesFirma = Properties()
+val archivoFirma = rootProject.file("key.properties")
+if (archivoFirma.exists()) {
+    FileInputStream(archivoFirma).use { propiedadesFirma.load(it) }
 }
 
 android {
@@ -15,8 +26,9 @@ android {
     }
 
     defaultConfig {
-        // Identidad estable para actualizar Glosala a Notekat conservando sus datos.
-        applicationId = "app.glosala.glosala"
+        // Identificador de Google Play (permanente). El espacio de nombres del
+        // código conserva app.glosala.glosala.
+        applicationId = "io.github.aleixenandros.notekat"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +41,24 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (archivoFirma.exists()) {
+            create("publicacion") {
+                keyAlias = propiedadesFirma.getProperty("keyAlias")
+                keyPassword = propiedadesFirma.getProperty("keyPassword")
+                storeFile = file(propiedadesFirma.getProperty("storeFile"))
+                storePassword = propiedadesFirma.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (archivoFirma.exists()) {
+                signingConfigs.getByName("publicacion")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
