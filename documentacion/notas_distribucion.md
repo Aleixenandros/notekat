@@ -1,6 +1,6 @@
 # Notekat 0.2.2
 
-Versión en preparación. Glosala pasa a llamarse Notekat; las notas, los adjuntos y las preferencias existentes se conservan. [Compatibilidad del cambio de nombre](cambio_nombre.md).
+Versión en preparación. Glosala pasa a llamarse Notekat; las notas, los adjuntos y las preferencias existentes se conservan.
 
 Incluye los iconos del gato Notekat en las aplicaciones, los instaladores y el portable, con recursos adaptativos Android, apariencias iOS y variantes web. [Detalles de los iconos](iconos.md).
 

@@ -1,6 +1,6 @@
 # Notekat
 
-Antes llamado Glosala. La versión 0.2.2 prepara el cambio de nombre y conserva los datos existentes. Consulta la [compatibilidad del cambio](documentacion/cambio_nombre.md).
+Antes llamado Glosala. La versión 0.2.2 prepara el cambio de nombre y conserva los datos existentes.
 
 Iconos propios del gato Notekat para las seis plataformas. Los maestros y las variantes están descritos en [la documentación de iconos](documentacion/iconos.md).
 
