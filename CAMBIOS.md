@@ -1,9 +1,9 @@
 # Historial de cambios
 
-## [Sin publicar]
+## [0.2.4] — 2026-11-28
 
 - Historial de cada nota: hasta diez versiones anteriores, comparación por líneas con la actual y restauración reversible. Está en el menú de la nota, **Historial**.
-- Sincronización con Google Drive en Linux, Windows, macOS, Android, iOS y web, en la carpeta privada de la aplicación. Requiere una compilación con credenciales de Google.
+- Sincronización con Google Drive en Linux, Windows, macOS, Android, iOS y web, en la carpeta privada de la aplicación. De momento, solo para las cuentas de prueba autorizadas; en web falta publicar la aplicación en un dominio.
 - El tema claro es el predeterminado en las bóvedas nuevas; las existentes conservan el suyo.
 
 ## [0.2.3] — 2026-11-28
