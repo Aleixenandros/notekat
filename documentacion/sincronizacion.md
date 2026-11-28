@@ -14,6 +14,25 @@ El servidor debe admitir GET, PUT y precondiciones HTTP. Si existe el documento,
 
 Desde web, el servidor debe permitir CORS desde el origen de Notekat: métodos GET/PUT, cabeceras Authorization, Content-Type, If-Match e If-None-Match, y `Access-Control-Expose-Headers: ETag`. También debe atender la preconsulta OPTIONS. Una aplicación web HTTPS no puede conectarse a un servidor HTTP bloqueado como contenido mixto.
 
+## Google Drive
+
+Disponible en Linux, Windows, macOS, Android y web si la compilación incluye credenciales. En **Opciones → Sincronización → Google Drive**, **Sincronizar ahora** abre Google para elegir la cuenta. El permiso (`drive.appdata`) solo alcanza la carpeta privada de Notekat: no aparece entre tus archivos y Notekat no puede ver los demás. Si eliminas los datos ocultos de la aplicación desde los ajustes de Drive, se borra esa copia.
+
+En escritorio y web el acceso se mantiene en memoria y se pide de nuevo al reiniciar; en Android lo gestiona el sistema. El correo de la cuenta se guarda en las preferencias locales.
+
+Cada sincronización crea un archivo con un identificador reservado por la versión anterior. Si dos dispositivos escriben a la vez, Drive acepta uno y el otro recibe un error recuperable; vuelve a sincronizar. Se conserva también la versión inmediatamente anterior.
+
+### Credenciales para compilar
+
+En un mismo proyecto de Google Cloud, con la API de Google Drive activada y la pantalla de consentimiento configurada, se necesitan tres clientes OAuth: «Aplicación de escritorio», «Aplicación web» (con el origen donde se sirva Notekat) y «Android» (paquete `io.github.aleixenandros.notekat` y las huellas SHA-1 de la firma de Play y de las compilaciones locales). Los identificadores de escritorio y web van en `configuracion/google_drive.json`; el secreto de escritorio, en el secreto de GitHub `NOTEKAT_GOOGLE_ESCRITORIO_SECRETO`, nunca en el repositorio. En local:
+
+```bash
+flutter run --dart-define-from-file=configuracion/google_drive.json \
+  --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_SECRETO=…
+```
+
+Sin ellas, la opción aparece desactivada. La web también debe servirse desde un origen autorizado.
+
 ## Carpeta o NAS
 
 En Linux, Windows o macOS, monta el recurso SMB/NFS mediante el sistema operativo. Selecciona su carpeta desde **Opciones → Sincronización → Carpeta / NAS**. No es un cliente SMB incorporado. Esta opción utiliza bloqueo de archivo y comparación de la versión previa; el NAS debe respetar esos bloqueos. Las carpetas montadas no están disponibles desde web ni desde los selectores móviles de esta primera versión.

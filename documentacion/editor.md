@@ -27,7 +27,13 @@ La búsqueda es literal: puntos, corchetes y otros símbolos no se interpretan c
 
 La barra de formato aplica listas, listas numeradas, tareas, citas y encabezados a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores.
 
-Los botones **Deshacer/Rehacer** trabajan con la nota abierta. Con el foco en el editor, **Ctrl/Cmd+Z** deshace y **Ctrl/Cmd+Mayús+Z** rehace; también se admite **Ctrl+Y**. Se agrupan las pulsaciones cercanas, mientras que una operación de formato o reemplazo queda separada. El historial conserva hasta 100 pasos durante la edición; se reinicia al cambiar de nota o recibir cambios externos. No es un historial de versiones guardado en disco.
+Los botones **Deshacer/Rehacer** trabajan con la nota abierta. Con el foco en el editor, **Ctrl/Cmd+Z** deshace y **Ctrl/Cmd+Mayús+Z** rehace; también se admite **Ctrl+Y**. Se agrupan las pulsaciones cercanas, mientras que una operación de formato o reemplazo queda separada. El historial conserva hasta 100 pasos durante la edición; se reinicia al cambiar de nota o recibir cambios externos. Para recuperar una nota de otra sesión, usa el [historial de versiones](#historial-de-versiones).
+
+## Historial de versiones
+
+En el menú **⋯** de una nota, **Historial** muestra hasta diez versiones anteriores de su contenido. Al elegir una se ven los cambios hasta la actual (− quitado, + añadido) o su texto completo. **Restaurar esta versión** sustituye el contenido y guarda el que había en el historial, así que también se puede deshacer. El título, la carpeta y la favorita no cambian.
+
+Se anota una versión al empezar a escribir, tras cinco minutos de pausa, cada diez de escritura seguida, al desaparecer de golpe más de la mitad de un texto de 200 caracteres o más y antes de aplicar cambios recibidos al sincronizar. El historial es local: no se sincroniza ni se exporta. En escritorio y móvil está en `history/`, dentro de la bóveda; en web, en IndexedDB.
 
 ## Adjuntos
 

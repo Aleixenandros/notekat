@@ -78,7 +78,7 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
     }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: TemaAplicacion.build(Brightness.dark),
+      theme: TemaAplicacion.build(Brightness.light),
       builder: (context, child) => BordeVentana(child: child!),
       home: Scaffold(
         appBar: VentanaEscritorio.instancia.activa

@@ -15,6 +15,8 @@ concurrency:
 jobs:
   validar-y-compilar:
     uses: ./.github/workflows/compilar.yml
+    secrets:
+      NOTEKAT_GOOGLE_ESCRITORIO_SECRETO: ${{ secrets.NOTEKAT_GOOGLE_ESCRITORIO_SECRETO }}
 
   publicar-version:
     name: Publicar la versión con artefactos y sumas SHA-256

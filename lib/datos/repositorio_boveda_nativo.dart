@@ -8,6 +8,7 @@ import 'package:yaml/yaml.dart';
 import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
+import '../dominio/version_nota.dart';
 import 'repositorio_boveda.dart';
 
 Future<RepositorioBoveda> crearRepositorioBoveda() async {
@@ -83,6 +84,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
   final Directory directorio;
   final Map<String, String> _archivosGuardados = {};
   final Set<String> _adjuntosGuardados = {};
+  final Map<String, List<VersionNota>> _historialGuardado = {};
 
   @override
   String get location => directorio.path;
@@ -139,10 +141,31 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
       );
       _adjuntosGuardados.add(id);
     }
-    return Boveda.desdeJson({
-      ...opciones,
-      'notes': notas.map((n) => n.aJson()).toList(),
-    }, adjuntosCargados: adjuntos);
+    return Boveda.desdeJson(
+      {...opciones, 'notes': notas.map((n) => n.aJson()).toList()},
+      adjuntosCargados: adjuntos,
+      historialCargado: await _cargarHistorial(),
+    );
+  }
+
+  /// Un historial ilegible no debe impedir abrir las notas.
+  Future<Map<String, List<VersionNota>>> _cargarHistorial() async {
+    final carpeta = Directory(p.join(directorio.path, 'history'));
+    if (!await carpeta.exists()) return {};
+    final historial = <String, List<VersionNota>>{};
+    await for (final archivo in carpeta.list(followLinks: false)) {
+      if (archivo is! File || p.extension(archivo.path) != '.json') continue;
+      final id = p.basenameWithoutExtension(archivo.path);
+      try {
+        historial[id] = VersionNota.lista(
+          jsonDecode(await archivo.readAsString()) as List,
+        );
+        _historialGuardado[id] = historial[id]!;
+      } catch (_) {
+        continue;
+      }
+    }
+    return historial;
   }
 
   @override
@@ -159,6 +182,22 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         await temporal.writeAsBytes(adjunto.bytes, flush: true);
         await temporal.rename(archivo.path);
         _adjuntosGuardados.add(adjunto.id);
+      }
+    }
+    // Las versiones anteriores se aseguran antes de sustituir las notas.
+    if (boveda.historial.isNotEmpty) {
+      final carpeta = await Directory(p.join(directorio.path, 'history'))
+          .create(recursive: true);
+      for (final entrada in boveda.historial.entries) {
+        if (identical(_historialGuardado[entrada.key], entrada.value)) continue;
+        if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(entrada.key)) {
+          throw const FormatException('Identificador de nota no válido.');
+        }
+        await _escribirAtomico(
+          File(p.join(carpeta.path, '${entrada.key}.json')),
+          jsonEncode(entrada.value.map((v) => v.aJson()).toList()),
+        );
+        _historialGuardado[entrada.key] = entrada.value;
       }
     }
     final carpetaNotas = await Directory(p.join(directorio.path, 'notes'))
@@ -183,9 +222,13 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     }
     await _escribirAtomico(
       File(p.join(directorio.path, 'workspace.json')),
-      const JsonEncoder.withIndent(
-        '  ',
-      ).convert(boveda.aJson(incluirNotas: false, incluirDatosAdjuntos: false)),
+      const JsonEncoder.withIndent('  ').convert(
+        boveda.aJson(
+          incluirNotas: false,
+          incluirDatosAdjuntos: false,
+          incluirHistorial: false,
+        ),
+      ),
     );
   }
 

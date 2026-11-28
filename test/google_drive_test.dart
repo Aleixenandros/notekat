@@ -1,0 +1,250 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:notekat/sincronizacion/cuenta_google_escritorio_nativo.dart';
+import 'package:notekat/sincronizacion/transporte_google_drive.dart';
+
+/// Imita lo justo de Drive v3: listado en appDataFolder, descarga, subida
+/// reanudable, `about` y 409 al repetir un identificador reservado.
+class DriveFalso {
+  late final HttpServer servidor;
+  final archivos =
+      <String, ({String contenido, String siguiente, int orden})>{};
+  final sesiones = <Map<String, dynamic>>[];
+  var tokenValido = 'bueno';
+  var reservados = 0;
+  var creados = 0;
+
+  String get base => 'http://127.0.0.1:${servidor.port}';
+
+  Future<void> iniciar() async {
+    servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    servidor.listen((p) async {
+      final ruta = p.uri.path;
+      final id = p.uri.pathSegments.last;
+      final r = p.response..headers.contentType = ContentType.json;
+      if (!ruta.startsWith('/sesion') &&
+          p.headers.value('authorization') != 'Bearer $tokenValido') {
+        r.statusCode = 401;
+      } else if (ruta == '/drive/v3/about') {
+        r.write(
+          jsonEncode({
+            'user': {'emailAddress': 'ana@example.com'},
+          }),
+        );
+      } else if (ruta == '/drive/v3/files/generateIds') {
+        expect(p.uri.queryParameters['space'], 'appDataFolder');
+        final cantidad = int.parse(p.uri.queryParameters['count']!);
+        r.write(
+          jsonEncode({
+            'ids': [for (var i = 0; i < cantidad; i++) 'id${++reservados}'],
+          }),
+        );
+      } else if (ruta == '/drive/v3/files') {
+        expect(p.uri.queryParameters['spaces'], 'appDataFolder');
+        r.write(
+          jsonEncode({
+            'files': [
+              for (final e in archivos.entries)
+                {
+                  'id': e.key,
+                  'createdTime': DateTime.utc(2026)
+                      .add(Duration(seconds: e.value.orden))
+                      .toIso8601String(),
+                  'appProperties': {'siguiente': e.value.siguiente},
+                },
+            ],
+          }),
+        );
+      } else if (ruta == '/upload/drive/v3/files') {
+        expect(p.uri.queryParameters['uploadType'], 'resumable');
+        final datos = Map<String, dynamic>.from(
+          jsonDecode(await utf8.decoder.bind(p).join()) as Map,
+        );
+        expect(datos['parents'], ['appDataFolder']);
+        sesiones.add(datos);
+        r.headers.set('location', '$base/sesion/${sesiones.length - 1}');
+      } else if (ruta.startsWith('/sesion/')) {
+        final datos = sesiones[int.parse(id)];
+        final cuerpo = await utf8.decoder.bind(p).join();
+        if (archivos.containsKey(datos['id'])) {
+          r.statusCode = 409;
+        } else {
+          archivos[datos['id'] as String] = (
+            contenido: cuerpo,
+            siguiente: (datos['appProperties'] as Map)['siguiente'] as String,
+            orden: creados++,
+          );
+        }
+      } else if (p.method == 'DELETE') {
+        r.statusCode = archivos.remove(id) == null ? 404 : 204;
+      } else if (archivos.containsKey(id)) {
+        r.write(archivos[id]!.contenido);
+      } else {
+        r.statusCode = 404;
+      }
+      await r.close();
+    });
+  }
+}
+
+void main() {
+  late DriveFalso drive;
+  setUp(() async {
+    drive = DriveFalso();
+    await drive.iniciar();
+  });
+  tearDown(() => drive.servidor.close(force: true));
+
+  TransporteGoogleDrive transporte(
+    Future<String> Function({bool renovar}) token,
+  ) => TransporteGoogleDrive(token, servidor: drive.base);
+
+  Future<String> bueno({bool renovar = false}) async => 'bueno';
+
+  test('Drive crea, actualiza, limpia y rechaza una versión vieja', () async {
+    final t = transporte(bueno);
+    addTearDown(t.cerrar);
+    expect(await t.correo(), 'ana@example.com');
+    expect((await t.leer()).contenido, isNull);
+    await t.escribir('uno', null);
+    final uno = await t.leer();
+    expect(uno.contenido, 'uno');
+    await t.escribir('dos', uno.version);
+    await expectLater(
+      t.escribir('tres', uno.version),
+      throwsA(isA<CambioRemotoGoogleDrive>()),
+    );
+    await expectLater(
+      t.escribir('tres', null),
+      throwsA(isA<CambioRemotoGoogleDrive>()),
+    );
+    final dos = await t.leer();
+    expect(dos.contenido, 'dos');
+    await t.escribir('tres', dos.version);
+    expect((await t.leer()).contenido, 'tres');
+    expect(drive.archivos.values.map((a) => a.contenido), ['dos', 'tres']);
+  });
+
+  for (final inicial in [false, true]) {
+    test('Dos escrituras simultáneas: solo una se acepta '
+        '(${inicial ? 'copia nueva' : 'copia existente'})', () async {
+      final a = transporte(bueno);
+      final b = transporte(bueno);
+      addTearDown(a.cerrar);
+      addTearDown(b.cerrar);
+      if (!inicial) await a.escribir('base', null);
+      final version = (await a.leer()).version;
+      Future<bool> intentar(TransporteGoogleDrive t, String texto) async {
+        try {
+          await t.escribir(texto, version);
+          return true;
+        } on CambioRemotoGoogleDrive {
+          return false;
+        }
+      }
+
+      final aceptadas = await Future.wait([
+        intentar(a, 'de A'),
+        intentar(b, 'de B'),
+      ]);
+      expect(aceptadas.where((aceptada) => aceptada), hasLength(1));
+      expect((await a.leer()).contenido, aceptadas[0] ? 'de A' : 'de B');
+    });
+  }
+
+  test('Drive renueva el token una vez tras un 401', () async {
+    drive.tokenValido = 'nuevo';
+    final renovaciones = <bool>[];
+    final t = transporte(({bool renovar = false}) async {
+      renovaciones.add(renovar);
+      return renovar ? 'nuevo' : 'caducado';
+    });
+    addTearDown(t.cerrar);
+    expect(await t.correo(), 'ana@example.com');
+    expect(renovaciones, [false, true]);
+  });
+
+  test(
+    'OAuth de escritorio usa PKCE, comprueba state y renueva sin navegador',
+    () async {
+      final tokens = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final formularios = <Map<String, String>>[];
+      tokens.listen((p) async {
+        final datos = Uri.splitQueryString(await utf8.decoder.bind(p).join());
+        formularios.add(datos);
+        p.response.headers.contentType = ContentType.json;
+        p.response.write(
+          jsonEncode({
+            'access_token': 'acceso${formularios.length}',
+            'expires_in': 0,
+            if (datos['grant_type'] == 'authorization_code')
+              'refresh_token': 'renovar',
+          }),
+        );
+        await p.response.close();
+      });
+      addTearDown(() => tokens.close(force: true));
+      Uri? abierta;
+      final cuenta = CuentaGoogleEscritorio(
+        idCliente: 'cliente',
+        secreto: 'secreto',
+        tokens: 'http://127.0.0.1:${tokens.port}/token',
+        abrirNavegador: (uri) async {
+          abierta = uri;
+          final retorno = Uri.parse(uri.queryParameters['redirect_uri']!);
+          // El navegador devuelve primero una petición ajena y luego el código.
+          final cliente = Dio();
+          await cliente.get<void>(
+            '$retorno/favicon.ico',
+            options: Options(validateStatus: (_) => true),
+          );
+          await cliente.get<String>(
+            retorno.toString(),
+            queryParameters: {
+              'code': 'codigo',
+              'state': uri.queryParameters['state'],
+            },
+          );
+          cliente.close();
+          return true;
+        },
+      );
+      expect(await cuenta.token(), 'acceso1');
+      expect(abierta!.queryParameters['code_challenge_method'], 'S256');
+      expect(
+        abierta!.queryParameters['scope'],
+        'https://www.googleapis.com/auth/drive.appdata',
+      );
+      final intercambio = formularios.single;
+      expect(intercambio['code'], 'codigo');
+      expect(intercambio['client_secret'], 'secreto');
+      expect(intercambio['code_verifier'], hasLength(greaterThan(42)));
+      // El token caduca enseguida: se renueva sin volver al navegador.
+      abierta = null;
+      expect(await cuenta.token(), 'acceso2');
+      expect(abierta, isNull);
+      expect(formularios.last['grant_type'], 'refresh_token');
+      expect(formularios.last['refresh_token'], 'renovar');
+    },
+  );
+
+  test('OAuth de escritorio rechaza un state distinto', () async {
+    final cuenta = CuentaGoogleEscritorio(
+      idCliente: 'cliente',
+      abrirNavegador: (uri) async {
+        final retorno = uri.queryParameters['redirect_uri']!;
+        final cliente = Dio();
+        await cliente.get<String>(
+          retorno,
+          queryParameters: {'code': 'x', 'state': 'otro'},
+        );
+        cliente.close();
+        return true;
+      },
+    );
+    await expectLater(cuenta.token(), throwsA(isA<StateError>()));
+  });
+}

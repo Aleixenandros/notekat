@@ -3,7 +3,7 @@
     "short_name": "Notekat",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#1C1C21",
+    "background_color": "#FFFFFF",
     "theme_color": "#171D23",
     "description": "Un espacio local para tus notas Markdown y tus ideas conectadas.",
     "orientation": "portrait-primary",

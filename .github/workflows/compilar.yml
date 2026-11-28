@@ -2,6 +2,9 @@ name: Validar y compilar Notekat
 
 on:
   workflow_call:
+    secrets:
+      NOTEKAT_GOOGLE_ESCRITORIO_SECRETO:
+        required: false
 
 permissions:
   contents: read
@@ -129,7 +132,7 @@ jobs:
       - name: Instalar dependencias fijadas
         run: flutter pub get --enforce-lockfile
       - name: Compilar aplicación
-        run: ${{ matrix.comando }}
+        run: ${{ matrix.comando }} --dart-define-from-file=configuracion/google_drive.json --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_SECRETO=${{ secrets.NOTEKAT_GOOGLE_ESCRITORIO_SECRETO }}
       - name: Empaquetar aplicación completa
         run: python herramientas/empaquetar.py ${{ matrix.plataforma }}
       - name: Comprobar paquetes esperados

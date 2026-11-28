@@ -291,4 +291,21 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Árbol de carpetas">Árbol de carpetas</texto>
   <texto clave="Carpetas y notas separadas">Carpetas y notas separadas</texto>
   <texto clave="El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.">El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.</texto>
+  <texto clave="Notekat ha olvidado la cuenta. Puedes retirar el permiso en myaccount.google.com/permissions.">Notekat ha olvidado la cuenta. Puedes retirar el permiso en myaccount.google.com/permissions.</texto>
+  <texto clave="No se pudo conectar con Google Drive.">No se pudo conectar con Google Drive.</texto>
+  <texto clave="La copia de Google Drive ha cambiado. Vuelve a sincronizar.">La copia de Google Drive ha cambiado. Vuelve a sincronizar.</texto>
+  <texto clave="Notekat guarda la bóveda en su carpeta privada de tu Google Drive. No puede ver ni modificar el resto de tus archivos.">Notekat guarda la bóveda en su carpeta privada de tu Google Drive. No puede ver ni modificar el resto de tus archivos.</texto>
+  <texto clave="Esta compilación de Notekat no incluye acceso a Google Drive en esta plataforma.">Esta compilación de Notekat no incluye acceso a Google Drive en esta plataforma.</texto>
+  <texto clave="Conectado como {correo}">Conectado como {correo}</texto>
+  <texto clave="Desconectar">Desconectar</texto>
+  <texto clave="Al sincronizar por primera vez se abrirá Google para que elijas la cuenta y concedas el permiso.">Al sincronizar por primera vez se abrirá Google para que elijas la cuenta y concedas el permiso.</texto>
+  <texto clave="Historial">Historial</texto>
+  <texto clave="Historial de la nota">Historial de la nota</texto>
+  <texto clave="Cuando modifiques esta nota, aquí aparecerán sus versiones anteriores.">Cuando modifiques esta nota, aquí aparecerán sus versiones anteriores.</texto>
+  <texto clave="Restaurar esta versión">Restaurar esta versión</texto>
+  <texto clave="Cambios">Cambios</texto>
+  <texto clave="Texto completo">Texto completo</texto>
+  <texto clave="Así estaba la nota en esa fecha.">Así estaba la nota en esa fecha.</texto>
+  <texto clave="Cambios desde esa versión hasta la actual: − quitado, + añadido.">Cambios desde esa versión hasta la actual: − quitado, + añadido.</texto>
+  <texto clave="Versión restaurada. La anterior sigue en el historial.">Versión restaurada. La anterior sigue en el historial.</texto>
 </idioma>

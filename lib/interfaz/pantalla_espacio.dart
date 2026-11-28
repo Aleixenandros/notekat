@@ -22,6 +22,7 @@ import 'componentes/separador_panel.dart';
 import 'componentes/pestanas_notas.dart';
 import 'componentes/apertura_rapida.dart';
 import 'componentes/dialogo_ayuda.dart';
+import 'componentes/dialogo_historial.dart';
 import 'componentes/elementos_comunes.dart';
 import 'componentes/logotipo_notekat.dart';
 import 'ventana_escritorio.dart';
@@ -932,6 +933,21 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
+  Future<void> _abrirHistorial(String id) async {
+    final nota = c.notaPorId(id);
+    if (nota == null) return;
+    final restaurada = await showDialog<bool>(
+      context: context,
+      builder: (context) => DialogoHistorial(controlador: c, nota: nota),
+    );
+    if (restaurada == true && mounted) {
+      mostrarAviso(
+        context,
+        t('Versión restaurada. La anterior sigue en el historial.'),
+      );
+    }
+  }
+
   List<Widget> _accionesNotas(List<Nota> notas) {
     if (notas.isEmpty) return [];
     final ids = notas.map((nota) => nota.id).toList();
@@ -960,6 +976,11 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             onPressed: () => _renombrarNota(notas.single),
             child: Text(t('Renombrar')),
           ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.history, size: 18),
+          onPressed: () => _abrirHistorial(notas.single.id),
+          child: Text(t('Historial')),
+        ),
       ],
       if (!enPapelera) ...[
         MenuItemButton(

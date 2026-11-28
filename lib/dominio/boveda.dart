@@ -1,16 +1,18 @@
 import 'nota.dart';
 import 'tarea.dart';
 import 'adjunto.dart';
+import 'version_nota.dart';
 
 class Boveda {
   const Boveda({
     required this.notas,
     this.carpetas = const [],
     this.idSeleccionada,
-    this.modoOscuro = true,
+    this.modoOscuro = false,
     this.tareas = const [],
     this.preferencias = const {},
     this.adjuntos = const [],
+    this.historial = const {},
   });
 
   final List<Nota> notas;
@@ -21,9 +23,13 @@ class Boveda {
   final Map<String, dynamic> preferencias;
   final List<Adjunto> adjuntos;
 
+  /// Versiones anteriores por nota. Son locales: no se sincronizan.
+  final Map<String, List<VersionNota>> historial;
+
   Map<String, Object?> aJson({
     bool incluirNotas = true,
     bool incluirDatosAdjuntos = true,
+    bool incluirHistorial = true,
   }) => {
     'version': adjuntos.isEmpty ? 1 : 2,
     if (incluirNotas) 'notes': notas.map((nota) => nota.aJson()).toList(),
@@ -32,6 +38,11 @@ class Boveda {
     'darkMode': modoOscuro,
     'tareas': tareas.map((tarea) => tarea.aJson()).toList(),
     'preferencias': preferencias,
+    if (incluirHistorial && historial.isNotEmpty)
+      'history': {
+        for (final entrada in historial.entries)
+          entrada.key: entrada.value.map((v) => v.aJson()).toList(),
+      },
     if (adjuntos.isNotEmpty)
       'attachments': adjuntos
           .map((a) => a.aJson(incluirDatos: incluirDatosAdjuntos))
@@ -41,6 +52,7 @@ class Boveda {
   factory Boveda.desdeJson(
     Map<String, dynamic> json, {
     List<Adjunto>? adjuntosCargados,
+    Map<String, List<VersionNota>>? historialCargado,
   }) {
     if (json['version'] != 1 && json['version'] != 2) {
       throw const FormatException('Versión de bóveda no compatible.');
@@ -73,9 +85,15 @@ class Boveda {
     return Boveda(
       notas: notas,
       adjuntos: adjuntos,
+      historial:
+          historialCargado ??
+          {
+            for (final entrada in (json['history'] as Map? ?? {}).entries)
+              entrada.key as String: VersionNota.lista(entrada.value as List),
+          },
       carpetas: (json['folders'] as List? ?? []).cast<String>(),
       idSeleccionada: json['selectedId'] as String?,
-      modoOscuro: json['darkMode'] as bool? ?? true,
+      modoOscuro: json['darkMode'] as bool? ?? false,
       tareas: (json['tareas'] as List? ?? [])
           .map(
             (dato) => Tarea.desdeJson(Map<String, dynamic>.from(dato as Map)),

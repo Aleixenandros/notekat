@@ -9,6 +9,7 @@ import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/tarea.dart';
+import '../dominio/version_nota.dart';
 
 enum FiltroNotas { todas, favoritas, papelera }
 
@@ -19,7 +20,10 @@ enum ModoEditor { editar, dividir, leer }
 enum OrdenNotas { modificadas, creadas, tituloAscendente, tituloDescendente }
 
 class ControladorBoveda extends ChangeNotifier {
-  ControladorBoveda(this.repositorio);
+  ControladorBoveda(this.repositorio, {DateTime Function()? reloj})
+    : _reloj = reloj ?? DateTime.now;
+
+  final DateTime Function() _reloj;
 
   final RepositorioBoveda repositorio;
   final List<Nota> _notas = [];
@@ -209,6 +213,13 @@ class ControladorBoveda extends ChangeNotifier {
     _adjuntos
       ..clear()
       ..addAll(todos);
+    // Lo recibido de otro dispositivo también se puede deshacer.
+    for (final nueva in notas) {
+      final anterior = notaPorId(nueva.id);
+      if (anterior != null) {
+        _anotarVersion(anterior, nueva.contenido, siempre: true);
+      }
+    }
     _notas
       ..clear()
       ..addAll(notas);
@@ -219,13 +230,72 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  final Map<String, List<VersionNota>> _historial = {};
+  final Map<String, ({DateTime inicio, DateTime ultima})> _edicionesSeguidas =
+      {};
+
+  /// Versiones anteriores, de la más reciente a la más antigua.
+  List<VersionNota> versionesDe(String id) =>
+      List.unmodifiable(_historial[id] ?? const []);
+
+  /// Sustituye el contenido; el actual pasa al historial para poder volver.
+  void restaurarVersion(String id, VersionNota version) {
+    final nota = notaPorId(id);
+    if (nota == null || nota.eliminada || nota.contenido == version.contenido) {
+      return;
+    }
+    _anotarVersion(nota, version.contenido, siempre: true);
+    _reemplazar(
+      nota.copiar(contenido: version.contenido, modificadaEl: _reloj()),
+    );
+    _cambio();
+  }
+
+  /// Escribir guarda a cada pulsación, así que se anota una versión por tramo:
+  /// al empezar, tras cinco minutos de pausa, cada diez de escritura seguida y
+  /// siempre que desaparece de golpe la mitad de un texto.
+  void _anotarVersion(Nota anterior, String nuevo, {bool siempre = false}) {
+    if (anterior.contenido == nuevo) return;
+    final ahora = _reloj();
+    final racha = _edicionesSeguidas[anterior.id];
+    final nueva =
+        siempre ||
+        racha == null ||
+        ahora.difference(racha.ultima) >= const Duration(minutes: 5) ||
+        ahora.difference(racha.inicio) >= const Duration(minutes: 10) ||
+        (anterior.contenido.length >= 200 &&
+            nuevo.length * 2 < anterior.contenido.length);
+    if (siempre) {
+      _edicionesSeguidas.remove(anterior.id);
+    } else {
+      _edicionesSeguidas[anterior.id] = (
+        inicio: nueva ? ahora : racha.inicio,
+        ultima: ahora,
+      );
+    }
+    final versiones = _historial[anterior.id] ?? const <VersionNota>[];
+    if (!nueva ||
+        anterior.contenido.trim().isEmpty ||
+        versiones.firstOrNull?.contenido == anterior.contenido) {
+      return;
+    }
+    _historial[anterior.id] = [
+      VersionNota(
+        fecha: anterior.modificadaEl,
+        titulo: anterior.titulo,
+        contenido: anterior.contenido,
+      ),
+      ...versiones.take(VersionNota.maximo - 1),
+    ];
+  }
+
   String? _idSeleccionada;
   String busqueda = '';
   String? carpeta;
   String? tag;
   FiltroNotas filtro = FiltroNotas.todas;
   ModoEditor modoEditor = ModoEditor.leer;
-  bool modoOscuro = true;
+  bool modoOscuro = false;
   bool mapaVisible = false;
   bool cargada = false;
   EstadoGuardado estadoGuardado = EstadoGuardado.guardado;
@@ -371,6 +441,7 @@ class ControladorBoveda extends ChangeNotifier {
   Boveda get instantanea => Boveda(
     notas: List.of(_notas),
     adjuntos: adjuntos,
+    historial: Map.of(_historial),
     carpetas: List.of(_carpetas),
     idSeleccionada: _idSeleccionada,
     modoOscuro: modoOscuro,
@@ -387,6 +458,10 @@ class ControladorBoveda extends ChangeNotifier {
       _adjuntos
         ..clear()
         ..addEntries(boveda.adjuntos.map((a) => MapEntry(a.id, a)));
+      _historial
+        ..clear()
+        ..addAll(boveda.historial);
+      _edicionesSeguidas.clear();
       _notas
         ..clear()
         ..addAll(boveda.notas);
@@ -577,9 +652,8 @@ class ControladorBoveda extends ChangeNotifier {
   void actualizarContenido(String id, String contenido) {
     final nota = notaPorId(id);
     if (nota == null || nota.eliminada || nota.contenido == contenido) return;
-    _reemplazar(
-      nota.copiar(contenido: contenido, modificadaEl: DateTime.now()),
-    );
+    _anotarVersion(nota, contenido);
+    _reemplazar(nota.copiar(contenido: contenido, modificadaEl: _reloj()));
     _cambio();
   }
 
@@ -605,6 +679,7 @@ class ControladorBoveda extends ChangeNotifier {
         recortado,
       );
       if (contenido != actual.contenido || actual.id == id) {
+        _anotarVersion(actual, contenido);
         _notas[i] = actual.copiar(
           titulo: actual.id == id ? recortado : actual.titulo,
           contenido: contenido,

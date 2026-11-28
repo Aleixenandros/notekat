@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## [Sin publicar]
+
+- Historial de cada nota: hasta diez versiones anteriores, comparación por líneas con la actual y restauración reversible. Está en el menú de la nota, **Historial**.
+- Sincronización con Google Drive en Linux, Windows, macOS, Android y web, en la carpeta privada de la aplicación. Requiere una compilación con credenciales de Google.
+- El tema claro es el predeterminado en las bóvedas nuevas; las existentes conservan el suyo.
+
 ## [0.2.3] — 2026-11-28
 
 - Preparada para Google Play con el identificador `io.github.aleixenandros.notekat`, firma de publicación opcional y política de privacidad.
