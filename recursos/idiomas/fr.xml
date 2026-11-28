@@ -287,4 +287,8 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Adjunto no disponible.">Pièce jointe indisponible.</texto>
   <texto clave="Posición de reproducción">Position de lecture</texto>
   <texto clave="Reproducir / Pausar">Lire / Pause</texto>
+  <texto clave="Lista de notas">Liste des notes</texto>
+  <texto clave="Árbol de carpetas">Arborescence des dossiers</texto>
+  <texto clave="Carpetas y notas separadas">Dossiers et notes séparés</texto>
+  <texto clave="El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.">L’arborescence affiche chaque note sous son dossier. La vue séparée filtre la liste lorsque vous choisissez un dossier.</texto>
 </idioma>

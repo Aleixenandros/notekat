@@ -56,7 +56,6 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     final theme = Theme.of(context);
     final visibles = c.notasVisibles;
     final marcadas = c.notasMarcadas;
-    final idsMarcadas = marcadas.map((nota) => nota.id).toSet();
     final seleccionando = _modoSeleccion || marcadas.isNotEmpty;
     if (_buscador.text != c.busqueda) {
       _buscador.value = TextEditingValue(
@@ -107,52 +106,51 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
             () => c.cambiarFiltro(FiltroNotas.favoritas),
             count: c.notasActivas.where((n) => n.favorita).length,
           ),
-          _cabeceraSeccion(
-            t('CARPETAS'),
-            _carpetasAbiertas,
-            () => setState(() => _carpetasAbiertas = !_carpetasAbiertas),
-            accion: IconButton(
-              tooltip: t('Nueva carpeta'),
-              onPressed: widget.alCrearCarpeta,
-              icon: const Icon(Icons.create_new_folder_outlined, size: 17),
-              visualDensity: VisualDensity.compact,
+          if (!c.listadoEnArbol) ...[
+            _cabeceraSeccion(
+              t('CARPETAS'),
+              _carpetasAbiertas,
+              () => setState(() => _carpetasAbiertas = !_carpetasAbiertas),
+              accion: _botonNuevaCarpeta(),
             ),
-          ),
-          if (_carpetasAbiertas)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 120),
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    for (final carpeta in c.carpetas)
-                      MenuContextual(
-                        key: ValueKey('carpeta-$carpeta'),
-                        descripcion: t('Acciones de {titulo}', {
-                          'titulo': carpeta,
-                        }),
-                        acciones: widget.accionesCarpeta(carpeta),
-                        construir: (boton) => RevelarAlPasar(
-                          construir: (context, visible) => _navegacion(
-                            context,
-                            Icons.folder_outlined,
-                            carpeta,
-                            c.carpeta == carpeta,
-                            () => c.cambiarFiltro(
-                              FiltroNotas.todas,
-                              enCarpeta: carpeta,
-                            ),
-                            compacto: true,
-                            adicional: Opacity(
-                              opacity: visible || c.carpeta == carpeta ? 1 : 0,
-                              child: boton,
+            if (_carpetasAbiertas)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 120),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final carpeta in c.carpetas)
+                        MenuContextual(
+                          key: ValueKey('carpeta-$carpeta'),
+                          descripcion: t('Acciones de {titulo}', {
+                            'titulo': carpeta,
+                          }),
+                          acciones: widget.accionesCarpeta(carpeta),
+                          construir: (boton) => RevelarAlPasar(
+                            construir: (context, visible) => _navegacion(
+                              context,
+                              Icons.folder_outlined,
+                              carpeta,
+                              c.carpeta == carpeta,
+                              () => c.cambiarFiltro(
+                                FiltroNotas.todas,
+                                enCarpeta: carpeta,
+                              ),
+                              compacto: true,
+                              adicional: Opacity(
+                                opacity: visible || c.carpeta == carpeta
+                                    ? 1
+                                    : 0,
+                                child: boton,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+          ],
           Divider(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -188,7 +186,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           ? t('RESULTADOS')
                           : c.tag != null
                           ? '#${c.tag}'
-                          : t('NOTAS'),
+                          : c.carpeta ?? t('NOTAS'),
                       overflow: TextOverflow.ellipsis,
                       style: TemaAplicacion.etiquetaSeccion(context),
                     ),
@@ -202,6 +200,8 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                     ),
                   ),
                   const SizedBox(width: 4),
+                  // En el árbol, las carpetas se crean junto a sus notas.
+                  if (c.listadoEnArbol) _botonNuevaCarpeta(),
                 ],
                 PopupMenuButton<OrdenNotas>(
                   tooltip: t('Ordenar notas'),
@@ -251,163 +251,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   c.limpiarSeleccion();
                 },
               },
-              child: visibles.isEmpty
-                  ? EstadoVacio(
-                      icono: c.busqueda.isEmpty
-                          ? Icons.description_outlined
-                          : Icons.search_off_rounded,
-                      mensaje: t(
-                        'No hay notas aquí.\nPrueba otra búsqueda o crea una nueva.',
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      itemCount: visibles.length,
-                      itemBuilder: (context, index) {
-                        final nota = visibles[index];
-                        final selected =
-                            c.notaSeleccionada?.id == nota.id && !c.mapaVisible;
-                        final marcada = idsMarcadas.contains(nota.id);
-                        return MenuContextual(
-                          key: ValueKey('nota-${nota.id}'),
-                          descripcion: t('Acciones de {titulo}', {
-                            'titulo': nota.titulo,
-                          }),
-                          acciones: widget.accionesNotas(
-                            marcada ? marcadas : [nota],
-                          ),
-                          construir: (boton) => RevelarAlPasar(
-                            construir: (context, visible) => Padding(
-                              padding: EdgeInsets.only(bottom: 2),
-                              child: Material(
-                                color: (selected || marcada)
-                                    ? theme.colorScheme.primary.withValues(
-                                        alpha: .12,
-                                      )
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () {
-                                    final teclado = HardwareKeyboard.instance;
-                                    if (_modoSeleccion ||
-                                        teclado.isControlPressed ||
-                                        teclado.isMetaPressed ||
-                                        teclado.isShiftPressed) {
-                                      c.marcarNota(
-                                        nota.id,
-                                        rango: teclado.isShiftPressed,
-                                        acumular:
-                                            !teclado.isShiftPressed ||
-                                            teclado.isControlPressed ||
-                                            teclado.isMetaPressed,
-                                      );
-                                    } else {
-                                      c.limpiarSeleccion();
-                                      widget.alSeleccionar(nota);
-                                    }
-                                  },
-                                  child: Padding(
-                                    padding: EdgeInsets.fromLTRB(10, 7, 4, 7),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (seleccionando)
-                                          SizedBox(
-                                            width: 28,
-                                            height: 28,
-                                            child: Checkbox(
-                                              value: marcada,
-                                              semanticLabel: t(
-                                                'Seleccionar {titulo}',
-                                                {'titulo': nota.titulo},
-                                              ),
-                                              onChanged: (_) =>
-                                                  c.marcarNota(nota.id),
-                                            ),
-                                          )
-                                        else
-                                          Padding(
-                                            padding: EdgeInsets.only(top: 2),
-                                            child: Icon(
-                                              Icons.description_outlined,
-                                              size: 16,
-                                              color: selected
-                                                  ? theme.colorScheme.primary
-                                                  : null,
-                                            ),
-                                          ),
-                                        SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                nota.titulo,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: selected
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w500,
-                                                  color: selected
-                                                      ? theme
-                                                            .colorScheme
-                                                            .primary
-                                                      : theme
-                                                            .colorScheme
-                                                            .onSurface,
-                                                ),
-                                              ),
-                                              SizedBox(height: 2),
-                                              Text(
-                                                nota.extracto.isEmpty
-                                                    ? t('Una página en blanco')
-                                                    : nota.extracto,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: TemaAplicacion.tenue(
-                                                    context,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (nota.favorita)
-                                          Padding(
-                                            padding: EdgeInsets.only(
-                                              left: 6,
-                                              top: 3,
-                                            ),
-                                            child: Icon(
-                                              Icons.star_rounded,
-                                              size: 13,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                          ),
-                                        Opacity(
-                                          opacity:
-                                              visible || selected || marcada
-                                              ? 1
-                                              : 0,
-                                          child: boton,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+              child: _listado(context, visibles, marcadas, seleccionando),
             ),
           ),
           if (c.etiquetas.isNotEmpty)
@@ -502,6 +346,303 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         child: SizedBox(
           height: limites.maxHeight < 520 ? 520 : limites.maxHeight,
           child: panel,
+        ),
+      ),
+    );
+  }
+
+  Widget _botonNuevaCarpeta() => IconButton(
+    tooltip: t('Nueva carpeta'),
+    onPressed: widget.alCrearCarpeta,
+    icon: const Icon(Icons.create_new_folder_outlined, size: 17),
+    visualDensity: VisualDensity.compact,
+  );
+
+  /// Árbol de carpetas con sus notas, o lista plana cuando hay un filtro.
+  Widget _listado(
+    BuildContext context,
+    List<Nota> visibles,
+    List<Nota> marcadas,
+    bool seleccionando,
+  ) {
+    final c = widget.controller;
+    final idsMarcadas = marcadas.map((nota) => nota.id).toSet();
+    Widget fila(Nota nota, {bool arbol = false, double sangria = 0}) =>
+        _filaNota(
+          context,
+          nota,
+          marcadas: marcadas,
+          marcada: idsMarcadas.contains(nota.id),
+          seleccionando: seleccionando,
+          arbol: arbol,
+          sangria: sangria,
+        );
+    final vacio = EstadoVacio(
+      icono: c.busqueda.isEmpty
+          ? Icons.description_outlined
+          : Icons.search_off_rounded,
+      mensaje: t('No hay notas aquí.\nPrueba otra búsqueda o crea una nueva.'),
+    );
+    if (!c.arbolVisible) {
+      if (visibles.isEmpty) return vacio;
+      return ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        itemCount: visibles.length,
+        itemBuilder: (context, indice) => fila(visibles[indice]),
+      );
+    }
+    final carpetas = c.carpetas;
+    if (visibles.isEmpty && carpetas.isEmpty) return vacio;
+    final plegadas = c.carpetasPlegadas;
+    final porCarpeta = <String, List<Nota>>{};
+    for (final nota in visibles) {
+      (porCarpeta[nota.carpeta] ??= []).add(nota);
+    }
+    // Cada entrada es una carpeta o una nota con su sangría.
+    final entradas = <(String?, Nota?)>[
+      for (final carpeta in carpetas) ...[
+        (carpeta, null),
+        if (!plegadas.contains(carpeta))
+          for (final nota in porCarpeta[carpeta] ?? const <Nota>[])
+            (carpeta, nota),
+      ],
+      for (final nota in porCarpeta[''] ?? const <Nota>[]) (null, nota),
+    ];
+    return ListView.builder(
+      key: const Key('arbol-notas'),
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      itemCount: entradas.length,
+      itemBuilder: (context, indice) {
+        final (carpeta, nota) = entradas[indice];
+        if (nota != null) {
+          return fila(nota, arbol: true, sangria: carpeta == null ? 0 : 20);
+        }
+        return _filaCarpeta(
+          context,
+          carpeta!,
+          abierta: !plegadas.contains(carpeta),
+          cantidad: porCarpeta[carpeta]?.length ?? 0,
+        );
+      },
+    );
+  }
+
+  Widget _filaCarpeta(
+    BuildContext context,
+    String carpeta, {
+    required bool abierta,
+    required int cantidad,
+  }) {
+    final tema = Theme.of(context);
+    return MenuContextual(
+      key: ValueKey('carpeta-$carpeta'),
+      compacto: true,
+      descripcion: t('Acciones de {titulo}', {'titulo': carpeta}),
+      acciones: widget.accionesCarpeta(carpeta),
+      construir: (boton) => RevelarAlPasar(
+        construir: (context, visible) => Padding(
+          padding: const EdgeInsets.only(bottom: 1),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(7),
+              onTap: () => widget.controller.alternarCarpeta(carpeta),
+              child: Semantics(
+                expanded: abierta,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 2, 2, 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        abierta ? Icons.expand_more : Icons.chevron_right,
+                        size: 16,
+                        color: TemaAplicacion.tenue(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        abierta
+                            ? Icons.folder_open_outlined
+                            : Icons.folder_outlined,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          carpeta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: tema.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      // El recuento cede su sitio a las acciones de la fila.
+                      Stack(
+                        alignment: AlignmentDirectional.centerEnd,
+                        children: [
+                          Opacity(
+                            opacity: visible ? 0 : 1,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: Text(
+                                '$cantidad',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontFeatures: TemaAplicacion.cifrasTabulares,
+                                  color: TemaAplicacion.tenue(context),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Opacity(opacity: visible ? 1 : 0, child: boton),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// En el árbol la nota ocupa una línea; en las listas muestra su extracto.
+  Widget _filaNota(
+    BuildContext context,
+    Nota nota, {
+    required List<Nota> marcadas,
+    required bool marcada,
+    required bool seleccionando,
+    bool arbol = false,
+    double sangria = 0,
+  }) {
+    final c = widget.controller;
+    final tema = Theme.of(context);
+    final selected = c.notaSeleccionada?.id == nota.id && !c.mapaVisible;
+    final titulo = Text(
+      nota.titulo,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: selected
+            ? FontWeight.w600
+            : arbol
+            ? FontWeight.w400
+            : FontWeight.w500,
+        color: selected ? tema.colorScheme.primary : tema.colorScheme.onSurface,
+      ),
+    );
+    return MenuContextual(
+      key: ValueKey('nota-${nota.id}'),
+      compacto: arbol,
+      descripcion: t('Acciones de {titulo}', {'titulo': nota.titulo}),
+      acciones: widget.accionesNotas(marcada ? marcadas : [nota]),
+      construir: (boton) => RevelarAlPasar(
+        construir: (context, visible) => Padding(
+          padding: EdgeInsets.only(bottom: arbol ? 1 : 2),
+          child: Material(
+            color: (selected || marcada)
+                ? tema.colorScheme.primary.withValues(alpha: .12)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(arbol ? 7 : 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(arbol ? 7 : 8),
+              onTap: () {
+                final teclado = HardwareKeyboard.instance;
+                if (_modoSeleccion ||
+                    teclado.isControlPressed ||
+                    teclado.isMetaPressed ||
+                    teclado.isShiftPressed) {
+                  c.marcarNota(
+                    nota.id,
+                    rango: teclado.isShiftPressed,
+                    acumular:
+                        !teclado.isShiftPressed ||
+                        teclado.isControlPressed ||
+                        teclado.isMetaPressed,
+                  );
+                } else {
+                  c.limpiarSeleccion();
+                  widget.alSeleccionar(nota);
+                }
+              },
+              child: Padding(
+                padding: arbol
+                    ? EdgeInsets.fromLTRB(26 + sangria, 2, 2, 2)
+                    : const EdgeInsets.fromLTRB(10, 7, 4, 7),
+                child: Row(
+                  crossAxisAlignment: arbol
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    if (seleccionando)
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Checkbox(
+                          value: marcada,
+                          semanticLabel: t('Seleccionar {titulo}', {
+                            'titulo': nota.titulo,
+                          }),
+                          onChanged: (_) => c.marcarNota(nota.id),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: EdgeInsets.only(top: arbol ? 0 : 2),
+                        child: Icon(
+                          Icons.description_outlined,
+                          size: 16,
+                          color: selected ? tema.colorScheme.primary : null,
+                        ),
+                      ),
+                    SizedBox(width: arbol ? 8 : 10),
+                    Expanded(
+                      child: arbol
+                          ? titulo
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                titulo,
+                                const SizedBox(height: 2),
+                                Text(
+                                  nota.extracto.isEmpty
+                                      ? t('Una página en blanco')
+                                      : nota.extracto,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: TemaAplicacion.tenue(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                    if (nota.favorita)
+                      Padding(
+                        padding: EdgeInsets.only(left: 6, top: arbol ? 0 : 3),
+                        child: Icon(
+                          Icons.star_rounded,
+                          size: 13,
+                          color: tema.colorScheme.primary,
+                        ),
+                      ),
+                    Opacity(
+                      opacity: visible || selected || marcada ? 1 : 0,
+                      child: boton,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

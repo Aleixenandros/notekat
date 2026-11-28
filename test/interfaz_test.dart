@@ -112,6 +112,8 @@ void main() {
     probador,
   ) async {
     final controlador = await preparar(probador, const Size(1280, 720));
+    controlador.cambiarListado(enArbol: false);
+    await probador.pumpAndSettle();
     await probador.tap(find.text('CARPETAS'));
     await probador.pumpAndSettle();
     expect(find.byTooltip('Nueva carpeta'), findsOneWidget);

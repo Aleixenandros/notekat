@@ -1,8 +1,10 @@
 # Notekat 0.2.2
 
-Versión en preparación. Glosala pasa a llamarse Notekat; las notas, los adjuntos y las preferencias existentes se conservan.
+Glosala pasa a llamarse Notekat; las notas, los adjuntos y las preferencias existentes se conservan.
 
-Incluye los iconos del gato Notekat en las aplicaciones, los instaladores y el portable, con recursos adaptativos Android, apariencias iOS y variantes web. [Detalles de los iconos](iconos.md).
+La interfaz se ha revisado por completo: tipografía Inter en toda la aplicación, lectura más cómoda, temas de color que tiñen también paneles y fondos, apertura rápida de notas con el teclado y ayuda de atajos en tabla. La columna de notas es ahora un árbol en el que cada carpeta muestra sus notas; la disposición anterior sigue disponible en **Opciones → Apariencia → Lista de notas**.
+
+Incluye los iconos del gato Notekat en las aplicaciones, los instaladores y el portable, con recursos adaptativos Android, apariencias iOS y variantes web. [Detalles de los iconos](https://github.com/Aleixenandros/notekat/blob/main/documentacion/iconos.md).
 
 Esta versión añade los instaladores que faltaban en 0.2.0: DEB/RPM, MSI/EXE y DMG/PKG, conservando los paquetes portables. Incluye los adjuntos y las mejoras de edición y organización de 0.2.0.
 

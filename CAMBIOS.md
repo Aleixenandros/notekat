@@ -1,7 +1,8 @@
 # Historial de cambios
 
-## [0.2.2] — Sin publicar
+## [0.2.2] — 2026-11-28
 
+- La columna de notas es un árbol: cada carpeta se pliega y muestra sus notas debajo. **Opciones → Apariencia → Lista de notas** permite volver a carpetas y notas separadas.
 - Interfaz revisada: la tipografía Inter se aplica en toda la aplicación, con tamaños y jerarquía más legibles y una vista de lectura a medida fija; cada tema de color tiñe también paneles y fondos.
 - Apertura rápida de notas navegable con el teclado, ayuda de atajos en forma de tabla, selector visual de temas, estados vacíos explicativos, y menús, diálogos y avisos con un mismo estilo. Las acciones de cada fila aparecen al pasar el ratón.
 - Iconos propios de Notekat en las seis plataformas, instaladores, portable y Acerca de; variantes de apariencia, iconos adaptativos Android y recursos PWA.

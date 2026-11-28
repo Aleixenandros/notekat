@@ -283,56 +283,90 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     color: TemaAplicacion.tenue(context),
   );
 
-  /// Cada tema se elige viendo su color, no solo su nombre.
-  Widget _muestraTema(String clave, String nombre, bool elegido) {
+  /// Opción excluyente con una muestra delante; se reparte en varias líneas
+  /// cuando no cabe, a diferencia de un control segmentado.
+  Widget _opcion({
+    required Key key,
+    required Widget muestra,
+    required String nombre,
+    required bool elegida,
+    required VoidCallback alElegir,
+  }) {
     final tema = Theme.of(context);
     return Semantics(
       button: true,
-      selected: elegido,
+      selected: elegida,
       child: Material(
-        color: elegido
+        color: elegida
             ? tema.colorScheme.primary.withValues(alpha: .1)
             : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
-            color: elegido ? tema.colorScheme.primary : tema.dividerColor,
-            width: elegido ? 1.5 : 1,
+            color: elegida ? tema.colorScheme.primary : tema.dividerColor,
+            width: elegida ? 1.5 : 1,
           ),
         ),
         child: InkWell(
-          key: ValueKey('tema-$clave'),
+          key: key,
           borderRadius: BorderRadius.circular(8),
-          onTap: () => widget.controlador.configurar('tema', clave),
+          onTap: alElegir,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 9, 14, 9),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: TemaAplicacion.semillas[clave],
-                  ),
-                  child: elegido
-                      ? const Icon(Icons.check, size: 13, color: Colors.white)
-                      : null,
-                ),
+                muestra,
                 const SizedBox(width: 9),
-                Text(
-                  t(nombre),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: elegido ? FontWeight.w600 : FontWeight.w500,
-                    color: tema.colorScheme.onSurface,
+                Flexible(
+                  child: Text(
+                    t(nombre),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: elegida ? FontWeight.w600 : FontWeight.w500,
+                      color: tema.colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Cada tema se elige viendo su color, no solo su nombre.
+  Widget _muestraTema(String clave, String nombre, bool elegido) => _opcion(
+    key: ValueKey('tema-$clave'),
+    nombre: nombre,
+    elegida: elegido,
+    alElegir: () => widget.controlador.configurar('tema', clave),
+    muestra: Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: TemaAplicacion.semillas[clave],
+      ),
+      child: elegido
+          ? const Icon(Icons.check, size: 13, color: Colors.white)
+          : null,
+    ),
+  );
+
+  Widget _opcionListado(bool arbol, IconData icono, String nombre) {
+    final c = widget.controlador;
+    final elegida = c.listadoEnArbol == arbol;
+    return _opcion(
+      key: ValueKey(arbol ? 'listado-arbol' : 'listado-separado'),
+      nombre: nombre,
+      elegida: elegida,
+      alElegir: () => c.cambiarListado(enArbol: arbol),
+      muestra: Icon(
+        icono,
+        size: 18,
+        color: elegida ? Theme.of(context).colorScheme.primary : null,
       ),
     );
   }
@@ -379,6 +413,31 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
               (c.preferencias['tema'] ?? 'amatista') == entrada.key,
             ),
         ],
+      ),
+      const SizedBox(height: 28),
+      _apartado('Lista de notas'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _opcionListado(
+            true,
+            Icons.account_tree_outlined,
+            'Árbol de carpetas',
+          ),
+          _opcionListado(
+            false,
+            Icons.view_agenda_outlined,
+            'Carpetas y notas separadas',
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Text(
+        t(
+          'El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.',
+        ),
+        style: _explicacion,
       ),
     ]);
   }

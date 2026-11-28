@@ -9,7 +9,11 @@ class MenuContextual extends StatefulWidget {
     required this.acciones,
     required this.descripcion,
     this.construir,
+    this.compacto = false,
   });
+
+  /// Botón reducido para las filas de una sola línea.
+  final bool compacto;
 
   final List<Widget> acciones;
   final String descripcion;
@@ -39,6 +43,10 @@ class _EstadoMenuContextual extends State<MenuContextual> {
         tooltip: widget.descripcion,
         focusNode: _foco,
         visualDensity: VisualDensity.compact,
+        padding: widget.compacto ? EdgeInsets.zero : null,
+        constraints: widget.compacto
+            ? const BoxConstraints.tightFor(width: 28, height: 28)
+            : null,
         icon: const Icon(Icons.more_horiz, size: 18),
         onPressed: () =>
             controlador.isOpen ? controlador.close() : controlador.open(),

@@ -77,6 +77,77 @@ void main() {
     await probador.pumpAndSettle();
   }
 
+  testWidgets('Árbol: las notas cuelgan de su carpeta y se pliegan con ella', (
+    probador,
+  ) async {
+    final controlador = await preparar(probador);
+    expect(find.text('CARPETAS'), findsNothing);
+    final proyecto = find.byKey(const ValueKey('carpeta-Proyecto'));
+    final uno = find.byKey(const ValueKey('nota-uno'));
+    // La nota de la carpeta queda bajo ella y sangrada respecto a la suelta.
+    expect(
+      probador.getTopLeft(uno).dy,
+      greaterThan(probador.getTopLeft(proyecto).dy),
+    );
+    Finder titulo(String id) => find.descendant(
+      of: find.byKey(ValueKey('nota-$id')),
+      matching: find.text('Nota $id'),
+    );
+    expect(
+      probador.getTopLeft(titulo('uno')).dx,
+      greaterThan(probador.getTopLeft(titulo('tres')).dx),
+    );
+    await probador.tap(proyecto);
+    await probador.pumpAndSettle();
+    expect(uno, findsNothing);
+    expect(find.byKey(const ValueKey('nota-dos')), findsNothing);
+    expect(find.byKey(const ValueKey('nota-tres')), findsOneWidget);
+    expect(controlador.carpetasPlegadas, {'Proyecto'});
+    // La selección total respeta lo que se ve.
+    await probador.tap(find.byTooltip('Seleccionar notas'));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byTooltip('Seleccionar todas'));
+    await probador.pumpAndSettle();
+    expect(controlador.notasMarcadas.map((nota) => nota.id), ['tres']);
+    await probador.tap(find.byTooltip('Cancelar selección'));
+    await probador.pumpAndSettle();
+    // Crear una nota en la carpeta plegada la despliega para mostrarla.
+    await probador.tap(
+      proyecto,
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await probador.pumpAndSettle();
+    await elegir(probador, 'Nueva nota');
+    expect(controlador.carpetasPlegadas, isEmpty);
+    expect(uno, findsOneWidget);
+    expect(probador.takeException(), isNull);
+  });
+
+  testWidgets('Opciones permite volver a carpetas y notas separadas', (
+    probador,
+  ) async {
+    final controlador = await preparar(probador);
+    await probador.tap(find.byTooltip('Opciones'));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const ValueKey('listado-separado')));
+    await probador.pumpAndSettle();
+    expect(controlador.listadoEnArbol, isFalse);
+    await probador.tap(find.byTooltip('Notas'));
+    await probador.pumpAndSettle();
+    expect(find.text('CARPETAS'), findsOneWidget);
+    await probador.tap(find.byKey(const ValueKey('carpeta-Proyecto')));
+    await probador.pumpAndSettle();
+    expect(controlador.carpeta, 'Proyecto');
+    expect(find.byKey(const ValueKey('nota-tres')), findsNothing);
+    // Al volver al árbol se muestra de nuevo toda la bóveda.
+    controlador.cambiarListado(enArbol: true);
+    await probador.pumpAndSettle();
+    expect(controlador.carpeta, isNull);
+    expect(find.byKey(const ValueKey('nota-tres')), findsOneWidget);
+    expect(probador.takeException(), isNull);
+  });
+
   testWidgets('Botón derecho: renombra, mueve y restaura la nota pulsada', (
     probador,
   ) async {

@@ -791,6 +791,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   void _crearNota({String? enCarpeta}) {
     _cambiarModulo('notas');
     _estructura.currentState?.closeDrawer();
+    if (enCarpeta != null && c.carpetasPlegadas.contains(enCarpeta)) {
+      c.alternarCarpeta(enCarpeta);
+    }
     c.crearNota(enCarpeta: enCarpeta);
   }
 

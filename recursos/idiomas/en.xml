@@ -287,4 +287,8 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Adjunto no disponible.">Attachment unavailable.</texto>
   <texto clave="Posición de reproducción">Playback position</texto>
   <texto clave="Reproducir / Pausar">Play / Pause</texto>
+  <texto clave="Lista de notas">Note list</texto>
+  <texto clave="Árbol de carpetas">Folder tree</texto>
+  <texto clave="Carpetas y notas separadas">Separate folders and notes</texto>
+  <texto clave="El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.">The tree shows each note under its folder. The separate view filters the list when you pick a folder.</texto>
 </idioma>

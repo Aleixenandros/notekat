@@ -287,4 +287,8 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Adjunto no disponible.">Adjunto no disponible.</texto>
   <texto clave="Posición de reproducción">Posición de reproducción</texto>
   <texto clave="Reproducir / Pausar">Reproducir / Pausar</texto>
+  <texto clave="Lista de notas">Lista de notas</texto>
+  <texto clave="Árbol de carpetas">Árbol de carpetas</texto>
+  <texto clave="Carpetas y notas separadas">Carpetas y notas separadas</texto>
+  <texto clave="El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.">El árbol muestra cada nota bajo su carpeta. La vista separada filtra la lista al elegir una carpeta.</texto>
 </idioma>

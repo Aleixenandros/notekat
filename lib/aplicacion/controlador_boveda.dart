@@ -44,6 +44,58 @@ class ControladorBoveda extends ChangeNotifier {
     configurar('orden_notas', orden.name);
   }
 
+  /// Disposición del listado: árbol de carpetas, salvo que se prefiera
+  /// mantener carpetas y notas en zonas separadas.
+  bool get listadoEnArbol => _preferencias['listado_notas'] != 'separado';
+
+  void cambiarListado({required bool enArbol}) {
+    // En el árbol las carpetas no filtran: se vuelve a ver toda la bóveda.
+    if (enArbol) carpeta = null;
+    _idsMarcadas.clear();
+    _idAnclaSeleccion = null;
+    configurar('listado_notas', enArbol ? 'arbol' : 'separado');
+  }
+
+  /// El árbol agrupa cuando se ve la bóveda completa; una búsqueda, las
+  /// favoritas, una etiqueta o la papelera se muestran como lista.
+  bool get arbolVisible =>
+      listadoEnArbol &&
+      filtro == FiltroNotas.todas &&
+      carpeta == null &&
+      tag == null &&
+      busqueda.trim().isEmpty;
+
+  Set<String> get carpetasPlegadas => {
+    ...(_preferencias['carpetas_plegadas'] as List? ?? const [])
+        .whereType<String>(),
+  };
+
+  void alternarCarpeta(String nombre) {
+    final plegadas = carpetasPlegadas;
+    if (!plegadas.remove(nombre)) plegadas.add(nombre);
+    _idAnclaSeleccion = null;
+    // Solo se recuerdan carpetas existentes.
+    configurar(
+      'carpetas_plegadas',
+      plegadas.where(carpetas.contains).toList()..sort(),
+    );
+  }
+
+  /// Notas en el orden en que aparecen en pantalla. En el árbol van
+  /// agrupadas por carpeta y se omiten las de las carpetas plegadas, de modo
+  /// que la selección por rango coincide con lo que se ve.
+  List<Nota> get notasListadas {
+    final visibles = notasVisibles;
+    if (!arbolVisible) return visibles;
+    final plegadas = carpetasPlegadas;
+    return [
+      for (final nombre in carpetas)
+        if (!plegadas.contains(nombre))
+          ...visibles.where((nota) => nota.carpeta == nombre),
+      ...visibles.where((nota) => nota.carpeta.isEmpty),
+    ];
+  }
+
   void configurar(String clave, dynamic valor) {
     _preferencias[clave] = valor;
     _cambio();
@@ -201,7 +253,7 @@ class ControladorBoveda extends ChangeNotifier {
       : notasVisibles.where((nota) => _idsMarcadas.contains(nota.id)).toList();
 
   void marcarNota(String id, {bool rango = false, bool acumular = true}) {
-    final visibles = notasVisibles.map((nota) => nota.id).toList();
+    final visibles = notasListadas.map((nota) => nota.id).toList();
     final indice = visibles.indexOf(id);
     if (indice < 0) return;
     final ancla = visibles.indexOf(_idAnclaSeleccion ?? _idSeleccionada ?? id);
@@ -220,7 +272,7 @@ class ControladorBoveda extends ChangeNotifier {
   void marcarTodasVisibles() {
     _idsMarcadas
       ..clear()
-      ..addAll(notasVisibles.map((nota) => nota.id));
+      ..addAll(notasListadas.map((nota) => nota.id));
     _notificar();
   }
 

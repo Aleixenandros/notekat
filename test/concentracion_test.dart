@@ -45,6 +45,8 @@ void main() {
     'Concentración conserva selección, historial y disposición; Escape respeta la búsqueda',
     (probador) async {
       final c = await preparar(probador, const Size(1440, 900));
+      c.cambiarListado(enArbol: false);
+      await probador.pumpAndSettle();
       await probador.tap(find.byTooltip('Cerrar panel de detalles'));
       await probador.drag(
         find.byKey(const Key('separador-boveda')),
