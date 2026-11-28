@@ -32,7 +32,7 @@ Los paquetes se crean después del análisis y las pruebas del mismo commit. El 
 - **iOS:** aplicación compilada sin firma. Requiere certificado, perfil de aprovisionamiento y empaquetado IPA desde Xcode para instalar o distribuir.
 - **Web:** servir los archivos con un servidor estático. Los datos son locales al navegador y al origen; conviene mantener la misma dirección entre versiones.
 
-No se crean certificados, claves de firma ni cuentas de tiendas automáticamente. El comprobador de actualizaciones muestra únicamente GitHub Releases publicadas; no muestra borradores y no instala ejecutables.
+No se crean certificados, claves de firma ni cuentas de tiendas automáticamente. El comprobador de actualizaciones muestra las GitHub Releases publicadas y no instala ejecutables.
 
 ## Comprobación del empaquetado
 

@@ -375,25 +375,37 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     final c = widget.controlador;
     return _pagina([
       _titulo('Apariencia'),
-      SegmentedButton<String>(
-        showSelectedIcon: false,
-        segments: [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
           for (final entrada in {
             'oscuro': (Icons.dark_mode_outlined, 'Oscuro'),
             'claro': (Icons.light_mode_outlined, 'Claro'),
             'sistema': (Icons.brightness_auto_outlined, 'Sistema'),
           }.entries)
-            ButtonSegment(
-              value: entrada.key,
-              icon: Icon(entrada.value.$1, size: 16),
-              label: Text(t(entrada.value.$2)),
+            Builder(
+              builder: (context) {
+                final elegida =
+                    ((c.preferencias['apariencia'] as String?) ??
+                        (c.modoOscuro ? 'oscuro' : 'claro')) ==
+                    entrada.key;
+                return _opcion(
+                  key: ValueKey('apariencia-${entrada.key}'),
+                  nombre: entrada.value.$2,
+                  elegida: elegida,
+                  alElegir: () => c.configurar('apariencia', entrada.key),
+                  muestra: Icon(
+                    entrada.value.$1,
+                    size: 18,
+                    color: elegida
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
+                );
+              },
             ),
         ],
-        selected: {
-          (c.preferencias['apariencia'] as String?) ??
-              (c.modoOscuro ? 'oscuro' : 'claro'),
-        },
-        onSelectionChanged: (valor) => c.configurar('apariencia', valor.first),
       ),
       const SizedBox(height: 28),
       _apartado('Tema de color'),
