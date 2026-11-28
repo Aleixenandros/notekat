@@ -1,10 +1,49 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="recursos/iconos/notekat_oscuro.png">
+  <img src="recursos/iconos/notekat_claro.png" width="112" alt="El gato de Notekat">
+</picture>
+
 # Notekat
 
-Antes llamado Glosala. La versión 0.2.2 prepara el cambio de nombre y conserva los datos existentes.
+**Tus notas Markdown, en tu dispositivo y conectadas entre sí.**
 
-Iconos propios del gato Notekat para las seis plataformas. Los maestros y las variantes están descritos en [la documentación de iconos](documentacion/iconos.md).
+Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android, iOS y web.
 
-Aplicación Flutter de notas Markdown e ideas conectadas, inspirada en el flujo de trabajo de Obsidian. Incluye tareas, traducciones XML editables, temas, sincronización y un primer plugin de exportación.
+[![Última versión](https://img.shields.io/github/v/release/Aleixenandros/notekat?label=versi%C3%B3n&color=7155bd)](https://github.com/Aleixenandros/notekat/releases/latest)
+[![Integración continua](https://github.com/Aleixenandros/notekat/actions/workflows/integracion.yml/badge.svg?branch=main)](https://github.com/Aleixenandros/notekat/actions/workflows/integracion.yml)
+[![Flutter 3.50](https://img.shields.io/badge/Flutter-3.50-7155bd?logo=flutter&logoColor=white)](https://flutter.dev)
+
+[**Descargar**](https://github.com/Aleixenandros/notekat/releases/latest) · [Guía del editor](documentacion/editor.md) · [Sincronización](documentacion/sincronizacion.md) · [Cambios](CAMBIOS.md) · [Privacidad](PRIVACIDAD.md)
+
+<img src="documentacion/capturas/escritorio-lectura.png" alt="Lectura de una nota con el árbol de carpetas y el panel de detalles, en tema claro" width="900">
+
+</div>
+
+## De un vistazo
+
+| | |
+| --- | --- |
+| 🌳 **Todo en un árbol**<br>Carpetas plegables con sus notas debajo. | 🔗 **Ideas conectadas**<br>Enlaces `[[entre notas]]`, enlaces entrantes y mapa. |
+| ✍️ **Markdown a tu ritmo**<br>Editar, leer o ver ambas cosas a la vez. | 📎 **Adjuntos**<br>Imágenes, audio, vídeo y documentos dentro de la nota. |
+| ✅ **Tareas**<br>Con subtareas anidadas y filtros. | 🔄 **Sincronización sin intermediarios**<br>Tu WebDAV, tu carpeta o tu NAS. |
+| 🎨 **Claro, oscuro y cuatro colores**<br>Amatista, Bosque, Océano y Ámbar. | 📤 **Tus notas son tuyas**<br>Exporta a Markdown, HTML, PDF u ODS. |
+
+<div align="center">
+
+<img src="documentacion/capturas/escritorio-dividir.png" alt="Edición Markdown y resultado en paralelo" width="440">
+<img src="documentacion/capturas/escritorio-oscuro.png" alt="La misma nota con el tema oscuro Océano" width="440">
+
+**Y en el bolsillo**
+
+<img src="documentacion/capturas/movil-arbol.png" alt="Árbol de carpetas en el móvil" width="230">
+<img src="documentacion/capturas/movil-lectura.png" alt="Lectura de una nota en el móvil" width="230">
+<img src="documentacion/capturas/movil-editor-oscuro.png" alt="Editor en el móvil con tema oscuro" width="230">
+
+</div>
+
+> Antes se llamaba Glosala: la versión 0.2.2 cambió el nombre conservando los datos. Los iconos del gato están descritos en [su documentación](documentacion/iconos.md).
 
 ## Ejecutar
 
