@@ -8,7 +8,7 @@
 
 Notekat lee y escribe `glosala-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña permanece solo en memoria mientras el panel está abierto; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
 
-El documento incluye notas, carpetas y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](adjuntos.md).
+El documento incluye notas, carpetas y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](editor.md#adjuntos).
 
 El servidor debe admitir GET, PUT y precondiciones HTTP. Si existe el documento, debe proporcionar un ETag fuerte; la escritura utiliza `If-Match`. En la primera escritura se utiliza `If-None-Match: *`. Un cambio concurrente produce un error recuperable; vuelve a sincronizar para obtener la nueva versión. Los redireccionamientos no se siguen automáticamente para no reenviar credenciales a otro destino.
 

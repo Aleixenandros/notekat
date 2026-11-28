@@ -25,7 +25,7 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 
 - **Notas:** editor Markdown, lectura y vista dividida en pantallas amplias; guardado automático, búsqueda, carpetas lógicas, favoritas, etiquetas, pestañas y papelera reversible. Ordenación por modificación, creación o título, guardada entre sesiones; duplicación de notas individuales o selecciones con títulos únicos.
 - **Edición:** búsqueda literal dentro de la nota, resaltado, navegación y reemplazo individual o completo. Deshacer/Rehacer con historial acotado de la nota abierta; formato de listas, tareas, citas y encabezados sobre todas las líneas seleccionadas.
-- **Adjuntos:** imágenes con vista previa, reproductor de audio/vídeo y documentos que se abren o descargan desde el botón de clip. Copias locales, sincronización y exportación en ZIP con los originales; hasta 100 MB por archivo. [Uso y límites](documentacion/adjuntos.md).
+- **Adjuntos:** imágenes con vista previa, reproductor de audio/vídeo y documentos que se abren o descargan desde el botón de clip. Copias locales, sincronización y exportación en ZIP con los originales; hasta 100 MB por archivo. [Uso y límites](documentacion/editor.md#adjuntos).
 - **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces entrantes y mapa interactivo. Al renombrar una nota se actualizan sus enlaces internos.
 - **Tareas:** tareas y subtareas anidadas, edición, eliminación con confirmación y filtros. Completar una tarea completa sus subtareas; los padres reflejan el estado de sus hijas.
 - **Idiomas:** español, inglés, francés, alemán y portugués. Selector en **Opciones → Idiomas** y editor XML con validación, importación y exportación. El contenido de las notas conserva su idioma original.
