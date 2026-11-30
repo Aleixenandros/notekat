@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../idiomas/gestor_idiomas.dart';
+import '../../sincronizacion/ajustes_sincronizacion.dart';
+import '../../sincronizacion/almacen_secreto.dart';
 import '../../sincronizacion/cuenta_google.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../componentes/pie_sincronizacion.dart';
@@ -26,10 +28,19 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
   void initState() {
     super.initState();
     _gestor.prepararCuenta();
+    _gestor.addListener(_mostrarContrasena);
+  }
+
+  /// La contraseña guardada puede llegar con el panel ya abierto.
+  void _mostrarContrasena() {
+    if (_contrasena.text != _gestor.contrasena) {
+      _contrasena.text = _gestor.contrasena;
+    }
   }
 
   @override
   void dispose() {
+    _gestor.removeListener(_mostrarContrasena);
     _direccion.dispose();
     _usuario.dispose();
     _contrasena.dispose();
@@ -38,7 +49,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _gestor,
+    listenable: Listenable.merge([_gestor, _gestor.controlador]),
     builder: (context, _) => ListView(
       padding: const EdgeInsets.fromLTRB(32, 32, 32, 40),
       children: [
@@ -75,7 +86,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
       const SizedBox(height: 8),
       Text(
         t(
-          'Sincronización manual de notas, carpetas, espacios y adjuntos. Los conflictos se conservan como copias.',
+          'Sincroniza notas, carpetas, espacios y adjuntos. Los conflictos se conservan como copias.',
         ),
         style: explicacion,
       ),
@@ -132,9 +143,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
         ),
         const SizedBox(height: 12),
         Text(
-          t(
-            'La contraseña se conserva en memoria hasta cerrar Notekat. Usa HTTPS para proteger las credenciales.',
-          ),
+          t('Usa HTTPS para proteger las credenciales.'),
           style: explicacion,
         ),
         const SizedBox(height: 12),
@@ -251,6 +260,136 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
               : fechaSincronizacion(context, ultima),
         }),
         style: explicacion,
+      ),
+      const SizedBox(height: 28),
+      const Divider(),
+      const SizedBox(height: 20),
+      ..._automatica(context, explicacion),
+    ];
+  }
+
+  List<Widget> _automatica(BuildContext context, TextStyle explicacion) {
+    final ajustes = _gestor.ajustes;
+    final c = _gestor.controlador;
+    Widget interruptor(
+      String clave,
+      String titulo,
+      bool valor, {
+      String? detalle,
+      bool activo = true,
+    }) => SwitchListTile(
+      key: ValueKey(clave),
+      contentPadding: EdgeInsets.zero,
+      title: Text(t(titulo)),
+      subtitle: detalle == null ? null : Text(t(detalle)),
+      value: valor,
+      onChanged: activo ? (v) => c.configurar(clave, v) : null,
+    );
+    Widget selector(
+      String clave,
+      String titulo,
+      int valor,
+      List<int> valores,
+      String Function(int) nombre, {
+      required bool activo,
+    }) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      enabled: activo,
+      title: Text(t(titulo)),
+      trailing: DropdownButton<int>(
+        key: ValueKey(clave),
+        value: valor,
+        isDense: true,
+        underline: const SizedBox.shrink(),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+        onChanged: activo ? (v) => c.configurar(clave, v) : null,
+        items: [
+          for (final v in valores)
+            DropdownMenuItem(value: v, child: Text(nombre(v))),
+        ],
+      ),
+    );
+    String minutos(int n) =>
+        n == 1 ? t('1 minuto') : t('{cantidad} minutos', {'cantidad': n});
+    final activa = ajustes.automatica;
+    return [
+      Text(
+        t('Sincronización automática'),
+        style: TemaAplicacion.tituloApartado.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        t(
+          'Empieza a funcionar cuando sincronizas a mano por primera vez con el destino elegido.',
+        ),
+        style: explicacion,
+      ),
+      const SizedBox(height: 8),
+      interruptor('sinc_automatica', 'Sincronizar automáticamente', activa),
+      interruptor(
+        'sinc_al_abrir',
+        'Al abrir Notekat y al volver',
+        ajustes.alAbrir,
+        activo: activa,
+      ),
+      interruptor(
+        'sinc_tras_cambios',
+        'Después de cada cambio',
+        ajustes.trasCambios,
+        activo: activa,
+      ),
+      selector(
+        'sinc_espera',
+        'Espera tras el último cambio',
+        ajustes.espera.inSeconds,
+        AjustesSincronizacion.esperas,
+        (v) => v < 60
+            ? t('{cantidad} segundos', {'cantidad': v})
+            : minutos(v ~/ 60),
+        activo: activa && ajustes.trasCambios,
+      ),
+      selector(
+        'sinc_intervalo',
+        'Buscar cambios de otros dispositivos cada',
+        ajustes.intervalo.inMinutes,
+        AjustesSincronizacion.intervalos,
+        (v) => v == 0 ? t('Nunca') : minutos(v),
+        activo: activa,
+      ),
+      interruptor(
+        'sinc_al_cerrar',
+        'Al cerrar Notekat',
+        ajustes.alCerrar,
+        detalle:
+            'Envía los cambios pendientes, durante 10 segundos como máximo.',
+        activo: activa,
+      ),
+      if (AlmacenSecretoSistema.disponible)
+        interruptor(
+          'sinc_recordar',
+          'Recordar el acceso en este dispositivo',
+          ajustes.recordarAcceso,
+          detalle: 'Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.',
+        ),
+      const SizedBox(height: 8),
+      Text(
+        t(
+          'Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.',
+        ),
+        style: explicacion,
+      ),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          key: const Key('sinc-restablecer'),
+          onPressed: ajustes.sonPredeterminados
+              ? null
+              : _gestor.restablecerAjustes,
+          child: Text(t('Restablecer valores')),
+        ),
       ),
     ];
   }

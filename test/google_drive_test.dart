@@ -3,8 +3,20 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notekat/sincronizacion/almacen_secreto.dart';
+import 'package:notekat/sincronizacion/cuenta_google.dart';
 import 'package:notekat/sincronizacion/cuenta_google_escritorio_nativo.dart';
 import 'package:notekat/sincronizacion/transporte_google_drive.dart';
+
+class _Llavero implements AlmacenSecreto {
+  final datos = <String, String>{};
+  @override
+  Future<String?> leer(String clave) async => datos[clave];
+  @override
+  Future<void> guardar(String clave, String? valor) async {
+    valor == null ? datos.remove(clave) : datos[clave] = valor;
+  }
+}
 
 /// Imita lo justo de Drive v3: listado en appDataFolder, descarga, subida
 /// reanudable, `about` y 409 al repetir un identificador reservado.
@@ -188,9 +200,11 @@ void main() {
       });
       addTearDown(() => tokens.close(force: true));
       Uri? abierta;
+      final llavero = _Llavero();
       final cuenta = CuentaGoogleEscritorio(
         idCliente: 'cliente',
         secreto: 'secreto',
+        almacen: llavero,
         tokens: 'http://127.0.0.1:${tokens.port}/token',
         abrirNavegador: (uri) async {
           abierta = uri;
@@ -212,7 +226,13 @@ void main() {
           return true;
         },
       );
+      await expectLater(
+        cuenta.token(interactivo: false),
+        throwsA(isA<PermisoGoogleNecesario>()),
+      );
+      expect(abierta, isNull);
       expect(await cuenta.token(), 'acceso1');
+      expect(llavero.datos, isEmpty);
       expect(abierta!.queryParameters['code_challenge_method'], 'S256');
       expect(
         abierta!.queryParameters['scope'],
@@ -228,6 +248,25 @@ void main() {
       expect(abierta, isNull);
       expect(formularios.last['grant_type'], 'refresh_token');
       expect(formularios.last['refresh_token'], 'renovar');
+      // Recordado, al reabrir se renueva sin navegador; olvidado, no.
+      CuentaGoogleEscritorio reabrir() => CuentaGoogleEscritorio(
+        idCliente: 'cliente',
+        tokens: 'http://127.0.0.1:${tokens.port}/token',
+        almacen: llavero,
+        abrirNavegador: (_) async => fail('No debe abrir el navegador'),
+      );
+      await cuenta.recordar(true);
+      final reabierta = reabrir();
+      await reabierta.recordar(true);
+      expect(await reabierta.token(interactivo: false), 'acceso3');
+      await reabierta.recordar(false);
+      expect(llavero.datos, isEmpty);
+      final olvidada = reabrir();
+      await olvidada.recordar(true);
+      await expectLater(
+        olvidada.token(interactivo: false),
+        throwsA(isA<PermisoGoogleNecesario>()),
+      );
     },
   );
 

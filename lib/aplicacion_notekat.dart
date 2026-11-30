@@ -138,11 +138,15 @@ class AplicacionNotekat extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: TemaAplicacion.build(
         Brightness.light,
-        tema: controller.preferencias['tema'] as String? ?? 'amatista',
+        tema:
+            controller.preferencias['tema'] as String? ??
+            TemaAplicacion.predeterminado,
       ),
       darkTheme: TemaAplicacion.build(
         Brightness.dark,
-        tema: controller.preferencias['tema'] as String? ?? 'amatista',
+        tema:
+            controller.preferencias['tema'] as String? ??
+            TemaAplicacion.predeterminado,
       ),
       themeMode: switch (controller.preferencias['apariencia']) {
         'sistema' => ThemeMode.system,

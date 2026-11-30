@@ -123,7 +123,7 @@ def linux(origen, numero):
         f'Obsoletes: glosala < {numero}\nProvides: glosala = {numero}\n'
         'Summary: Notas Markdown e ideas conectadas\nLicense: Proprietary\n'
         'URL: https://github.com/Aleixenandros/notekat\nBuildArch: x86_64\n'
-        'Requires: libmpv.so.2()(64bit)\n'
+        'Requires: libmpv.so.2()(64bit)\nRequires: libsecret-1.so.0()(64bit)\n'
         '\n%description\nEditor local con tareas, adjuntos y sincronizacion WebDAV.\n'
         f'\n%install\nmkdir -p "%{{buildroot}}"\ncp -a "{raiz}/." "%{{buildroot}}/"\n'
         '\n%files\n%defattr(-,root,root,-)\n/opt/notekat\n/usr/bin/notekat\n'

@@ -32,10 +32,13 @@ class _TransporteMemoria implements TransporteSincronizacion {
   @override
   Future<DocumentoRemoto> leer() async => DocumentoRemoto(contenido, null);
   @override
-  Future<void> escribir(String fuente, String? versionAnterior) async {
+  Future<String?> version() async => null;
+  @override
+  Future<String?> escribir(String fuente, String? versionAnterior) async {
     if (fallar) throw StateError('Conflicto de versión remota');
     alEscribir?.call();
     contenido = fuente;
+    return null;
   }
 
   @override
@@ -177,6 +180,8 @@ void main() {
         containsAll([primero.id, segundo.id]),
       );
       final durante = archivo('durante.txt', 'Conservar');
+      // Sin cambios no se envía nada: hace falta uno para que haya escritura.
+      b.crearNota(titulo: 'Otra');
       transporte.alEscribir = () {
         b.registrarAdjuntos([durante]);
         b.actualizarContenido(

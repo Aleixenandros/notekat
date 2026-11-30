@@ -75,6 +75,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       _anchoBoveda = ancho.toDouble().clamp(240, 480);
     }
     _sincronizacion.prepararCuenta();
+    _sincronizacion.alAvisar = (mensaje) {
+      if (mounted) mostrarAviso(context, mensaje);
+    };
+    if (c.cargada) unawaited(_sincronizacion.iniciar());
     WidgetsBinding.instance.addObserver(this);
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
   }
@@ -90,6 +94,14 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) unawaited(c.guardarPendientes());
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _sincronizacion.alVolver();
+      // Una ventana de escritorio minimizada sigue comprobando.
+      case AppLifecycleState.paused:
+        _sincronizacion.alOcultar();
+      default:
+    }
   }
 
   @override
@@ -100,6 +112,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   Future<bool> _guardarAntesDeCerrar() async {
+    await c.guardarPendientes();
+    if (c.estadoGuardado == EstadoGuardado.error) return false;
+    await _sincronizacion.alCerrar();
     await c.guardarPendientes();
     return c.estadoGuardado != EstadoGuardado.error;
   }
@@ -132,7 +147,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 ),
                 SizedBox(height: 18),
                 FilledButton(
-                  onPressed: c.inicializar,
+                  onPressed: () async {
+                    await c.inicializar();
+                    if (mounted && c.cargada) {
+                      unawaited(_sincronizacion.iniciar());
+                    }
+                  },
                   child: Text(t('Reintentar')),
                 ),
               ],

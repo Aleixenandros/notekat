@@ -8,8 +8,46 @@ import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import 'transporte.dart';
 
-String huellaNota(Nota nota) =>
-    sha256.convert(utf8.encode(jsonEncode(nota.aJson()))).toString();
+// Las notas son inmutables: su huella se calcula una sola vez.
+final _huellas = Expando<String>();
+
+String huellaNota(Nota nota) => _huellas[nota] ??= sha256
+    .convert(utf8.encode(jsonEncode(nota.aJson())))
+    .toString();
+
+/// Huella de lo que se comparte con otros dispositivos. No depende del orden.
+String huellaCompartida(Boveda boveda) {
+  List<String> orden(Iterable<String> valores) =>
+      valores.toSet().toList()..sort();
+  final datos = jsonEncode([
+    orden(boveda.notas.map((n) => '${n.id} ${huellaNota(n)}')),
+    orden(boveda.carpetas),
+    orden(
+      boveda.espacios
+          .where((e) => e.id != Espacio.idPrincipal || e.nombre.isNotEmpty)
+          .map(
+            (e) => jsonEncode([
+              e.id,
+              e.nombre,
+              e.id == Espacio.idPrincipal ? const [] : orden(e.carpetas),
+            ]),
+          ),
+    ),
+    orden(
+      boveda.purgadas.entries.map(
+        (e) => '${e.key} ${e.value.toUtc().toIso8601String()}',
+      ),
+    ),
+    orden(boveda.adjuntos.map((a) => a.id)),
+  ]);
+  return sha256.convert(utf8.encode(datos)).toString();
+}
+
+/// La copia con la que ya se había sincronizado ha desaparecido. Puede ser un
+/// recurso de red sin montar: no se repone sin que lo pida el usuario.
+class CopiaRemotaAusente implements Exception {
+  const CopiaRemotaAusente();
+}
 
 class ResultadoMezcla {
   const ResultadoMezcla(this.notas, this.conflictos);
@@ -98,6 +136,9 @@ Map<String, DateTime> _unirPurgadas(
 class ServicioSincronizacion {
   bool _ocupado = false;
 
+  static String claveBase(String destino) =>
+      'base_sincronizacion_${sha256.convert(utf8.encode(destino))}';
+
   /// Una carpeta previamente compartida desaparece si se elimina en un lado.
   /// Las notas conservadas o en conflicto vuelven a aportar su carpeta.
   List<String> _mezclarCarpetas(
@@ -175,15 +216,32 @@ class ServicioSincronizacion {
         espacio,
   ];
 
+  /// Devuelve los conflictos conservados. Con [automatica] no descarga nada si
+  /// ni este dispositivo ni el destino han cambiado, y no estrena el destino.
   Future<int> sincronizar(
     ControladorBoveda controlador,
     TransporteSincronizacion transporte,
-    String destino,
-  ) async {
+    String destino, {
+    bool automatica = false,
+  }) async {
     if (_ocupado) throw StateError('Ya hay una sincronización en curso.');
     _ocupado = true;
     try {
+      final clave = claveBase(destino);
+      final claveHuella = 'huella_$clave';
+      final claveVersion = 'version_$clave';
+      final versionConocida = controlador.preferencias[claveVersion];
+      if (automatica &&
+          versionConocida != null &&
+          controlador.preferencias[claveHuella] ==
+              huellaCompartida(controlador.instantanea) &&
+          await transporte.version() == versionConocida) {
+        return 0;
+      }
       final documento = await transporte.leer();
+      if (automatica && documento.contenido == null) {
+        throw const CopiaRemotaAusente();
+      }
       final remoto = documento.contenido == null
           ? const Boveda(notas: [])
           : Boveda.desdeJson(
@@ -191,8 +249,6 @@ class ServicioSincronizacion {
                 jsonDecode(documento.contenido!) as Map,
               ),
             );
-      final clave =
-          'base_sincronizacion_${sha256.convert(utf8.encode(destino))}';
       final base = Map<String, String>.from(
         controlador.preferencias[clave] as Map? ?? {},
       );
@@ -238,10 +294,15 @@ class ServicioSincronizacion {
         adjuntos: adjuntos,
       );
       // Escribir remotamente antes de aplicar; un 412 no modifica la bóveda local.
-      await transporte.escribir(
-        jsonEncode(compartida.aJson()),
-        documento.version,
-      );
+      // Si el destino ya contiene lo mismo no se vuelve a subir.
+      final huella = huellaCompartida(compartida);
+      final version =
+          documento.contenido != null && huella == huellaCompartida(remoto)
+          ? documento.version
+          : await transporte.escribir(
+              jsonEncode(compartida.aJson()),
+              documento.version,
+            );
       // Conservar también las ediciones realizadas mientras se enviaban los datos.
       final huellasAnteriores = {
         for (final nota in anteriores) nota.id: huellaNota(nota),
@@ -273,13 +334,26 @@ class ServicioSincronizacion {
         espaciosAnteriores,
         posteriores.notas,
       );
-      controlador.aplicarSincronizacion(
-        posteriores.notas,
-        _principales(espaciosPosteriores),
-        adjuntos: adjuntos,
-        espacios: espaciosPosteriores,
+      final resultado = Boveda(
+        notas: posteriores.notas,
+        carpetas: _principales(espaciosPosteriores),
+        espacios: _compartibles(espaciosPosteriores),
         purgadas: eliminadasDespues,
+        adjuntos: {
+          for (final adjunto in [...controlador.adjuntos, ...adjuntos])
+            adjunto.id: adjunto,
+        }.values.toList(),
       );
+      if (huellaCompartida(resultado) !=
+          huellaCompartida(controlador.instantanea)) {
+        controlador.aplicarSincronizacion(
+          posteriores.notas,
+          _principales(espaciosPosteriores),
+          adjuntos: adjuntos,
+          espacios: espaciosPosteriores,
+          purgadas: eliminadasDespues,
+        );
+      }
       controlador.configurar(claveCarpetas, _principales(espacios));
       controlador.configurar(
         claveEspacios,
@@ -288,6 +362,8 @@ class ServicioSincronizacion {
       controlador.configurar(clave, {
         for (final nota in mezcla.notas) nota.id: huellaNota(nota),
       });
+      controlador.configurar(claveHuella, huella);
+      controlador.configurar(claveVersion, version);
       // La hora de inicio: lo escrito durante el envío sigue pendiente.
       controlador.configurar('ultima_sincronizacion', inicio.toIso8601String());
       await controlador.guardarPendientes();

@@ -1,26 +1,46 @@
 # Sincronización de notas
 
-La sincronización es un plugin desactivado de fábrica. Actívalo en **Opciones → Plugins → Sincronización**: aparecerán la sección **Opciones → Sincronización** y, al pie de la columna de notas, el destino, el estado, la fecha de la última sincronización y un botón para sincronizar. Desactivarlo no borra ninguna copia. «Cambios pendientes» indica notas modificadas desde la última sincronización.
+La sincronización es un plugin desactivado de fábrica. Actívalo en **Opciones → Plugins → Sincronización**: aparecerán la sección **Opciones → Sincronización** y, al pie de la columna de notas, el destino, el estado, la fecha de la última sincronización y un botón para sincronizar. Desactivarlo no borra ninguna copia. «Cambios pendientes» indica que este dispositivo tiene notas, carpetas, espacios o adjuntos que el destino aún no ha recibido.
+
+## Sincronización automática
+
+Empieza a funcionar cuando sincronizas a mano por primera vez con el destino elegido; cambiar de destino exige hacerlo de nuevo. En **Opciones → Sincronización**:
+
+| Ajuste | Valor inicial |
+| --- | --- |
+| Sincronizar automáticamente | Sí |
+| Al abrir Notekat y al volver | Sí, una vez por minuto como máximo |
+| Después de cada cambio | Sí |
+| Espera tras el último cambio | 30 segundos (10 segundos a 5 minutos) |
+| Buscar cambios de otros dispositivos cada | 5 minutos (nunca a 60 minutos) |
+| Al cerrar Notekat | Sí, durante 10 segundos como máximo |
+| Recordar el acceso en este dispositivo | Sí |
+
+Primero se consulta la versión remota: si nadie ha cambiado nada, no se descarga ni se envía la bóveda. Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo, porque cada envío los incluye. Los ajustes son de cada dispositivo.
+
+Sin conexión se reintenta en la siguiente comprobación. Si el servidor rechaza el acceso o desaparece la copia remota (por ejemplo, un NAS sin montar), se detiene hasta que sincronices a mano. En móvil, el sistema puede interrumpir el envío al salir; se completa al volver. Si la misma nota cambia en dos dispositivos antes de sincronizarse, se conservan ambas copias.
+
+El acceso recordado se guarda en el almacén seguro del sistema (Secret Service en Linux, llavero en macOS e iOS, Administrador de credenciales en Windows y almacén de claves en Android). La contraseña de WebDAV solo se usa con el servidor y el usuario con los que se guardó. Si el almacén no está disponible, y siempre en web, el acceso se mantiene en memoria hasta cerrar.
 
 ## WebDAV
 
 1. Crea una carpeta dedicada en Nextcloud, ownCloud o el servicio WebDAV de tu NAS.
 2. Abre **Opciones → Sincronización → WebDAV** e introduce la URL de esa carpeta, el usuario y una contraseña de aplicación.
-3. Pulsa **Sincronizar ahora** en cada dispositivo.
+3. Pulsa **Sincronizar ahora** en cada dispositivo. Después se sincroniza sola.
 
-Notekat lee y escribe `glosala-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña permanece solo en memoria, hasta cerrar Notekat; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
+Notekat lee y escribe `glosala-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña se guarda solo en el [almacén seguro](#sincronización-automática), si lo permites; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
 
 El documento incluye notas, carpetas, espacios y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](editor.md#adjuntos).
 
-El servidor debe admitir GET, PUT y precondiciones HTTP. Si existe el documento, debe proporcionar un ETag fuerte; la escritura utiliza `If-Match`. En la primera escritura se utiliza `If-None-Match: *`. Un cambio concurrente produce un error recuperable; vuelve a sincronizar para obtener la nueva versión. Los redireccionamientos no se siguen automáticamente para no reenviar credenciales a otro destino.
+El servidor debe admitir GET, PUT y precondiciones HTTP; con HEAD se evita descargar la bóveda para comprobar si ha cambiado. Si existe el documento, debe proporcionar un ETag fuerte; la escritura utiliza `If-Match`. En la primera escritura se utiliza `If-None-Match: *`. Un cambio concurrente produce un error recuperable; vuelve a sincronizar para obtener la nueva versión. Los redireccionamientos no se siguen automáticamente para no reenviar credenciales a otro destino.
 
-Desde web, el servidor debe permitir CORS desde el origen de Notekat: métodos GET/PUT, cabeceras Authorization, Content-Type, If-Match e If-None-Match, y `Access-Control-Expose-Headers: ETag`. También debe atender la preconsulta OPTIONS. Una aplicación web HTTPS no puede conectarse a un servidor HTTP bloqueado como contenido mixto.
+Desde web, el servidor debe permitir CORS desde el origen de Notekat: métodos GET/HEAD/PUT, cabeceras Authorization, Content-Type, If-Match e If-None-Match, y `Access-Control-Expose-Headers: ETag`. También debe atender la preconsulta OPTIONS. Una aplicación web HTTPS no puede conectarse a un servidor HTTP bloqueado como contenido mixto.
 
 ## Google Drive
 
 Disponible en Linux, Windows, macOS, Android, iOS y web si la compilación incluye credenciales. En **Opciones → Sincronización → Google Drive**, **Sincronizar ahora** abre Google para elegir la cuenta. El permiso (`drive.appdata`) solo alcanza la carpeta privada de Notekat: no aparece entre tus archivos y Notekat no puede ver los demás. Si eliminas los datos ocultos de la aplicación desde los ajustes de Drive, se borra esa copia.
 
-En escritorio y web el acceso se mantiene en memoria y se pide de nuevo al reiniciar; en Android e iOS lo gestiona el sistema. El correo de la cuenta se guarda en las preferencias locales.
+En escritorio el permiso se recuerda en el [almacén seguro](#sincronización-automática); en Android e iOS lo gestiona el sistema, y en web se pide de nuevo al recargar la página. El correo de la cuenta se guarda en las preferencias locales.
 
 Cada sincronización crea un archivo con un identificador reservado por la versión anterior. Si dos dispositivos escriben a la vez, Drive acepta uno y el otro recibe un error recuperable; vuelve a sincronizar. Se conserva también la versión inmediatamente anterior.
 

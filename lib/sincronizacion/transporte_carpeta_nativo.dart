@@ -31,7 +31,10 @@ class TransporteCarpeta implements TransporteSincronizacion {
   }
 
   @override
-  Future<void> escribir(String contenido, String? versionAnterior) async {
+  Future<String?> version() async => (await leer()).version;
+
+  @override
+  Future<String?> escribir(String contenido, String? versionAnterior) async {
     final bloqueo = await File(p.join(ruta, '.glosala-bloqueo'))
         .open(mode: FileMode.append);
     var bloqueado = false;
@@ -40,13 +43,12 @@ class TransporteCarpeta implements TransporteSincronizacion {
       bloqueado = true;
       final actual = await leer();
       if (actual.version != versionAnterior) {
-        throw StateError(
-          'Otra instancia ha modificado la bóveda. Vuelve a sincronizar.',
-        );
+        throw CambioRemoto();
       }
       final temporal = File('${_archivo.path}.tmp');
       await temporal.writeAsString(contenido, flush: true);
       await temporal.rename(_archivo.path);
+      return sha256.convert(utf8.encode(contenido)).toString();
     } finally {
       if (bloqueado) await bloqueo.unlock();
       await bloqueo.close();

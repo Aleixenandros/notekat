@@ -13,17 +13,19 @@ import 'soporte/repositorio_memoria.dart';
 
 class _Nube implements TransporteSincronizacion {
   String? contenido;
-  int version = 0;
+  int numero = 0;
   void Function()? alEscribir;
   @override
   Future<DocumentoRemoto> leer() async =>
-      DocumentoRemoto(contenido, contenido == null ? null : '$version');
+      DocumentoRemoto(contenido, contenido == null ? null : '$numero');
   @override
-  Future<void> escribir(String contenido, String? versionAnterior) async {
+  Future<String?> version() async => contenido == null ? null : '$numero';
+  @override
+  Future<String?> escribir(String contenido, String? versionAnterior) async {
     alEscribir?.call();
     alEscribir = null;
     this.contenido = contenido;
-    version++;
+    return '${++numero}';
   }
 
   @override

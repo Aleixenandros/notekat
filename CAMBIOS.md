@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## [0.2.6] — 2026-11-30
+
+- Sincronización automática: al abrir Notekat o volver a él, después de cada cambio, cada cierto tiempo y al cerrar. Cada momento se configura en **Opciones → Sincronización**; empieza a funcionar tras la primera sincronización manual con el destino.
+- El acceso a Google Drive en escritorio y la contraseña de WebDAV se pueden recordar en el almacén seguro del sistema. Viene activado y al desactivarlo se borran.
+- Si no hay cambios no se descarga ni se envía la bóveda. Si otro dispositivo se adelanta, se reintenta. Si la copia remota desaparece, no se repone sin pedirlo.
+- «Cambios pendientes» tiene en cuenta también carpetas, espacios, adjuntos y notas eliminadas.
+- Google Drive deja de estar limitado a las cuentas de prueba y funciona también en la versión web, publicada en https://aleixenandros.github.io/notekat/app/.
+
+- Dos temas de color con fondo blanco: Zafiro, azul, y Esmeralda, verde, también en oscuro. Zafiro es el predeterminado; quien había elegido otro tema lo conserva.
+- Capturas de la portada renovadas.
+
 ## [0.2.5] — 2026-11-30
 
 - Espacios: proyectos independientes, cada uno con sus notas, carpetas, etiquetas, tareas y papelera. Se cambian, crean, renombran y eliminan desde el selector situado sobre la búsqueda y en Tareas; una nota se mueve a otro espacio desde su menú. Se sincronizan entre dispositivos (las tareas siguen siendo locales).

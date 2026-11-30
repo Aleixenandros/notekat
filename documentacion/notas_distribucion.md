@@ -1,22 +1,17 @@
-# Notekat 0.2.5
+# Notekat 0.2.6
 
-**Actualiza Notekat en todos tus dispositivos antes de crear un segundo espacio.** Las versiones hasta la 0.2.4 no pueden abrir ni sincronizar una bóveda con varios espacios.
+- **Sincronización automática.** Al abrir o volver a Notekat, después de cada cambio, cada cinco minutos y al cerrar. Todo se configura en **Opciones → Sincronización**. Empieza a funcionar tras sincronizar una vez a mano con el destino. [Detalles](https://github.com/Aleixenandros/notekat/blob/main/documentacion/sincronizacion.md#sincronización-automática).
+- **Acceso recordado** en el almacén seguro del sistema: ya no hay que volver a conectar Google Drive ni escribir la contraseña de WebDAV en cada arranque. Se puede desactivar.
+- **Google Drive para cualquier cuenta**, también en la [versión web](https://aleixenandros.github.io/notekat/app/).
+- **Temas Zafiro y Esmeralda**, azul y verde sobre fondo blanco. Zafiro es el predeterminado; si habías elegido otro tema, lo conservas.
 
-- **Espacios.** Proyectos independientes, cada uno con sus notas, carpetas, etiquetas, tareas y papelera. Se gestionan desde el selector situado sobre la búsqueda. Las notas actuales quedan en el espacio «Principal». Los espacios se sincronizan; las tareas siguen siendo locales.
-- **Sincronización como plugin.** Se activa en **Opciones → Plugins**; si ya la usabas, sigue activa. El pie de la columna muestra el tipo, el estado y la última sincronización, con un botón para sincronizar. La contraseña de WebDAV se conserva en memoria hasta cerrar la aplicación.
-- **Casillas.** Se marcan al pulsarlas en la vista de lectura.
-- **Papelera.** Permite eliminar notas definitivamente o vaciarla. Los adjuntos se conservan.
-- **Menú contextual** en la columna de notas, para crear notas, carpetas, tareas y espacios.
-- **Emoticonos** en el texto, los títulos, las carpetas, los espacios y las tareas.
-- Barra superior más baja, título que se desplaza con el texto al editar y notas de ejemplo sin enlaces web.
-
-Google Drive sigue en pruebas, solo para las cuentas autorizadas, y todavía no está disponible en la versión web. [Cómo funciona](https://github.com/Aleixenandros/notekat/blob/main/documentacion/sincronizacion.md#google-drive).
+Los espacios de la 0.2.5 requieren **actualizar todos los dispositivos** antes de crear un segundo espacio: las versiones hasta la 0.2.4 no pueden abrirlos.
 
 En Android, si vienes de la 0.2.2 o anterior, el APK se instala como una aplicación nueva porque cambió el identificador en la 0.2.3. Para trasladar las notas, sincronízalas por WebDAV o expórtalas desde la versión anterior e impórtalas en la nueva antes de desinstalarla. La política de privacidad está en [PRIVACIDAD.md](https://github.com/Aleixenandros/notekat/blob/main/PRIVACIDAD.md).
 
-Incluye también los cambios de 0.2.2, 0.2.3 y 0.2.4, resumidos a continuación.
+Incluye también los cambios desde la 0.2.2, resumidos a continuación.
 
-El historial de cada nota guarda hasta diez versiones anteriores y permite compararlas y restaurarlas. El tema claro es el predeterminado en instalaciones nuevas.
+El historial de cada nota guarda hasta diez versiones anteriores y permite compararlas y restaurarlas. La 0.2.5 añadió espacios independientes, la sincronización como plugin, casillas marcables en la lectura, eliminación definitiva en la papelera, emoticonos y el menú contextual de la columna.
 
 Glosala pasa a llamarse Notekat; las notas, los adjuntos y las preferencias existentes se conservan.
 
@@ -42,9 +37,9 @@ Los paquetes se crean después del análisis y las pruebas del mismo commit. El 
 
 ## Firma e instalación
 
-- **Linux x64:** usar `.deb` en Ubuntu 24.04 o posterior y Debian compatible, o `.rpm` en Fedora 44 o posterior. `sudo apt install ./notekat_0.2.5_amd64.deb` o `sudo dnf install ./notekat-0.2.5-1.x86_64.rpm` resuelven las dependencias GTK 3 y libmpv. La aplicación se instala en `/opt/notekat`, con el comando `notekat` y una entrada de menú. Se desinstala con `sudo apt remove notekat` o `sudo dnf remove notekat`. El portable `.tar.gz` requiere esas bibliotecas ya instaladas; hay que conservar juntos el ejecutable, `data/` y `lib/`.
+- **Linux x64:** usar `.deb` en Ubuntu 24.04 o posterior y Debian compatible, o `.rpm` en Fedora 44 o posterior. `sudo apt install ./notekat_0.2.6_amd64.deb` o `sudo dnf install ./notekat-0.2.6-1.x86_64.rpm` resuelven las dependencias GTK 3, libmpv y libsecret. La aplicación se instala en `/opt/notekat`, con el comando `notekat` y una entrada de menú. Se desinstala con `sudo apt remove notekat` o `sudo dnf remove notekat`. El portable `.tar.gz` requiere esas bibliotecas ya instaladas; hay que conservar juntos el ejecutable, `data/` y `lib/`.
 - **Windows x64:** abrir el instalador `.exe` o `.msi`, que instala en Archivos de programa y añade un acceso al menú Inicio. Ambos incluyen la aplicación completa y las DLL de Visual C++; el EXE contiene el mismo MSI. Desinstalar desde Aplicaciones de Windows. Los instaladores no tienen firma de editor.
-- **Windows portable:** abrir directamente `notekat-0.2.5-windows-x64_portable.exe` desde una carpeta con permiso de escritura. Un único EXE incluye la aplicación y sus DLL, sin instalación ni permisos de administrador. Guarda una bóveda independiente en `datos/boveda`, junto al EXE original. Cierra la aplicación y copia el EXE con `datos/` para trasladarla; al actualizar, sustituye únicamente el EXE. Los binarios se extraen a una carpeta temporal que se elimina al cerrar. El CI comprueba el arranque autónomo, la limpieza temporal y la conservación de datos al moverla.
+- **Windows portable:** abrir directamente `notekat-0.2.6-windows-x64_portable.exe` desde una carpeta con permiso de escritura. Un único EXE incluye la aplicación y sus DLL, sin instalación ni permisos de administrador. Guarda una bóveda independiente en `datos/boveda`, junto al EXE original. Cierra la aplicación y copia el EXE con `datos/` para trasladarla; al actualizar, sustituye únicamente el EXE. Los binarios se extraen a una carpeta temporal que se elimina al cerrar. El CI comprueba el arranque autónomo, la limpieza temporal y la conservación de datos al moverla.
 - **macOS:** abrir el `.dmg` y arrastrar Notekat a Aplicaciones, o ejecutar el `.pkg` para instalar en `/Applications`. Se conserva también el ZIP de la aplicación. La aplicación y el instalador no están notarizados ni firmados con un certificado de distribución de Apple.
 - **Android:** APK de pruebas firmado con una clave de desarrollo. Para distribución estable o Play Store hay que configurar una clave de publicación y conservarla entre versiones.
 - **iOS:** aplicación compilada sin firma. Requiere certificado, perfil de aprovisionamiento y empaquetado IPA desde Xcode para instalar o distribuir.

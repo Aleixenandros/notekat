@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{titulo}}</title>
+<meta name="description" content="{{descripcion}}">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171b23" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="{{raiz}}favicon.ico">
+<link rel="stylesheet" href="{{raiz}}estilo.css">
+</head>
+<body>
+<header class="cabecera">
+  <a class="marca" href="{{raiz}}"><img src="{{raiz}}icono.png" width="32" height="32" alt="">Notekat</a>
+  <nav>
+    <a href="https://github.com/Aleixenandros/notekat">Código</a>
+    <a href="{{raiz}}privacidad/">Privacidad</a>
+  </nav>
+</header>
+<main class="{{clase}}">
+{{contenido}}
+</main>
+<footer>
+  <a href="{{raiz}}privacidad/">Política de privacidad</a>
+  <a href="https://github.com/Aleixenandros/notekat/releases">Versiones</a>
+  <a href="mailto:aleixenandros@gmail.com">Contacto</a>
+</footer>
+</body>
+</html>

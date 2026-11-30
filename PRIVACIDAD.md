@@ -1,6 +1,6 @@
 # Política de privacidad de Notekat
 
-Última actualización: 28 de noviembre de 2026.
+Última actualización: 30 de noviembre de 2026.
 
 Notekat es una aplicación de notas que funciona en tu dispositivo. Esta política explica qué datos maneja y adónde se envían.
 
@@ -12,12 +12,15 @@ Notekat no tiene cuentas de usuario, publicidad, analítica ni sistemas de segui
 
 Las notas y sus versiones anteriores, las carpetas, adjuntos, tareas y preferencias se guardan en el almacenamiento de la aplicación en tu dispositivo (en la versión web, en el almacenamiento del navegador). Si desinstalas la aplicación o borras sus datos, se eliminan.
 
+Si «Recordar el acceso en este dispositivo» está activado en **Opciones → Sincronización**, la contraseña de WebDAV y, en escritorio, el permiso de Google Drive se guardan en el almacén seguro del sistema (el llavero en Linux, macOS e iOS, el almacén de credenciales en Windows y el almacén de claves en Android). Nunca se incluyen en las notas, la sincronización ni las exportaciones. Se borran al desactivar esa opción o el plugin de sincronización. En la versión web no se guardan.
+
 ## Conexiones de red
 
 Notekat solo se conecta a internet en estos casos:
 
-- **Sincronización.** Si configuras la sincronización WebDAV, tus notas, carpetas y adjuntos se envían al servidor que indiques, con el usuario y la contraseña que escribas. Ese servidor es tuyo o de un proveedor que eliges tú, y su tratamiento de los datos se rige por sus propias condiciones. La contraseña solo se conserva en memoria hasta que cierras Notekat; no se guarda ni se envía a nadie más. Te recomendamos usar HTTPS.
+- **Sincronización.** Si configuras la sincronización WebDAV, tus notas, carpetas y adjuntos se envían al servidor que indiques, con el usuario y la contraseña que escribas. Ese servidor es tuyo o de un proveedor que eliges tú, y su tratamiento de los datos se rige por sus propias condiciones. La contraseña solo se envía a ese servidor. La sincronización se repite automáticamente si la tienes activada. Te recomendamos usar HTTPS.
 - **Google Drive.** Si eliges esta opción, Notekat pide permiso a Google para usar únicamente su carpeta privada en tu Drive (`drive.appdata`) y guarda allí tus notas, carpetas y adjuntos. También consulta la dirección de correo de la cuenta para distinguir una cuenta de otra y la guarda en tu dispositivo. El desarrollador no recibe nada de ello. Puedes retirar el permiso en myaccount.google.com/permissions. El uso que hace Notekat de la información recibida de las API de Google cumple la [Política de datos de usuario de los servicios de las API de Google](https://developers.google.com/terms/api-services-user-data-policy), incluidos los requisitos de uso limitado.
+- **Versión web.** La página y la aplicación web están alojadas en GitHub Pages; GitHub recibe las visitas, incluida la dirección IP, según su propia política de privacidad. Tus notas no se envían a GitHub.
 - **Comprobar actualizaciones.** Al pulsar «Comprobar actualizaciones», la aplicación consulta la última versión publicada en GitHub (api.github.com). No se envía ningún dato de tus notas; GitHub recibe la petición como cualquier visita web.
 - **Contenido que tú enlazas.** Si una nota contiene una imagen o un enlace a una dirección web, al mostrarla o abrirla se contacta con ese servidor.
 

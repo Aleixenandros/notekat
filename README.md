@@ -15,7 +15,7 @@ Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android
 [![Integración continua](https://github.com/Aleixenandros/notekat/actions/workflows/integracion.yml/badge.svg?branch=main)](https://github.com/Aleixenandros/notekat/actions/workflows/integracion.yml)
 [![Flutter 3.50](https://img.shields.io/badge/Flutter-3.50-7155bd?logo=flutter&logoColor=white)](https://flutter.dev)
 
-[**Descargar**](https://github.com/Aleixenandros/notekat/releases/latest) · [Guía del editor](documentacion/editor.md) · [Sincronización](documentacion/sincronizacion.md) · [Cambios](CAMBIOS.md) · [Privacidad](PRIVACIDAD.md)
+[**Descargar**](https://github.com/Aleixenandros/notekat/releases/latest) · [**Abrir en el navegador**](https://aleixenandros.github.io/notekat/app/) · [Guía del editor](documentacion/editor.md) · [Sincronización](documentacion/sincronizacion.md) · [Cambios](CAMBIOS.md) · [Privacidad](PRIVACIDAD.md)
 
 <img src="documentacion/capturas/escritorio-lectura.png" alt="Lectura de una nota con el árbol de carpetas y el panel de detalles, en tema claro" width="900">
 
@@ -27,13 +27,14 @@ Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android
 | --- | --- |
 | 🌳 **Todo en un árbol**<br>Carpetas plegables con sus notas debajo. | 🔗 **Ideas conectadas**<br>Enlaces `[[entre notas]]`, enlaces entrantes y mapa. |
 | ✍️ **Markdown a tu ritmo**<br>Editar, leer o ver ambas cosas a la vez. | 📎 **Adjuntos**<br>Imágenes, audio, vídeo y documentos dentro de la nota. |
-| ✅ **Tareas**<br>Con subtareas anidadas y filtros. | 🔄 **Sincronización sin intermediarios**<br>Tu WebDAV, tu carpeta o tu NAS. |
-| 🎨 **Claro, oscuro y cuatro colores**<br>Amatista, Bosque, Océano y Ámbar. | 📤 **Tus notas son tuyas**<br>Exporta a Markdown, HTML, PDF u ODS. |
+| ✅ **Tareas**<br>Con subtareas anidadas y filtros. | 🔄 **Sincronización sin intermediarios**<br>Tu Google Drive, tu WebDAV o tu NAS, también automática. |
+| 🎨 **Claro, oscuro y seis colores**<br>Zafiro, Esmeralda, Amatista, Bosque, Océano y Ámbar. | 📤 **Tus notas son tuyas**<br>Exporta a Markdown, HTML, PDF u ODS. |
 
 <div align="center">
 
-<img src="documentacion/capturas/escritorio-dividir.png" alt="Edición Markdown y resultado en paralelo" width="440">
-<img src="documentacion/capturas/escritorio-oscuro.png" alt="La misma nota con el tema oscuro Océano" width="440">
+<img src="documentacion/capturas/escritorio-dividir.png" alt="Edición Markdown y resultado en paralelo" width="290">
+<img src="documentacion/capturas/escritorio-oscuro.png" alt="La misma nota en oscuro" width="290">
+<img src="documentacion/capturas/escritorio-esmeralda.png" alt="La misma nota con el tema Esmeralda" width="290">
 
 **Y en el bolsillo**
 
@@ -49,7 +50,7 @@ Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android
 
 Requiere **Flutter 3.50.0 / Dart 3.14**. El CI utiliza la misma versión.
 
-Para compilar en Linux, instala las bibliotecas de desarrollo GTK 3 y libmpv (`libmpv-dev` en Debian/Ubuntu, `mpv-devel` en Fedora). La reproducción utiliza libmpv del sistema.
+Para compilar en Linux, instala las bibliotecas de desarrollo GTK 3, libmpv y libsecret (`libmpv-dev` y `libsecret-1-dev` en Debian/Ubuntu, `mpv-devel` y `libsecret-devel` en Fedora). La reproducción utiliza libmpv del sistema.
 
 ```bash
 flutter pub get
@@ -69,9 +70,9 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces entrantes y mapa interactivo. Al renombrar una nota se actualizan sus enlaces internos.
 - **Tareas:** tareas y subtareas anidadas, edición, eliminación con confirmación y filtros. Completar una tarea completa sus subtareas; los padres reflejan el estado de sus hijas.
 - **Idiomas:** español, inglés, francés, alemán y portugués. Selector en **Opciones → Idiomas** y editor XML con validación, importación y exportación. El contenido de las notas conserva su idioma original.
-- **Apariencia:** claro (predeterminado), oscuro o sistema; temas Amatista, Bosque, Océano y Ámbar.
+- **Apariencia:** claro (predeterminado), oscuro o sistema; temas Zafiro (predeterminado), Esmeralda, Amatista, Bosque, Océano y Ámbar.
 - **Espacios:** proyectos independientes con sus propias notas, carpetas, etiquetas, tareas y papelera. [Cómo funcionan](documentacion/editor.md#espacios).
-- **Sincronización:** plugin opcional que se activa en **Opciones → Plugins**, mediante WebDAV, Google Drive (en compilaciones con credenciales) o una carpeta de escritorio/NAS montada. Comparación manual de versiones y copias de conflicto, sin descartar silenciosamente contenido.
+- **Sincronización:** plugin opcional que se activa en **Opciones → Plugins**, mediante WebDAV, Google Drive (en compilaciones con credenciales) o una carpeta de escritorio/NAS montada. Automática y configurable, o manual. Comparación de versiones y copias de conflicto, sin descartar silenciosamente contenido.
 - **Lista de notas:** árbol de carpetas plegables con sus notas debajo; las búsquedas, favoritas, etiquetas y la papelera se muestran como lista. En **Opciones → Apariencia** se puede volver a carpetas y notas separadas.
 - **Espacio de trabajo:** columna de notas ocultable y redimensionable arrastrando su borde derecho; doble clic en el separador restablece el ancho. La columna de detalles se oculta desde su botón de cierre o desde la cabecera. Se recuerdan el ancho y la visibilidad de ambas columnas. Carpetas y etiquetas son plegables, con Papelera debajo. Opciones organiza apariencia, idiomas, bóveda, plugins, acerca de y sincronización en secciones independientes.
 - **Ventana de escritorio:** pestañas, nueva nota y controles de minimizar, maximizar/restaurar y cerrar comparten una sola cabecera. Arrastra el nombre de la aplicación o los espacios libres de la cabecera para moverla; haz doble clic allí para maximizar. Los bordes permiten cambiar su tamaño. El cierre espera al guardado y se cancela si falla.
@@ -129,7 +130,7 @@ Las etiquetas `v*` repiten las verificaciones y publican automáticamente una Gi
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.2.5-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.2.6-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 

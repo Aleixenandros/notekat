@@ -1,17 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'almacen_secreto.dart';
 import 'credenciales_google.dart';
 import 'cuenta_google_escritorio.dart';
+
+/// Hace falta que el usuario conceda el permiso y no se le puede preguntar ahora.
+class PermisoGoogleNecesario implements Exception {
+  const PermisoGoogleNecesario();
+  @override
+  String toString() => 'Vuelve a conectar con Google Drive.';
+}
 
 /// Proporciona tokens de acceso de Google con el alcance de Drive de Notekat.
 abstract interface class CuentaGoogle {
   /// Si esta compilación incluye credenciales para la plataforma actual.
   bool get disponible;
 
-  /// Devuelve un token válido, pidiendo permiso al usuario si hace falta.
+  /// Devuelve un token válido, pidiendo permiso al usuario si hace falta y
+  /// [interactivo]; si no, lanza [PermisoGoogleNecesario].
   /// [renovar] descarta el token en memoria tras una respuesta 401.
-  Future<String> token({bool renovar = false});
+  Future<String> token({bool renovar = false, bool interactivo = true});
+
+  /// Si el permiso debe conservarse al cerrar Notekat. Con `false` se borra lo
+  /// guardado, sin cerrar la sesión actual.
+  Future<void> recordar(bool valor);
 
   /// Revoca el permiso concedido y olvida los tokens.
   Future<void> desconectar();
@@ -30,6 +43,7 @@ CuentaGoogle _crearCuenta() {
     return crearCuentaEscritorio(
       idClienteGoogleEscritorio,
       secretoClienteGoogleEscritorio,
+      const AlmacenSecretoSistema(),
     );
   }
   return CuentaGoogleSistema();
@@ -58,8 +72,12 @@ class CuentaGoogleSistema implements CuentaGoogle {
     serverClientId: kIsWeb || _esIos ? null : idClienteGoogleWeb,
   );
 
+  /// El sistema operativo o el navegador ya gestionan el permiso.
   @override
-  Future<String> token({bool renovar = false}) async {
+  Future<void> recordar(bool valor) async {}
+
+  @override
+  Future<String> token({bool renovar = false, bool interactivo = true}) async {
     if (!disponible) {
       throw StateError('Esta compilación no incluye acceso a Google Drive.');
     }
@@ -72,7 +90,9 @@ class CuentaGoogleSistema implements CuentaGoogle {
     if (_token != null) return _token!;
     final autorizacion =
         await cliente.authorizationForScopes(alcancesGoogleDrive) ??
-        await cliente.authorizeScopes(alcancesGoogleDrive);
+        (interactivo
+            ? await cliente.authorizeScopes(alcancesGoogleDrive)
+            : throw const PermisoGoogleNecesario());
     return _token = autorizacion.accessToken;
   }
 

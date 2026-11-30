@@ -1,0 +1,51 @@
+name: Publicar la página
+
+# La portada, la política de privacidad y la aplicación web. Los cambios de
+# versión tocan pubspec.yaml, así que cada versión actualiza la aplicación.
+on:
+  push:
+    branches: [main]
+    paths: ['pubspec.yaml', 'sitio/**', 'PRIVACIDAD.md', 'herramientas/generar_sitio.py', '.github/workflows/pagina.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pagina
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Compilar y publicar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Compilar la aplicación web
+        run: >-
+          flutter build web --release --no-web-resources-cdn --base-href /notekat/app/
+          --dart-define=NOTEKAT_GOOGLE_WEB_ID=${{ vars.NOTEKAT_GOOGLE_WEB_ID }}
+      - name: Reunir la página
+        run: |
+          python3 herramientas/generar_sitio.py build/sitio
+          cp -r build/web build/sitio/app
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: build/sitio
+      - id: publicacion
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

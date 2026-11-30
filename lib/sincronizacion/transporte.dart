@@ -8,9 +8,21 @@ class DocumentoRemoto {
   final String? version;
 }
 
+/// Otro dispositivo ha escrito entre la lectura y la escritura.
+class CambioRemoto extends StateError {
+  CambioRemoto()
+    : super('Otra instancia ha modificado la bóveda. Vuelve a sincronizar.');
+}
+
 abstract interface class TransporteSincronizacion {
   Future<DocumentoRemoto> leer();
-  Future<void> escribir(String contenido, String? versionAnterior);
+
+  /// Versión vigente sin descargar el contenido, o `null` si no hay copia o no
+  /// puede averiguarse.
+  Future<String?> version();
+
+  /// Devuelve la versión escrita, o `null` si el destino no la comunica.
+  Future<String?> escribir(String contenido, String? versionAnterior);
   void cerrar();
 }
 
@@ -62,8 +74,8 @@ class TransporteWebDav implements TransporteSincronizacion {
       ),
     );
     if (respuesta.statusCode == 404) return const DocumentoRemoto(null, null);
-    final etiqueta = respuesta.headers.value('etag');
-    if (etiqueta == null || etiqueta.startsWith('W/')) {
+    final etiqueta = _fuerte(respuesta);
+    if (etiqueta == null) {
       throw StateError(
         'El servidor debe ofrecer ETag fuerte para evitar sobrescribir cambios de otro dispositivo.',
       );
@@ -71,9 +83,28 @@ class TransporteWebDav implements TransporteSincronizacion {
     return DocumentoRemoto(respuesta.data!, etiqueta);
   }
 
+  static String? _fuerte(Response<dynamic> respuesta) {
+    final etiqueta = respuesta.headers.value('etag');
+    return etiqueta == null || etiqueta.startsWith('W/') ? null : etiqueta;
+  }
+
   @override
-  Future<void> escribir(String contenido, String? versionAnterior) async {
-    await _cliente.put<void>(
+  Future<String?> version() async {
+    final respuesta = await _cliente.head<void>(
+      _direccion,
+      options: Options(
+        headers: _cabeceras,
+        followRedirects: false,
+        // Algún servidor no admite HEAD: se leerá el documento completo.
+        validateStatus: (estado) => const {200, 404, 405, 501}.contains(estado),
+      ),
+    );
+    return respuesta.statusCode == 200 ? _fuerte(respuesta) : null;
+  }
+
+  @override
+  Future<String?> escribir(String contenido, String? versionAnterior) async {
+    final respuesta = await _cliente.put<void>(
       _direccion,
       data: contenido,
       options: Options(
@@ -90,6 +121,7 @@ class TransporteWebDav implements TransporteSincronizacion {
             estado == 200 || estado == 201 || estado == 204,
       ),
     );
+    return _fuerte(respuesta);
   }
 
   @override

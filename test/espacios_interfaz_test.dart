@@ -245,6 +245,25 @@ void main() {
     await p.tap(find.byKey(const Key('activar-plugin-sincronizacion')));
     await p.pumpAndSettle();
     expect(find.byKey(const Key('opciones-sincronizacion')), findsOneWidget);
+    await p.tap(find.byKey(const Key('configurar-sincronizacion')));
+    await p.pumpAndSettle();
+    await p.scrollUntilVisible(
+      find.byKey(const Key('sinc-restablecer')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('30 segundos'), findsOneWidget);
+    expect(find.text('5 minutos'), findsOneWidget);
+    await p.ensureVisible(find.byKey(const ValueKey('sinc_al_cerrar')));
+    await p.pumpAndSettle();
+    await p.tap(find.byKey(const ValueKey('sinc_al_cerrar')));
+    await p.pumpAndSettle();
+    expect(c.preferencias['sinc_al_cerrar'], isFalse);
+    await p.ensureVisible(find.byKey(const Key('sinc-restablecer')));
+    await p.pumpAndSettle();
+    await p.tap(find.byKey(const Key('sinc-restablecer')));
+    await p.pumpAndSettle();
+    expect(c.preferencias['sinc_al_cerrar'], isTrue);
     await p.tap(find.byTooltip('Notas'));
     await p.pumpAndSettle();
     expect(find.text('WebDAV'), findsOneWidget);

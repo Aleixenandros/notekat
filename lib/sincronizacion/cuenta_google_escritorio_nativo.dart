@@ -7,19 +7,29 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'almacen_secreto.dart';
 import 'credenciales_google.dart';
 import 'cuenta_google.dart';
 
-CuentaGoogle crearCuentaEscritorio(String idCliente, String secreto) =>
-    CuentaGoogleEscritorio(idCliente: idCliente, secreto: secreto);
+CuentaGoogle crearCuentaEscritorio(
+  String idCliente,
+  String secreto,
+  AlmacenSecreto almacen,
+) => CuentaGoogleEscritorio(
+  idCliente: idCliente,
+  secreto: secreto,
+  almacen: almacen,
+);
 
 /// OAuth para aplicaciones instaladas: el navegador del sistema devuelve el
 /// código a un servidor efímero en 127.0.0.1, protegido con PKCE y `state`.
-/// Los tokens no se guardan en disco; al reiniciar Notekat se vuelve a pedir.
+/// El permiso se conserva, si se pide, en el almacén seguro del sistema; el token
+/// de acceso solo vive en memoria.
 class CuentaGoogleEscritorio implements CuentaGoogle {
   CuentaGoogleEscritorio({
     required this.idCliente,
     this.secreto = '',
+    this.almacen,
     Dio? cliente,
     Future<bool> Function(Uri)? abrirNavegador,
     this.espera = const Duration(minutes: 5),
@@ -33,6 +43,9 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
 
   final String idCliente;
   final String secreto;
+  final AlmacenSecreto? almacen;
+  bool _recordar = false;
+  static const _clave = 'google_drive_permiso';
   final Duration espera;
   final String autorizacion;
   final String tokens;
@@ -49,7 +62,7 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
   bool get disponible => idCliente.isNotEmpty;
 
   @override
-  Future<String> token({bool renovar = false}) {
+  Future<String> token({bool renovar = false, bool interactivo = true}) {
     if (!disponible) {
       throw StateError('Esta compilación no incluye acceso a Google Drive.');
     }
@@ -62,10 +75,23 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
       return Future.value(vigente);
     }
     // Dos peticiones simultáneas comparten la misma ventana de permiso.
-    return _enCurso ??= _obtener().whenComplete(() => _enCurso = null);
+    return _enCurso ??= _obtener(interactivo)
+        .whenComplete(() => _enCurso = null);
   }
 
-  Future<String> _obtener() async {
+  @override
+  Future<void> recordar(bool valor) async {
+    if (valor == _recordar) return;
+    _recordar = valor;
+    if (!valor) {
+      await almacen?.guardar(_clave, null);
+    } else if (_renovacion != null) {
+      await almacen?.guardar(_clave, _renovacion);
+    }
+  }
+
+  Future<String> _obtener(bool interactivo) async {
+    if (_recordar) _renovacion ??= await almacen?.leer(_clave);
     final renovacion = _renovacion;
     if (renovacion != null) {
       try {
@@ -77,8 +103,10 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
         // 400 invalid_grant: el permiso se ha revocado o ha caducado.
         if (error.response?.statusCode != 400) rethrow;
         _renovacion = null;
+        await almacen?.guardar(_clave, null);
       }
     }
+    if (!interactivo) throw const PermisoGoogleNecesario();
     return _autorizar();
   }
 
@@ -172,15 +200,20 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
     _caducidad = DateTime.now().add(
       Duration(seconds: (cuerpo['expires_in'] as num?)?.toInt() ?? 3600),
     );
-    _renovacion = cuerpo['refresh_token'] as String? ?? _renovacion;
+    final nueva = cuerpo['refresh_token'] as String?;
+    if (nueva != null) {
+      _renovacion = nueva;
+      if (_recordar) await almacen?.guardar(_clave, nueva);
+    }
     return acceso;
   }
 
   @override
   Future<void> desconectar() async {
-    final token = _renovacion ?? _acceso;
+    final token = _renovacion ?? await almacen?.leer(_clave) ?? _acceso;
     _acceso = null;
     _renovacion = null;
+    await almacen?.guardar(_clave, null);
     if (token == null) return;
     await _cliente.post<void>(
       revocacion,

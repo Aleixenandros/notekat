@@ -152,7 +152,10 @@ class TransporteGoogleDrive implements TransporteSincronizacion {
   }
 
   @override
-  Future<void> escribir(String contenido, String? versionAnterior) async {
+  Future<String?> version() async => _vigente(await _versiones())?.id;
+
+  @override
+  Future<String?> escribir(String contenido, String? versionAnterior) async {
     final versiones = await _versiones();
     final actual = _vigente(versiones);
     if (actual?.id != versionAnterior) throw const CambioRemotoGoogleDrive();
@@ -204,6 +207,7 @@ class TransporteGoogleDrive implements TransporteSincronizacion {
         break;
       }
     }
+    return id;
   }
 
   Options _opcionesSesion(Map<String, String> cabeceras) => Options(

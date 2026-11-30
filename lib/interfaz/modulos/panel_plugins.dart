@@ -9,8 +9,13 @@ import '../tema_aplicacion.dart';
 
 /// Sección de Opciones que activa las capacidades añadidas por los plugins.
 class PanelPlugins extends StatelessWidget {
-  const PanelPlugins({super.key, required this.controlador});
+  const PanelPlugins({
+    super.key,
+    required this.controlador,
+    required this.alConfigurarSincronizacion,
+  });
   final ControladorBoveda controlador;
+  final VoidCallback alConfigurarSincronizacion;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +57,15 @@ class PanelPlugins extends StatelessWidget {
                     color: TemaAplicacion.tenue(context),
                   ),
                 ),
+                if (controlador.sincronizacionHabilitada) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('configurar-sincronizacion'),
+                    onPressed: alConfigurarSincronizacion,
+                    icon: const Icon(Icons.tune, size: 18),
+                    label: Text(t('Configurar')),
+                  ),
+                ],
               ],
             ),
           ),

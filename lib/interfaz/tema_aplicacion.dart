@@ -57,6 +57,117 @@ class ColoresNotekat extends ThemeExtension<ColoresNotekat> {
         );
 }
 
+/// Neutros de un tema en una apariencia.
+typedef _Neutros = ({
+  int superficie,
+  int lateral,
+  int carril,
+  int elevada,
+  int divisor,
+  int campo,
+  int cuerpo,
+  int titulos,
+  int icono,
+  int tenue,
+  int aviso,
+});
+
+const _Neutros _neutrosClaros = (
+  superficie: 0xFFFAF9FD,
+  lateral: 0xFFF3F1F8,
+  carril: 0xFFEAE7F0,
+  elevada: 0xFFFFFFFF,
+  divisor: 0xFFE5E2EC,
+  campo: 0xFFF0EDF5,
+  cuerpo: 0xFF303039,
+  titulos: 0xFF24212F,
+  icono: 0xFF77717E,
+  tenue: 0xFF6B6573,
+  aviso: 0xFF2B2933,
+);
+
+const _Neutros _neutrosOscuros = (
+  superficie: 0xFF1C1C21,
+  lateral: 0xFF18181D,
+  carril: 0xFF131317,
+  elevada: 0xFF26262D,
+  divisor: 0xFF303036,
+  campo: 0xFF25252C,
+  cuerpo: 0xFFDAD9E0,
+  titulos: 0xFFF1EFF7,
+  icono: 0xFF9B98A7,
+  tenue: 0xFF9B98A7,
+  aviso: 0xFF3A3A44,
+);
+
+/// Temas con paleta propia: fondo blanco en claro y acento fijo.
+const Map<
+  String,
+  ({_Neutros claro, _Neutros oscuro, int acentoClaro, int acentoOscuro})
+>
+_paletas = {
+  'zafiro': (
+    claro: (
+      superficie: 0xFFFFFFFF,
+      lateral: 0xFFF6F9FD,
+      carril: 0xFFEDF2F9,
+      elevada: 0xFFFFFFFF,
+      divisor: 0xFFE0E7F1,
+      campo: 0xFFEFF3F9,
+      cuerpo: 0xFF2A3442,
+      titulos: 0xFF10203A,
+      icono: 0xFF66748A,
+      tenue: 0xFF5A687D,
+      aviso: 0xFF1B2A42,
+    ),
+    oscuro: (
+      superficie: 0xFF171B23,
+      lateral: 0xFF13171E,
+      carril: 0xFF0F1218,
+      elevada: 0xFF202631,
+      divisor: 0xFF2A313D,
+      campo: 0xFF202631,
+      cuerpo: 0xFFD6DCE6,
+      titulos: 0xFFEEF3FB,
+      icono: 0xFF94A0B3,
+      tenue: 0xFF94A0B3,
+      aviso: 0xFF334055,
+    ),
+    acentoClaro: 0xFF1D4F9E,
+    acentoOscuro: 0xFF8FB8F8,
+  ),
+  'esmeralda': (
+    claro: (
+      superficie: 0xFFFFFFFF,
+      lateral: 0xFFF5FAF7,
+      carril: 0xFFEAF3EE,
+      elevada: 0xFFFFFFFF,
+      divisor: 0xFFDDE9E2,
+      campo: 0xFFEEF5F1,
+      cuerpo: 0xFF29352F,
+      titulos: 0xFF10281C,
+      icono: 0xFF63766C,
+      tenue: 0xFF56695F,
+      aviso: 0xFF1B3328,
+    ),
+    oscuro: (
+      superficie: 0xFF171D1A,
+      lateral: 0xFF131916,
+      carril: 0xFF0F1412,
+      elevada: 0xFF202924,
+      divisor: 0xFF2A352F,
+      campo: 0xFF202924,
+      cuerpo: 0xFFD5DED9,
+      titulos: 0xFFEDF6F1,
+      icono: 0xFF93A59B,
+      tenue: 0xFF93A59B,
+      aviso: 0xFF31453B,
+    ),
+    acentoClaro: 0xFF0B6B47,
+    acentoOscuro: 0xFF6ED0A3,
+  ),
+};
+
 abstract final class TemaAplicacion {
   /// Alto de la barra superior en pantallas anchas.
   static const altoCabecera = 36.0;
@@ -65,49 +176,70 @@ abstract final class TemaAplicacion {
 
   /// Color de origen de cada tema; también se muestra al elegirlo.
   static const semillas = {
+    'zafiro': Color(0xFF1D4F9E),
+    'esmeralda': Color(0xFF0B6B47),
     'amatista': Color(0xFF8062D6),
     'bosque': Color(0xFF428B67),
     'oceano': Color(0xFF297FA8),
     'ambar': Color(0xFF9C6C21),
   };
 
+  /// Tema de quien no ha elegido ninguno.
+  static const predeterminado = 'zafiro';
+
   static const cifrasTabulares = [FontFeature.tabularFigures()];
 
-  static ThemeData build(Brightness brightness, {String tema = 'amatista'}) {
+  static ThemeData build(
+    Brightness brightness, {
+    String tema = predeterminado,
+  }) {
+    if (!semillas.containsKey(tema)) tema = predeterminado;
     final dark = brightness == Brightness.dark;
-    final semilla = semillas[tema] ?? semillas['amatista']!;
+    final semilla = semillas[tema]!;
+    final paleta = _paletas[tema];
+    final neutros = switch (paleta) {
+      null => dark ? _neutrosOscuros : _neutrosClaros,
+      final propia => dark ? propia.oscuro : propia.claro,
+    };
     // Los neutros se tiñen con el matiz del tema para que toda la interfaz
     // pertenezca al mismo color y no solo los acentos.
     final matiz = HSLColor.fromColor(semilla).hue;
-    Color neutro(int oscuro, int claro) {
-      final base = Color(dark ? oscuro : claro);
-      return tema == 'amatista' || !semillas.containsKey(tema)
+    Color neutro(int valor) {
+      final base = Color(valor);
+      return tema == 'amatista' || paleta != null
           ? base
           : HSLColor.fromColor(base).withHue(matiz).toColor();
     }
 
-    final superficie = neutro(0xFF1C1C21, 0xFFFAF9FD);
-    final lateral = neutro(0xFF18181D, 0xFFF3F1F8);
-    final carril = neutro(0xFF131317, 0xFFEAE7F0);
-    final elevada = neutro(0xFF26262D, 0xFFFFFFFF);
-    final divisor = neutro(0xFF303036, 0xFFE5E2EC);
-    final campo = neutro(0xFF25252C, 0xFFF0EDF5);
-    final cuerpo = neutro(0xFFDAD9E0, 0xFF303039);
-    final titulos = neutro(0xFFF1EFF7, 0xFF24212F);
-    final icono = neutro(0xFF9B98A7, 0xFF77717E);
-    final tenue = neutro(0xFF9B98A7, 0xFF6B6573);
-    final aviso = neutro(0xFF3A3A44, 0xFF2B2933);
+    final superficie = neutro(neutros.superficie);
+    final lateral = neutro(neutros.lateral);
+    final carril = neutro(neutros.carril);
+    final elevada = neutro(neutros.elevada);
+    final divisor = neutro(neutros.divisor);
+    final campo = neutro(neutros.campo);
+    final cuerpo = neutro(neutros.cuerpo);
+    final titulos = neutro(neutros.titulos);
+    final icono = neutro(neutros.icono);
+    final tenue = neutro(neutros.tenue);
+    final aviso = neutro(neutros.aviso);
 
-    final scheme = ColorScheme.fromSeed(
-      seedColor: semilla,
-      brightness: brightness,
-      surface: superficie,
-      primary: tema == 'amatista'
-          ? dark
-                ? accent
-                : const Color(0xFF7154BF)
-          : null,
-    ).copyWith(outlineVariant: divisor);
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: semilla,
+          brightness: brightness,
+          surface: superficie,
+          primary: switch (paleta) {
+            null when tema == 'amatista' =>
+              dark ? accent : const Color(0xFF7154BF),
+            null => null,
+            final propia => Color(
+              dark ? propia.acentoOscuro : propia.acentoClaro,
+            ),
+          },
+        ).copyWith(
+          outlineVariant: divisor,
+          onSurface: paleta == null ? null : titulos,
+        );
 
     // Inter no necesita el espaciado adicional de la escala de Material.
     TextStyle estilo(
@@ -362,15 +494,8 @@ abstract final class TemaAplicacion {
 
   static ColoresNotekat _colores(BuildContext context) {
     final tema = Theme.of(context);
-    final dark = tema.brightness == Brightness.dark;
     return tema.extension<ColoresNotekat>() ??
-        ColoresNotekat(
-          lateral: Color(dark ? 0xFF18181D : 0xFFF3F1F8),
-          carril: Color(dark ? 0xFF131317 : 0xFFEAE7F0),
-          elevada: Color(dark ? 0xFF26262D : 0xFFFFFFFF),
-          tenue: Color(dark ? 0xFF9B98A7 : 0xFF6B6573),
-          exito: Color(dark ? 0xFF85AB99 : 0xFF3F7D64),
-        );
+        build(tema.brightness).extension<ColoresNotekat>()!;
   }
 
   static Color sidebar(BuildContext context) => _colores(context).lateral;

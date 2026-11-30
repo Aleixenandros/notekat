@@ -28,7 +28,7 @@ if sys.argv[1] == 'linux':
     # como paquetes separados el motor o los plugins que ya se incluyen.
     requisitos = ejecutar('rpm', '-qpR', SALIDA / f'notekat-{numero}-1.x86_64.rpm',
                           capture_output=True, text=True).stdout
-    assert 'libmpv.so.2' in requisitos and 'libgtk-3.so.0' in requisitos
+    assert 'libmpv.so.2' in requisitos and 'libsecret-1.so.0' in requisitos and 'libgtk-3.so.0' in requisitos
     assert 'libflutter_linux_gtk.so' not in requisitos
     assert 'libjvm.so' not in requisitos
 elif sys.argv[1] == 'macos':

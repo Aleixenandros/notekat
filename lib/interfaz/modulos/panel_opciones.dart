@@ -153,7 +153,13 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
       final contenido = switch (_seccion) {
         'idiomas' => _idiomas(),
         'boveda' => _boveda(),
-        'plugins' => _pagina([PanelPlugins(controlador: widget.controlador)]),
+        'plugins' => _pagina([
+          PanelPlugins(
+            controlador: widget.controlador,
+            alConfigurarSincronizacion: () =>
+                setState(() => _seccion = 'sincronizacion'),
+          ),
+        ]),
         'acerca' => const PanelAcerca(),
         'sincronizacion' when _sincronizacion => PanelSincronizacion(
           gestor: widget.sincronizacion,
@@ -165,22 +171,26 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: DropdownButtonFormField<String>(
-                key: const Key('seccion-opciones'),
-                initialValue: _seccion,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: t('Opciones')),
-                items: [
-                  for (final entrada in _secciones.entries)
-                    if (entrada.key != 'sincronizacion' || _sincronizacion)
-                      DropdownMenuItem(
-                        value: entrada.key,
-                        child: Text(t(entrada.value.$2)),
-                      ),
-                ],
-                onChanged: (valor) {
-                  if (valor != null) setState(() => _seccion = valor);
-                },
+              // Se recrea si la sección cambia desde otro sitio.
+              child: KeyedSubtree(
+                key: ValueKey(_seccion),
+                child: DropdownButtonFormField<String>(
+                  key: const Key('seccion-opciones'),
+                  initialValue: _seccion,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: t('Opciones')),
+                  items: [
+                    for (final entrada in _secciones.entries)
+                      if (entrada.key != 'sincronizacion' || _sincronizacion)
+                        DropdownMenuItem(
+                          value: entrada.key,
+                          child: Text(t(entrada.value.$2)),
+                        ),
+                  ],
+                  onChanged: (valor) {
+                    if (valor != null) setState(() => _seccion = valor);
+                  },
+                ),
               ),
             ),
             Expanded(child: contenido),
@@ -209,8 +219,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
                             ))
                               _destino(clave),
                             if (_sincronizacion) ...[
-                              const Spacer(),
-                              const Divider(),
+                              const Divider(height: 17),
                               _destino('sincronizacion'),
                             ],
                           ],
@@ -424,6 +433,8 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         runSpacing: 8,
         children: [
           for (final entrada in {
+            'zafiro': 'Zafiro',
+            'esmeralda': 'Esmeralda',
             'amatista': 'Amatista',
             'bosque': 'Bosque',
             'oceano': 'Océano',
@@ -432,7 +443,8 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
             _muestraTema(
               entrada.key,
               entrada.value,
-              (c.preferencias['tema'] ?? 'amatista') == entrada.key,
+              (c.preferencias['tema'] ?? TemaAplicacion.predeterminado) ==
+                  entrada.key,
             ),
         ],
       ),

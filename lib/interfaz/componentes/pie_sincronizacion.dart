@@ -76,6 +76,11 @@ class PieSincronizacion extends StatelessWidget {
           color.error,
           t('Error al sincronizar'),
         ),
+        EstadoSincronizacion.reconectar => (
+          Icons.cloud_off_outlined,
+          tenue,
+          t('Vuelve a conectar'),
+        ),
         EstadoSincronizacion.pendiente => (
           Icons.cloud_upload_outlined,
           tenue,
@@ -96,7 +101,7 @@ class PieSincronizacion extends StatelessWidget {
           children: [
             Expanded(
               child: Tooltip(
-                message: error
+                message: error || estado == EstadoSincronizacion.reconectar
                     ? gestor.mensaje ?? detalle
                     : fecha == null
                     ? detalle

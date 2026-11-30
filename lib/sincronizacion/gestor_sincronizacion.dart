@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../aplicacion/controlador_boveda.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'ajustes_sincronizacion.dart';
+import 'almacen_secreto.dart';
 import 'cuenta_google.dart';
 import 'servicio_sincronizacion.dart';
 import 'transporte.dart';
@@ -14,16 +20,53 @@ enum EstadoSincronizacion {
   sinConfigurar,
   sincronizando,
   error,
+  reconectar,
   pendiente,
   alDia,
 }
 
 /// Estado único de la sincronización, compartido por la columna de notas y las
-/// Opciones. La contraseña solo vive en memoria.
+/// Opciones, y disparadores automáticos. Solo se sincroniza sin preguntar con
+/// un destino que el usuario ya haya sincronizado a mano.
 class GestorSincronizacion extends ChangeNotifier {
-  GestorSincronizacion(this.controlador);
+  GestorSincronizacion(
+    this.controlador, {
+    this._almacen = const AlmacenSecretoSistema(),
+    CuentaGoogle? cuenta,
+    this._crearTransporte,
+    this.pausaReintento = const Duration(seconds: 2),
+  }) : _cuenta = cuenta ?? cuentaGoogle;
 
   final ControladorBoveda controlador;
+  late final ajustes = AjustesSincronizacion(controlador);
+  final AlmacenSecreto _almacen;
+  final CuentaGoogle _cuenta;
+  final TransporteSincronizacion Function()? _crearTransporte;
+  final Duration pausaReintento;
+
+  /// Avisa de los conflictos encontrados sin que el usuario mire el panel.
+  ValueChanged<String>? alAvisar;
+
+  static const _claveContrasena = 'webdav_acceso';
+  static const _adjuntosPesados = 20 * 1024 * 1024;
+  static const _limiteCierre = Duration(seconds: 10);
+
+  Timer? _espera;
+  Timer? _intervalo;
+  Duration? _intervaloActivo;
+  bool _iniciado = false;
+  bool _primerPlano = true;
+  bool _acceso = false;
+  bool _suspendida = false;
+  bool _necesitaPermiso = false;
+  bool _eraHabilitada = false;
+  bool _recordaba = true;
+  DateTime? _comprobada;
+  DateTime? _ultimoIntento;
+  int? _marca;
+  int? _marcaHuella;
+  String _huella = '';
+  Future<void>? _enCurso;
   final _servicio = ServicioSincronizacion();
   String _contrasena = '';
   bool _ocupado = false;
@@ -45,6 +88,7 @@ class GestorSincronizacion extends ChangeNotifier {
   String get contrasena => _contrasena;
   set contrasena(String valor) {
     _contrasena = valor;
+    _reactivar();
     _notificar();
   }
 
@@ -71,6 +115,7 @@ class GestorSincronizacion extends ChangeNotifier {
   void elegirTipo(String tipo) {
     _mensaje = null;
     _fallo = false;
+    _reactivar();
     controlador.configurar('tipo_sincronizacion', tipo);
     _notificar();
   }
@@ -78,13 +123,14 @@ class GestorSincronizacion extends ChangeNotifier {
   void configurar(String clave, String valor) {
     _mensaje = null;
     _fallo = false;
+    _reactivar();
     controlador.configurar(clave, valor);
     _notificar();
   }
 
   /// Si basta con pulsar un botón. Con Drive, la cuenta se elige al conectar.
   bool get configurada => switch (tipo) {
-    'google_drive' => cuentaGoogle.disponible,
+    'google_drive' => _cuenta.disponible,
     'carpeta' => carpeta.isNotEmpty,
     _ => direccion.isNotEmpty,
   };
@@ -104,7 +150,46 @@ class GestorSincronizacion extends ChangeNotifier {
     final destino = controlador.preferencias['ultima_sincronizacion_destino'];
     if (destino != null && destino != _destino) return null;
     final fecha = controlador.preferencias['ultima_sincronizacion'];
-    return fecha is String ? DateTime.tryParse(fecha) : null;
+    final guardada = fecha is String ? DateTime.tryParse(fecha) : null;
+    final comprobada = _comprobada;
+    return guardada != null &&
+            comprobada != null &&
+            comprobada.isAfter(guardada)
+        ? comprobada
+        : guardada;
+  }
+
+  /// Detecta cambios sin calcular huellas en cada pulsación.
+  int get _marcaActual => Object.hash(
+    Object.hashAll(controlador.todasLasNotas.map(identityHashCode)),
+    Object.hashAll([
+      for (final espacio in controlador.espacios) ...[
+        espacio.id,
+        espacio.nombre,
+        ...espacio.carpetas,
+      ],
+    ]),
+    Object.hashAll(controlador.purgadas.keys),
+    Object.hashAll(controlador.adjuntos.map((a) => a.id)),
+  );
+
+  /// Si este dispositivo tiene algo que el destino aún no ha recibido.
+  bool get hayCambios {
+    final fecha = ultima;
+    if (fecha == null) return true;
+    final conocida = controlador
+        .preferencias['huella_${ServicioSincronizacion.claveBase(_destino)}'];
+    if (conocida == null) {
+      return controlador.todasLasNotas.any(
+        (n) => n.modificadaEl.isAfter(fecha),
+      );
+    }
+    final marca = _marcaActual;
+    if (marca != _marcaHuella) {
+      _huella = huellaCompartida(controlador.instantanea);
+      _marcaHuella = marca;
+    }
+    return _huella != conocida;
   }
 
   EstadoSincronizacion get estado {
@@ -112,18 +197,17 @@ class GestorSincronizacion extends ChangeNotifier {
     if (_ocupado) return EstadoSincronizacion.sincronizando;
     if (_fallo) return EstadoSincronizacion.error;
     if (!configurada) return EstadoSincronizacion.sinConfigurar;
-    final fecha = ultima;
-    if (fecha == null ||
-        controlador.todasLasNotas.any((n) => n.modificadaEl.isAfter(fecha))) {
-      return EstadoSincronizacion.pendiente;
+    if (ultima != null && (_necesitaPermiso || faltaContrasena)) {
+      return EstadoSincronizacion.reconectar;
     }
+    if (hayCambios) return EstadoSincronizacion.pendiente;
     return EstadoSincronizacion.alDia;
   }
 
   /// En web el permiso se abre en una ventana emergente que el navegador solo
   /// permite durante la pulsación: la librería se carga antes.
   void prepararCuenta() {
-    final cuenta = cuentaGoogle;
+    final cuenta = _cuenta;
     if (kIsWeb &&
         habilitada &&
         cuenta is CuentaGoogleSistema &&
@@ -133,22 +217,227 @@ class GestorSincronizacion extends ChangeNotifier {
   }
 
   Future<void> desconectarGoogle() => _ejecutar(() async {
-    await cuentaGoogle.desconectar();
+    await _cuenta.desconectar();
     controlador.configurar('google_drive_correo', null);
     return t(
       'Notekat ha olvidado la cuenta. Puedes retirar el permiso en myaccount.google.com/permissions.',
     );
   });
 
-  Future<void> sincronizar() => _ejecutar(() async {
-    if (!configurada) {
-      throw FormatException(t('Configura un destino de sincronización.'));
+  /// Arranca los disparadores automáticos. Se llama con la bóveda ya abierta.
+  Future<void> iniciar() async {
+    if (_iniciado) return;
+    _iniciado = true;
+    _eraHabilitada = habilitada;
+    _recordaba = ajustes.recordarAcceso;
+    _marca = _marcaActual;
+    controlador.addListener(_alCambiar);
+    _programarIntervalo();
+    if (!habilitada) return;
+    await _prepararAcceso();
+    if (ajustes.alAbrir) await _automatica();
+  }
+
+  /// Recupera el acceso guardado la primera vez que hace falta.
+  Future<void> _prepararAcceso() async {
+    if (_acceso) return;
+    _acceso = true;
+    if (!ajustes.recordarAcceso) return;
+    await _cuenta.recordar(true);
+    if (tipo != 'webdav' || _contrasena.isNotEmpty || usuario.isEmpty) return;
+    final guardado = await _almacen.leer(_claveContrasena);
+    if (guardado == null || _cerrado) return;
+    try {
+      final datos = jsonDecode(guardado) as Map;
+      // Nunca se ofrece la contraseña a un servidor o usuario distintos.
+      if (datos['destino'] == _destinoWebDav && _contrasena.isEmpty) {
+        _contrasena = datos['contrasena'] as String;
+        _notificar();
+      }
+    } catch (_) {
+      await _almacen.guardar(_claveContrasena, null);
     }
+  }
+
+  String get _destinoWebDav => jsonEncode([direccion, usuario]);
+
+  Future<void> _olvidarAcceso() async {
+    await _cuenta.recordar(false);
+    await _almacen.guardar(_claveContrasena, null);
+  }
+
+  /// Guarda o borra el acceso según el ajuste vigente.
+  void cambiarRecordar(bool valor) =>
+      controlador.configurar('sinc_recordar', valor);
+
+  void restablecerAjustes() {
+    for (final entrada in AjustesSincronizacion.predeterminados.entries) {
+      controlador.configurar(entrada.key, entrada.value);
+    }
+  }
+
+  void _reactivar() {
+    _suspendida = false;
+    _necesitaPermiso = false;
+  }
+
+  /// Si se puede sincronizar sin preguntar nada.
+  bool get _puedeAutomatica =>
+      !_cerrado &&
+      habilitada &&
+      ajustes.automatica &&
+      !_suspendida &&
+      configurada &&
+      !faltaContrasena &&
+      ultima != null &&
+      controlador.preferencias['ultima_sincronizacion_destino'] == _destino;
+
+  void _alCambiar() {
+    if (_cerrado) return;
+    if (habilitada != _eraHabilitada) {
+      _eraHabilitada = habilitada;
+      _acceso = false;
+      if (habilitada) {
+        unawaited(_prepararAcceso());
+      } else {
+        _contrasena = '';
+        unawaited(_olvidarAcceso());
+      }
+    }
+    if (ajustes.recordarAcceso != _recordaba) {
+      _recordaba = ajustes.recordarAcceso;
+      unawaited(_recordaba ? _guardarAcceso() : _olvidarAcceso());
+    }
+    _programarIntervalo();
+    if (!_puedeAutomatica || !ajustes.trasCambios) {
+      _espera?.cancel();
+      return;
+    }
+    final marca = _marcaActual;
+    if (marca == _marca) return;
+    _marca = marca;
+    if (!hayCambios) return;
+    _espera?.cancel();
+    _espera = Timer(_esperaEfectiva, () => unawaited(_automatica()));
+  }
+
+  /// Cada envío lleva los adjuntos: con muchos se espacian los envíos.
+  Duration get _esperaEfectiva {
+    final peso = controlador.adjuntos.fold(0, (n, a) => n + a.bytes.length);
+    const minimo = Duration(minutes: 5);
+    return peso > _adjuntosPesados && ajustes.espera < minimo
+        ? minimo
+        : ajustes.espera;
+  }
+
+  void _programarIntervalo() {
+    final cada = _primerPlano && habilitada && ajustes.automatica
+        ? ajustes.intervalo
+        : Duration.zero;
+    if (cada == _intervaloActivo) return;
+    _intervaloActivo = cada;
+    _intervalo?.cancel();
+    _intervalo = cada == Duration.zero
+        ? null
+        : Timer.periodic(cada, (_) => unawaited(_automatica()));
+  }
+
+  /// La aplicación vuelve a primer plano. El foco cambia a menudo en
+  /// escritorio: no se repite si acaba de comprobarse.
+  void alVolver() {
+    _primerPlano = true;
+    _programarIntervalo();
+    final intento = _ultimoIntento;
+    if (!_iniciado ||
+        !ajustes.alAbrir ||
+        (intento != null &&
+            DateTime.now().difference(intento) < const Duration(minutes: 1))) {
+      return;
+    }
+    unawaited(_automatica());
+  }
+
+  /// La aplicación deja de verse. En móvil el sistema puede cortar el envío.
+  void alOcultar() {
+    _primerPlano = false;
+    _programarIntervalo();
+    if (ajustes.alCerrar && _puedeAutomatica && hayCambios) {
+      _espera?.cancel();
+      unawaited(_automatica());
+    }
+  }
+
+  /// Envía lo pendiente antes de cerrar, sin retener la ventana.
+  Future<void> alCerrar() async {
+    _espera?.cancel();
+    _intervalo?.cancel();
+    _intervaloActivo = null;
+    if (!ajustes.alCerrar || !_puedeAutomatica) return;
+    try {
+      await (() async {
+        await _enCurso;
+        if (hayCambios) await _automatica();
+      })().timeout(_limiteCierre);
+    } on TimeoutException {
+      // Se enviará en la próxima apertura.
+    }
+  }
+
+  Future<void> _automatica() async {
+    if (!_puedeAutomatica) return;
+    if (_ocupado) return _enCurso;
+    final antes = _comprobada;
+    _ultimoIntento = DateTime.now();
+    await _sincronizar(interactiva: false);
+    // Lo escrito durante el envío no vuelve a disparar la espera por sí solo.
+    if (_puedeAutomatica &&
+        ajustes.trasCambios &&
+        antes != _comprobada &&
+        hayCambios) {
+      _espera?.cancel();
+      _espera = Timer(_esperaEfectiva, () => unawaited(_automatica()));
+    }
+  }
+
+  Future<void> sincronizar() => _sincronizar(interactiva: true);
+
+  Future<void> _sincronizar({required bool interactiva}) =>
+      _ejecutar(interactiva: interactiva, () async {
+        if (!configurada) {
+          throw FormatException(t('Configura un destino de sincronización.'));
+        }
+        await _prepararAcceso();
+        final conflictos = await _conReintentos(
+          () => _intentar(interactiva: interactiva),
+        );
+        _reactivar();
+        _comprobada = DateTime.now();
+        if (interactiva) await _guardarAcceso();
+        final mensaje = t(
+          'Sincronización completada. Conflictos conservados: {cantidad}',
+          {'cantidad': conflictos},
+        );
+        if (!interactiva && conflictos > 0) alAvisar?.call(mensaje);
+        return mensaje;
+      });
+
+  Future<int> _intentar({required bool interactiva}) async {
     final TransporteSincronizacion transporte;
-    if (tipo == 'google_drive') {
-      final drive = TransporteGoogleDrive(cuentaGoogle.token);
+    if (_crearTransporte != null) {
+      transporte = _crearTransporte();
+    } else if (tipo == 'google_drive') {
+      final drive = TransporteGoogleDrive(
+        ({renovar = false}) =>
+            _cuenta.token(renovar: renovar, interactivo: interactiva),
+      );
       try {
-        controlador.configurar('google_drive_correo', await drive.correo());
+        final correo = await drive.correo();
+        if (!interactiva && correo != correoGoogle) {
+          throw const PermisoGoogleNecesario();
+        }
+        if (correo != correoGoogle) {
+          controlador.configurar('google_drive_correo', correo);
+        }
       } catch (_) {
         drive.cerrar();
         rethrow;
@@ -165,15 +454,51 @@ class GestorSincronizacion extends ChangeNotifier {
       controlador,
       transporte,
       destino,
+      automatica: !interactiva,
     );
-    controlador.configurar('ultima_sincronizacion_destino', destino);
-    return t('Sincronización completada. Conflictos conservados: {cantidad}', {
-      'cantidad': conflictos,
-    });
-  });
+    if (controlador.preferencias['ultima_sincronizacion_destino'] != destino) {
+      controlador.configurar('ultima_sincronizacion_destino', destino);
+    }
+    return conflictos;
+  }
 
-  Future<void> _ejecutar(Future<String> Function() operacion) async {
+  /// Si otro dispositivo se adelanta, se vuelve a leer y mezclar.
+  Future<int> _conReintentos(Future<int> Function() operacion) async {
+    for (var intento = 1; ; intento++) {
+      try {
+        return await operacion();
+      } catch (error) {
+        if (intento == 3 || !_seAdelantoOtro(error)) rethrow;
+        await Future<void>.delayed(
+          pausaReintento * (intento + Random().nextDouble()),
+        );
+      }
+    }
+  }
+
+  static bool _seAdelantoOtro(Object error) =>
+      error is CambioRemotoGoogleDrive ||
+      error is CambioRemoto ||
+      (error is DioException && error.response?.statusCode == 412);
+
+  Future<void> _guardarAcceso() async {
+    if (!ajustes.recordarAcceso || !habilitada) return;
+    await _cuenta.recordar(true);
+    if (tipo == 'webdav' && _contrasena.isNotEmpty) {
+      await _almacen.guardar(
+        _claveContrasena,
+        jsonEncode({'destino': _destinoWebDav, 'contrasena': _contrasena}),
+      );
+    }
+  }
+
+  Future<void> _ejecutar(
+    Future<String> Function() operacion, {
+    bool interactiva = true,
+  }) async {
     if (_ocupado) return;
+    final fin = Completer<void>();
+    _enCurso = fin.future;
     final enDrive = tipo == 'google_drive';
     _ocupado = true;
     _fallo = false;
@@ -182,17 +507,45 @@ class GestorSincronizacion extends ChangeNotifier {
     try {
       _mensaje = await operacion();
     } catch (error) {
-      _fallo = true;
+      if (error is PermisoGoogleNecesario) {
+        _necesitaPermiso = true;
+        _suspendida = true;
+      }
+      // Sin conexión no hay nada que corregir: se reintentará más tarde.
+      _fallo = interactiva || !_esPasajero(error);
       _mensaje = _describir(error, enDrive);
+      if (!interactiva) _suspendida = _suspendida || _exigeAtencion(error);
     } finally {
       _ocupado = false;
+      _enCurso = null;
+      fin.complete();
       _notificar();
     }
   }
 
+  static bool _esPasajero(Object error) =>
+      error is PermisoGoogleNecesario ||
+      _seAdelantoOtro(error) ||
+      (error is DioException && error.response == null);
+
+  /// Insistir con credenciales rechazadas puede bloquear la cuenta.
+  bool _exigeAtencion(Object error) =>
+      error is CopiaRemotaAusente ||
+      (error is DioException &&
+          (error.response?.statusCode == 401 ||
+              (tipo == 'webdav' && error.response?.statusCode == 403)));
+
   static String _describir(Object error, bool enDrive) {
     if (error is CambioRemotoGoogleDrive) {
       return t('La copia de Google Drive ha cambiado. Vuelve a sincronizar.');
+    }
+    if (error is PermisoGoogleNecesario) {
+      return t('Vuelve a conectar con Google Drive.');
+    }
+    if (error is CopiaRemotaAusente) {
+      return t(
+        'No se encuentra la copia remota. Comprueba el destino y sincroniza a mano para crearla de nuevo.',
+      );
     }
     if (error is FormatException) return error.message;
     if (error is! DioException) return error.toString();
@@ -213,6 +566,9 @@ class GestorSincronizacion extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
+    _espera?.cancel();
+    _intervalo?.cancel();
+    if (_iniciado) controlador.removeListener(_alCambiar);
     super.dispose();
   }
 }
