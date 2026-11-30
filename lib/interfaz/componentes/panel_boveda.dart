@@ -2,6 +2,8 @@ import '../../idiomas/gestor_idiomas.dart';
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -332,6 +334,16 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+    // La papelera y la sincronización no se desplazan con el resto.
+    final pie = ColoredBox(
+      color: TemaAplicacion.sidebar(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           _navegacion(
             context,
             Icons.delete_outline_rounded,
@@ -349,12 +361,31 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         ],
       ),
     );
-    // Mantener accesible la búsqueda al reducirse el espacio por el teclado.
-    return LayoutBuilder(
-      builder: (context, limites) => SingleChildScrollView(
-        child: SizedBox(
-          height: limites.maxHeight < 570 ? 570 : limites.maxHeight,
-          child: ZonaContextual(acciones: widget.accionesColumna, child: panel),
+    // Con poca altura se desplaza todo lo demás, sin recortar la lista.
+    final minimo =
+        350.0 +
+        (widget.mostrarCabecera ? 48 : 0) +
+        (c.etiquetas.isEmpty ? 0 : (_etiquetasAbiertas ? 76 : 38)) +
+        (c.listadoEnArbol ? 0 : (_carpetasAbiertas ? 160 : 40));
+    return ZonaContextual(
+      acciones: widget.accionesColumna,
+      child: LayoutBuilder(
+        builder: (context, limites) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, libre) => SingleChildScrollView(
+                  child: SizedBox(
+                    height: math.max(minimo, libre.maxHeight),
+                    child: panel,
+                  ),
+                ),
+              ),
+            ),
+            // El teclado del móvil apenas deja sitio para buscar.
+            if (limites.maxHeight >= 320) pie,
+          ],
         ),
       ),
     );

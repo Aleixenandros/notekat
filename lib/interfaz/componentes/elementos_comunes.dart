@@ -45,8 +45,9 @@ class EstadoVacio extends StatelessWidget {
   final Widget? accion;
 
   @override
+  // Si no cabe se desplaza, en lugar de recortarse.
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,

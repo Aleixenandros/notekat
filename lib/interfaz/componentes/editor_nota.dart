@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/casillas.dart';
 import '../../dominio/nota.dart';
+import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
 import 'selector_emoticonos.dart';
 import 'selector_espacio.dart';
@@ -1011,7 +1012,6 @@ class EstadoEditorNota extends State<EditorNota> {
   Widget _vistaPrevia(BuildContext context, bool compacto) {
     final theme = Theme.of(context);
     final color = theme.colorScheme;
-    var casillas = 0;
     return SingleChildScrollView(
       key: PageStorageKey('preview-${widget.nota.id}'),
       padding: EdgeInsets.fromLTRB(
@@ -1051,129 +1051,154 @@ class EstadoEditorNota extends State<EditorNota> {
                     ),
                   ),
                 ),
-              MarkdownBody(
-                data: widget.nota.contenido,
-                selectable: true,
-                extensionSet: md.ExtensionSet.gitHubFlavored,
-                blockSyntaxes: Casillas.sintaxis,
-                inlineSyntaxes: [SintaxisEnlaceInterno()],
-                checkboxBuilder: (marcada) =>
-                    _casilla(context, marcada, casillas++),
-                imageBuilder: (uri, titulo, alternativa) {
-                  if (uri.scheme == 'adjunto') {
-                    final adjunto = widget.controller.adjuntoPorId(uri.path);
-                    if (adjunto == null) {
-                      return Text(t('Adjunto no disponible.'));
-                    }
-                    return InkWell(
-                      onTap: () => mostrarAdjunto(context, adjunto),
-                      child: Image.memory(
-                        adjunto.bytes,
-                        fit: BoxFit.contain,
-                        semanticLabel: alternativa ?? adjunto.nombre,
-                        errorBuilder: (_, _, _) => TextButton.icon(
-                          onPressed: () => mostrarAdjunto(context, adjunto),
-                          icon: const Icon(Icons.image_outlined),
-                          label: Text(adjunto.nombre),
+              LayoutBuilder(
+                builder: (context, limites) {
+                  var casillas = 0;
+                  return MarkdownBody(
+                    data: widget.nota.contenido,
+                    selectable: true,
+                    extensionSet: md.ExtensionSet.gitHubFlavored,
+                    blockSyntaxes: Casillas.sintaxis,
+                    builders: {
+                      'pre': CodigoAjustado(
+                        TextStyle(
+                          fontFamily: 'JetBrainsMono',
+                          fontSize: 13.5,
+                          height: 1.6,
+                          letterSpacing: 0,
+                          color: color.onSurface,
                         ),
                       ),
-                    );
-                  }
-                  if (uri.scheme == 'https' || uri.scheme == 'http') {
-                    return Image.network(
-                      uri.toString(),
-                      semanticLabel: alternativa,
-                      errorBuilder: (_, _, _) => Text(
+                    },
+                    inlineSyntaxes: [SintaxisEnlaceInterno()],
+                    checkboxBuilder: (marcada) =>
+                        _casilla(context, marcada, casillas++),
+                    imageBuilder: (uri, titulo, alternativa) {
+                      if (uri.scheme == 'adjunto') {
+                        final adjunto = widget.controller.adjuntoPorId(
+                          uri.path,
+                        );
+                        if (adjunto == null) {
+                          return Text(t('Adjunto no disponible.'));
+                        }
+                        return InkWell(
+                          onTap: () => mostrarAdjunto(context, adjunto),
+                          child: Image.memory(
+                            adjunto.bytes,
+                            fit: BoxFit.contain,
+                            semanticLabel: alternativa ?? adjunto.nombre,
+                            errorBuilder: (_, _, _) => TextButton.icon(
+                              onPressed: () => mostrarAdjunto(context, adjunto),
+                              icon: const Icon(Icons.image_outlined),
+                              label: Text(adjunto.nombre),
+                            ),
+                          ),
+                        );
+                      }
+                      if (uri.scheme == 'https' || uri.scheme == 'http') {
+                        return Image.network(
+                          uri.toString(),
+                          semanticLabel: alternativa,
+                          errorBuilder: (_, _, _) => Text(
+                            alternativa ??
+                                t('No hay vista previa para este archivo.'),
+                          ),
+                        );
+                      }
+                      return Text(
                         alternativa ??
                             t('No hay vista previa para este archivo.'),
+                      );
+                    },
+                    onTapLink: (label, href, title) => _abrirEnlace(href),
+                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                      // Tamaño de lectura: mayor que el de la interfaz.
+                      p: TextStyle(fontSize: 16, height: 1.7),
+                      h1: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.5,
+                        height: 1.3,
+                        color: color.onSurface,
                       ),
-                    );
-                  }
-                  return Text(
-                    alternativa ?? t('No hay vista previa para este archivo.'),
+                      h2: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.3,
+                        height: 1.35,
+                        color: color.onSurface,
+                      ),
+                      h3: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                        color: color.onSurface,
+                      ),
+                      // Más aire sobre un título que bajo él: pertenece a lo que sigue.
+                      h1Padding: EdgeInsets.only(top: 12, bottom: 4),
+                      h2Padding: EdgeInsets.only(top: 22, bottom: 2),
+                      h3Padding: EdgeInsets.only(top: 14),
+                      blockSpacing: 16,
+                      listBullet: TextStyle(fontSize: 16, color: color.primary),
+                      listIndent: 26,
+                      // El subrayado distingue el enlace sin depender del color.
+                      a: TextStyle(
+                        color: color.primary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: color.primary.withValues(alpha: .45),
+                      ),
+                      strong: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: color.onSurface,
+                      ),
+                      code: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 13.5,
+                        letterSpacing: 0,
+                        color: color.primary,
+                        backgroundColor: color.primary.withValues(alpha: .09),
+                      ),
+                      codeblockDecoration: BoxDecoration(
+                        color: TemaAplicacion.sidebar(context),
+                        border: Border.all(color: theme.dividerColor),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      codeblockPadding: EdgeInsets.all(16),
+                      blockquote: TextStyle(
+                        color: color.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                        fontSize: 16,
+                        height: 1.7,
+                      ),
+                      blockquoteDecoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: color.outline, width: 2),
+                        ),
+                      ),
+                      blockquotePadding: EdgeInsets.fromLTRB(18, 2, 0, 2),
+                      horizontalRuleDecoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: theme.dividerColor),
+                        ),
+                      ),
+                      // Un píxel de margen evita una barra por el redondeo.
+                      tableColumnWidth: AnchoColumna(limites.maxWidth - 1),
+                      tableScrollbarThumbVisibility: true,
+                      tablePadding: const EdgeInsets.only(bottom: 10),
+                      tableBorder: TableBorder.all(color: theme.dividerColor),
+                      tableCellsPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      tableHead: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: color.onSurface,
+                      ),
+                      tableBody: TextStyle(fontSize: 14, height: 1.5),
+                    ),
                   );
                 },
-                onTapLink: (label, href, title) => _abrirEnlace(href),
-                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                  // Tamaño de lectura: mayor que el de la interfaz.
-                  p: TextStyle(fontSize: 16, height: 1.7),
-                  h1: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.5,
-                    height: 1.3,
-                    color: color.onSurface,
-                  ),
-                  h2: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -.3,
-                    height: 1.35,
-                    color: color.onSurface,
-                  ),
-                  h3: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                    color: color.onSurface,
-                  ),
-                  // Más aire sobre un título que bajo él: pertenece a lo que sigue.
-                  h1Padding: EdgeInsets.only(top: 12, bottom: 4),
-                  h2Padding: EdgeInsets.only(top: 22, bottom: 2),
-                  h3Padding: EdgeInsets.only(top: 14),
-                  blockSpacing: 16,
-                  listBullet: TextStyle(fontSize: 16, color: color.primary),
-                  listIndent: 26,
-                  // El subrayado distingue el enlace sin depender del color.
-                  a: TextStyle(
-                    color: color.primary,
-                    decoration: TextDecoration.underline,
-                    decorationColor: color.primary.withValues(alpha: .45),
-                  ),
-                  strong: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: color.onSurface,
-                  ),
-                  code: TextStyle(
-                    fontFamily: 'JetBrainsMono',
-                    fontSize: 13.5,
-                    letterSpacing: 0,
-                    color: color.primary,
-                    backgroundColor: color.primary.withValues(alpha: .09),
-                  ),
-                  codeblockDecoration: BoxDecoration(
-                    color: TemaAplicacion.sidebar(context),
-                    border: Border.all(color: theme.dividerColor),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  codeblockPadding: EdgeInsets.all(16),
-                  blockquote: TextStyle(
-                    color: color.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                    fontSize: 16,
-                    height: 1.7,
-                  ),
-                  blockquoteDecoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: color.outline, width: 2),
-                    ),
-                  ),
-                  blockquotePadding: EdgeInsets.fromLTRB(18, 2, 0, 2),
-                  horizontalRuleDecoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: theme.dividerColor)),
-                  ),
-                  tableBorder: TableBorder.all(color: theme.dividerColor),
-                  tableCellsPadding: EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  tableHead: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: color.onSurface,
-                  ),
-                  tableBody: TextStyle(fontSize: 14, height: 1.5),
-                ),
               ),
             ],
           ),

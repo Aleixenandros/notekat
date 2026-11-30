@@ -196,6 +196,7 @@ Choose Edit to write yours.</texto>
   <texto clave="Vuelve a conectar con Google Drive.">Reconnect to Google Drive.</texto>
   <texto clave="No se encuentra la copia remota. Comprueba el destino y sincroniza a mano para crearla de nuevo.">The remote copy cannot be found. Check the destination and sync manually to create it again.</texto>
   <texto clave="Configurar">Configure</texto>
+  <texto clave="Ver todo el mapa">Show whole map</texto>
   <texto clave="Esmeralda">Emerald</texto>
   <texto clave="Zafiro">Sapphire</texto>
   <texto clave="Ámbar">Amber</texto>

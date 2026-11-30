@@ -1,4 +1,9 @@
-# Notekat 0.2.6
+# Notekat 0.2.7
+
+- **Nada se corta al redimensionar.** La papelera y la sincronización permanecen visibles en ventanas bajas y el mapa de ideas se encuadra solo, con un botón para verlo entero.
+- **Lectura.** El código largo pasa a la línea siguiente. Las tablas reparten el ancho sin partir palabras y, si no caben, se desplazan en horizontal.
+
+## Desde la 0.2.6
 
 - **Sincronización automática.** Al abrir o volver a Notekat, después de cada cambio, cada cinco minutos y al cerrar. Todo se configura en **Opciones → Sincronización**. Empieza a funcionar tras sincronizar una vez a mano con el destino. [Detalles](https://github.com/Aleixenandros/notekat/blob/main/documentacion/sincronizacion.md#sincronización-automática).
 - **Acceso recordado** en el almacén seguro del sistema: ya no hay que volver a conectar Google Drive ni escribir la contraseña de WebDAV en cada arranque. Se puede desactivar.
@@ -37,9 +42,9 @@ Los paquetes se crean después del análisis y las pruebas del mismo commit. El 
 
 ## Firma e instalación
 
-- **Linux x64:** usar `.deb` en Ubuntu 24.04 o posterior y Debian compatible, o `.rpm` en Fedora 44 o posterior. `sudo apt install ./notekat_0.2.6_amd64.deb` o `sudo dnf install ./notekat-0.2.6-1.x86_64.rpm` resuelven las dependencias GTK 3, libmpv y libsecret. La aplicación se instala en `/opt/notekat`, con el comando `notekat` y una entrada de menú. Se desinstala con `sudo apt remove notekat` o `sudo dnf remove notekat`. El portable `.tar.gz` requiere esas bibliotecas ya instaladas; hay que conservar juntos el ejecutable, `data/` y `lib/`.
+- **Linux x64:** usar `.deb` en Ubuntu 24.04 o posterior y Debian compatible, o `.rpm` en Fedora 44 o posterior. `sudo apt install ./notekat_0.2.7_amd64.deb` o `sudo dnf install ./notekat-0.2.7-1.x86_64.rpm` resuelven las dependencias GTK 3, libmpv y libsecret. La aplicación se instala en `/opt/notekat`, con el comando `notekat` y una entrada de menú. Se desinstala con `sudo apt remove notekat` o `sudo dnf remove notekat`. El portable `.tar.gz` requiere esas bibliotecas ya instaladas; hay que conservar juntos el ejecutable, `data/` y `lib/`.
 - **Windows x64:** abrir el instalador `.exe` o `.msi`, que instala en Archivos de programa y añade un acceso al menú Inicio. Ambos incluyen la aplicación completa y las DLL de Visual C++; el EXE contiene el mismo MSI. Desinstalar desde Aplicaciones de Windows. Los instaladores no tienen firma de editor.
-- **Windows portable:** abrir directamente `notekat-0.2.6-windows-x64_portable.exe` desde una carpeta con permiso de escritura. Un único EXE incluye la aplicación y sus DLL, sin instalación ni permisos de administrador. Guarda una bóveda independiente en `datos/boveda`, junto al EXE original. Cierra la aplicación y copia el EXE con `datos/` para trasladarla; al actualizar, sustituye únicamente el EXE. Los binarios se extraen a una carpeta temporal que se elimina al cerrar. El CI comprueba el arranque autónomo, la limpieza temporal y la conservación de datos al moverla.
+- **Windows portable:** abrir directamente `notekat-0.2.7-windows-x64_portable.exe` desde una carpeta con permiso de escritura. Un único EXE incluye la aplicación y sus DLL, sin instalación ni permisos de administrador. Guarda una bóveda independiente en `datos/boveda`, junto al EXE original. Cierra la aplicación y copia el EXE con `datos/` para trasladarla; al actualizar, sustituye únicamente el EXE. Los binarios se extraen a una carpeta temporal que se elimina al cerrar. El CI comprueba el arranque autónomo, la limpieza temporal y la conservación de datos al moverla.
 - **macOS:** abrir el `.dmg` y arrastrar Notekat a Aplicaciones, o ejecutar el `.pkg` para instalar en `/Applications`. Se conserva también el ZIP de la aplicación. La aplicación y el instalador no están notarizados ni firmados con un certificado de distribución de Apple.
 - **Android:** APK de pruebas firmado con una clave de desarrollo. Para distribución estable o Play Store hay que configurar una clave de publicación y conservarla entre versiones.
 - **iOS:** aplicación compilada sin firma. Requiere certificado, perfil de aprovisionamiento y empaquetado IPA desde Xcode para instalar o distribuir.

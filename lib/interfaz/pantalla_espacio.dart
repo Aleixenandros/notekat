@@ -783,7 +783,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   Widget _estadoVacio(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,

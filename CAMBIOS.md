@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## [0.2.7] — 2026-11-30
+
+- Al redimensionar: la papelera y la sincronización permanecen visibles en ventanas bajas, el mapa se encuadra de nuevo y tiene un botón para verlo entero, y los avisos vacíos se desplazan en lugar de recortarse.
+- En la lectura, el código largo pasa a la línea siguiente y las tablas reparten el ancho sin partir palabras; si no caben, se desplazan en horizontal.
+
 ## [0.2.6] — 2026-11-30
 
 - Sincronización automática: al abrir Notekat o volver a él, después de cada cambio, cada cierto tiempo y al cerrar. Cada momento se configura en **Opciones → Sincronización**; empieza a funcionar tras la primera sincronización manual con el destino.
