@@ -4,6 +4,7 @@ import '../../idiomas/gestor_idiomas.dart';
 
 import 'dart:math' as math;
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,6 +19,8 @@ import '../../dominio/nota.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../tema_aplicacion.dart';
 
+typedef ArchivoSoltado = ({String nombre, Future<Uint8List> Function() leer});
+
 class PanelBoveda extends StatefulWidget {
   const PanelBoveda({
     super.key,
@@ -26,6 +29,7 @@ class PanelBoveda extends StatefulWidget {
     required this.alCrear,
     required this.alCrearCarpeta,
     required this.alImportar,
+    required this.alSoltar,
     required this.alSeleccionar,
     required this.accionesNotas,
     required this.accionesCarpeta,
@@ -39,6 +43,11 @@ class PanelBoveda extends StatefulWidget {
   final VoidCallback alCrear;
   final VoidCallback alCrearCarpeta;
   final VoidCallback alImportar;
+  final Future<void> Function(
+    List<ArchivoSoltado> archivos, {
+    required int descartados,
+  })
+  alSoltar;
   final ValueChanged<Nota> alSeleccionar;
   final List<Widget> Function(List<Nota>) accionesNotas;
   final List<Widget> Function(String) accionesCarpeta;
@@ -55,6 +64,9 @@ class PanelBoveda extends StatefulWidget {
 
 class _EstadoPanelBoveda extends State<PanelBoveda> {
   final _buscador = TextEditingController();
+  final _focoBuscador = FocusNode();
+  bool _buscando = false;
+  bool _soltando = false;
   bool _modoSeleccion = false;
   bool _carpetasAbiertas = true;
   bool _etiquetasAbiertas = false;
@@ -62,7 +74,66 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
   @override
   void dispose() {
     _buscador.dispose();
+    _focoBuscador.dispose();
     super.dispose();
+  }
+
+  bool get _buscadorVisible =>
+      _buscando || widget.controller.busqueda.isNotEmpty;
+
+  void _alternarBuscador() {
+    if (_buscadorVisible) {
+      setState(() => _buscando = false);
+      if (widget.controller.busqueda.isNotEmpty) {
+        widget.controller.cambiarBusqueda('');
+      }
+      return;
+    }
+    setState(() => _buscando = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focoBuscador.requestFocus();
+    });
+  }
+
+  static const _importables = {'md', 'markdown', 'txt'};
+
+  Future<void> _alSoltar(DropDoneDetails detalles) async {
+    setState(() => _soltando = false);
+    // Con un diálogo delante no se importa en lo que queda detrás.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final archivos = <ArchivoSoltado>[];
+    final marcadores = <Uint8List>[];
+    var descartados = 0;
+    void anadir(DropItem elemento) {
+      if (elemento is DropItemDirectory) {
+        elemento.children.forEach(anadir);
+        return;
+      }
+      if (!_importables.contains(elemento.name.split('.').last.toLowerCase())) {
+        descartados++;
+        return;
+      }
+      final marcador = elemento.extraAppleBookmark;
+      if (marcador != null && marcador.isNotEmpty) marcadores.add(marcador);
+      archivos.add((nombre: elemento.name, leer: elemento.readAsBytes));
+    }
+
+    detalles.files.forEach(anadir);
+    // En macOS, el acceso a lo soltado se abre y se cierra expresamente.
+    for (final marcador in marcadores) {
+      await DesktopDrop.instance.startAccessingSecurityScopedResource(
+        bookmark: marcador,
+      );
+    }
+    try {
+      await widget.alSoltar(archivos, descartados: descartados);
+    } finally {
+      for (final marcador in marcadores) {
+        await DesktopDrop.instance.stopAccessingSecurityScopedResource(
+          bookmark: marcador,
+        );
+      }
+    }
   }
 
   @override
@@ -89,41 +160,88 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
             child: SelectorEspacio(controlador: c),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(12, 6, 12, 8),
-            child: TextField(
-              key: Key('sidebar-search'),
-              controller: _buscador,
-              onChanged: c.cambiarBusqueda,
-              style: TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                hintText: t('Buscar en tus notas…'),
-                contentPadding: EdgeInsets.symmetric(vertical: 10),
-                prefixIcon: Icon(Icons.search_rounded, size: 18),
-                suffixIcon: c.busqueda.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: t('Limpiar búsqueda'),
-                        icon: Icon(Icons.close, size: 16),
-                        onPressed: () => c.cambiarBusqueda(''),
-                      ),
-              ),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: Row(
+              children: [
+                _filtro(
+                  Icons.search_rounded,
+                  t(
+                    _buscadorVisible
+                        ? 'Cerrar búsqueda'
+                        : 'Buscar en tus notas…',
+                  ),
+                  _buscadorVisible,
+                  _alternarBuscador,
+                  key: const Key('alternar-buscador'),
+                ),
+                const SizedBox(width: 4),
+                _filtro(
+                  Icons.notes_rounded,
+                  t('Todas las notas'),
+                  c.filtro == FiltroNotas.todas &&
+                      c.carpeta == null &&
+                      c.tag == null,
+                  () => c.cambiarFiltro(FiltroNotas.todas),
+                  key: const Key('filtro-todas'),
+                  cantidad: c.notasActivas.length,
+                ),
+                const SizedBox(width: 4),
+                _filtro(
+                  Icons.star_outline_rounded,
+                  t('Favoritas'),
+                  c.filtro == FiltroNotas.favoritas,
+                  () => c.cambiarFiltro(FiltroNotas.favoritas),
+                  key: const Key('filtro-favoritas'),
+                  cantidad: c.notasActivas.where((n) => n.favorita).length,
+                ),
+              ],
             ),
           ),
-          _navegacion(
-            context,
-            Icons.notes_rounded,
-            t('Todas las notas'),
-            c.filtro == FiltroNotas.todas && c.carpeta == null && c.tag == null,
-            () => c.cambiarFiltro(FiltroNotas.todas),
-            count: c.notasActivas.length,
-          ),
-          _navegacion(
-            context,
-            Icons.star_outline_rounded,
-            t('Favoritas'),
-            c.filtro == FiltroNotas.favoritas,
-            () => c.cambiarFiltro(FiltroNotas.favoritas),
-            count: c.notasActivas.where((n) => n.favorita).length,
+          AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: !_buscadorVisible
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.escape):
+                            _alternarBuscador,
+                      },
+                      child: TextField(
+                        key: const Key('sidebar-search'),
+                        controller: _buscador,
+                        focusNode: _focoBuscador,
+                        onChanged: c.cambiarBusqueda,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: t('Buscar en tus notas…'),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 18,
+                          ),
+                          suffixIcon: c.busqueda.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: t('Limpiar búsqueda'),
+                                  icon: const Icon(Icons.close, size: 16),
+                                  onPressed: () {
+                                    // Se queda abierto para buscar otra cosa.
+                                    setState(() => _buscando = true);
+                                    c.cambiarBusqueda('');
+                                  },
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
           ),
           if (!c.listadoEnArbol) ...[
             _cabeceraSeccion(
@@ -363,29 +481,134 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     );
     // Con poca altura se desplaza todo lo demás, sin recortar la lista.
     final minimo =
-        350.0 +
+        (_buscadorVisible ? 350.0 : 302.0) +
         (widget.mostrarCabecera ? 48 : 0) +
         (c.etiquetas.isEmpty ? 0 : (_etiquetasAbiertas ? 76 : 38)) +
         (c.listadoEnArbol ? 0 : (_carpetasAbiertas ? 160 : 40));
-    return ZonaContextual(
-      acciones: widget.accionesColumna,
-      child: LayoutBuilder(
-        builder: (context, limites) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, libre) => SingleChildScrollView(
-                  child: SizedBox(
-                    height: math.max(minimo, libre.maxHeight),
-                    child: panel,
+    final primario = theme.colorScheme.primary;
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _soltando = true),
+      onDragExited: (_) => setState(() => _soltando = false),
+      onDragDone: _alSoltar,
+      child: Stack(
+        children: [
+          Positioned.fill(child: _zona(panel, pie, minimo)),
+          if (_soltando)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  key: const Key('zona-soltar'),
+                  margin: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(16),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: TemaAplicacion.sidebar(context)
+                        .withValues(alpha: .94),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: primario, width: 2),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.note_add_outlined, color: primario),
+                        const SizedBox(height: 10),
+                        Text(
+                          t('Suelta los archivos Markdown para importarlos'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            // El teclado del móvil apenas deja sitio para buscar.
-            if (limites.maxHeight >= 320) pie,
-          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _zona(Widget panel, Widget pie, double minimo) => ZonaContextual(
+    acciones: widget.accionesColumna,
+    child: LayoutBuilder(
+      builder: (context, limites) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, libre) => SingleChildScrollView(
+                child: SizedBox(
+                  height: math.max(minimo, libre.maxHeight),
+                  child: panel,
+                ),
+              ),
+            ),
+          ),
+          // El teclado del móvil apenas deja sitio para buscar.
+          if (limites.maxHeight >= 320) pie,
+        ],
+      ),
+    ),
+  );
+
+  /// Filtro principal, reducido a su icono.
+  Widget _filtro(
+    IconData icono,
+    String etiqueta,
+    bool elegido,
+    VoidCallback alPulsar, {
+    Key? key,
+    int? cantidad,
+  }) {
+    final primario = Theme.of(context).colorScheme.primary;
+    return Expanded(
+      child: Tooltip(
+        message: etiqueta,
+        child: Semantics(
+          button: true,
+          selected: elegido,
+          child: Material(
+            color: elegido
+                ? primario.withValues(alpha: .12)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+            child: InkWell(
+              key: key,
+              borderRadius: BorderRadius.circular(7),
+              onTap: alPulsar,
+              child: SizedBox(
+                height: 36,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icono, size: 18, color: elegido ? primario : null),
+                    if (cantidad != null)
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 6),
+                          child: Text(
+                            '$cantidad',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFeatures: TemaAplicacion.cifrasTabulares,
+                              color: elegido
+                                  ? primario
+                                  : TemaAplicacion.tenue(context),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

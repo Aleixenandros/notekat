@@ -1,10 +1,23 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../datos/memoria_ventana.dart';
+
 /// La integración nativa solo se activa desde el arranque de escritorio.
 class VentanaEscritorio extends ChangeNotifier with WindowListener {
+  VentanaEscritorio({this.leer = leerVentana, this.escribir = guardarVentana});
+
+  final Future<Map<String, dynamic>?> Function() leer;
+  final Future<void> Function(Map<String, dynamic>) escribir;
   static final instancia = VentanaEscritorio();
+
+  static const minimo = Size(640, 480);
+  Size? _tamano;
+  Timer? _espera;
 
   bool activa = false;
   bool maximizada = false;
@@ -21,18 +34,81 @@ class VentanaEscritorio extends ChangeNotifier with WindowListener {
       return;
     }
     await windowManager.ensureInitialized();
+    final recordada = await leer();
+    _tamano = tamanoRecordado(recordada, _pantalla);
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
     await windowManager.waitUntilReadyToShow(
-      const WindowOptions(
+      WindowOptions(
         title: 'Notekat',
-        minimumSize: Size(640, 480),
+        size: _tamano,
+        minimumSize: minimo,
         titleBarStyle: TitleBarStyle.hidden,
         windowButtonVisibility: false,
       ),
     );
+    if (recordada?['maximizada'] == true) await windowManager.maximize();
     maximizada = await windowManager.isMaximized();
     activa = true;
+  }
+
+  static Size? get _pantalla {
+    final pantallas = WidgetsBinding.instance.platformDispatcher.displays;
+    var ancho = 0.0, alto = 0.0;
+    for (final pantalla in pantallas) {
+      ancho = math.max(ancho, pantalla.size.width / pantalla.devicePixelRatio);
+      alto = math.max(alto, pantalla.size.height / pantalla.devicePixelRatio);
+    }
+    return ancho >= minimo.width && alto >= minimo.height
+        ? Size(ancho, alto)
+        : null;
+  }
+
+  /// El tamaño guardado, sin exceder la pantalla de ahora.
+  static Size? tamanoRecordado(Map<String, dynamic>? datos, Size? pantalla) {
+    final ancho = datos?['ancho'], alto = datos?['alto'];
+    if (ancho is! num || alto is! num || !ancho.isFinite || !alto.isFinite) {
+      return null;
+    }
+    return Size(
+      ancho.toDouble().clamp(minimo.width, pantalla?.width ?? 10000),
+      alto.toDouble().clamp(minimo.height, pantalla?.height ?? 10000),
+    );
+  }
+
+  /// Maximizada o a pantalla completa, se conserva el tamaño anterior.
+  Future<void> recordar() async {
+    _espera?.cancel();
+    _espera = null;
+    try {
+      final ampliada = await windowManager.isMaximized();
+      if (!ampliada &&
+          !await windowManager.isFullScreen() &&
+          !await windowManager.isMinimized()) {
+        _tamano = await windowManager.getSize();
+      }
+      await escribir({
+        if (_tamano case final tamano?) ...{
+          'ancho': tamano.width,
+          'alto': tamano.height,
+        },
+        'maximizada': ampliada,
+      });
+    } catch (_) {
+      // No recordar el tamaño no debe impedir cerrar.
+    }
+  }
+
+  @override
+  void onWindowResize() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 500), recordar);
+  }
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    super.dispose();
   }
 
   Future<void> minimizar() => windowManager.minimize();
@@ -52,6 +128,7 @@ class VentanaEscritorio extends ChangeNotifier with WindowListener {
     _cerrando = true;
     try {
       if (await antesDeCerrar?.call() ?? true) {
+        if (activa) await recordar();
         await windowManager.destroy();
       }
     } finally {

@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../aplicacion/controlador_boveda.dart';
+import '../datos/ubicacion_boveda.dart';
 import 'tema_aplicacion.dart';
 import 'componentes/vista_mapa.dart';
 import 'componentes/editor_nota.dart';
@@ -31,15 +32,24 @@ import 'modulos/panel_tareas.dart';
 import 'modulos/panel_opciones.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
+import '../plugins/ajustes_exportacion.dart';
 import '../plugins/plugin_exportacion.dart';
 import '../sincronizacion/gestor_sincronizacion.dart';
 import 'componentes/dialogo_texto.dart';
 import 'componentes/selector_emoticonos.dart';
 import 'componentes/selector_espacio.dart';
+import 'componentes/icono_espacio.dart';
 
 class PantallaEspacio extends StatefulWidget {
-  const PantallaEspacio({super.key, required this.controller});
+  const PantallaEspacio({
+    super.key,
+    required this.controller,
+    this.ubicacion,
+    this.alAbrirBoveda,
+  });
   final ControladorBoveda controller;
+  final UbicacionBoveda? ubicacion;
+  final Future<void> Function(String ruta)? alAbrirBoveda;
 
   @override
   State<PantallaEspacio> createState() => _EstadoPantallaEspacio();
@@ -87,7 +97,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   void dispose() {
     _sincronizacion.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    VentanaEscritorio.instancia.antesDeCerrar = null;
+    // Al abrir otra bóveda, la pantalla nueva ya ha puesto el suyo.
+    if (VentanaEscritorio.instancia.antesDeCerrar == _guardarAntesDeCerrar) {
+      VentanaEscritorio.instancia.antesDeCerrar = null;
+    }
     super.dispose();
   }
 
@@ -241,6 +254,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               alAbrirOpciones: _abrirOpciones,
               alCrearCarpeta: _crearCarpeta,
               alImportar: _importarMarkdown,
+              alSoltar: _importarSoltados,
               alSeleccionar: (nota) {
                 setState(() => _modulo = 'notas');
                 c.seleccionarNota(nota.id);
@@ -924,6 +938,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       key: ValueKey('opciones-$_aperturasOpciones'),
       controlador: c,
       sincronizacion: _sincronizacion,
+      ubicacion: widget.ubicacion,
+      alAbrirBoveda: widget.alAbrirBoveda,
       seccionInicial: _seccionOpciones,
       alAbrirNotas: () => _cambiarModulo('notas'),
     ),
@@ -1165,8 +1181,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             leadingIcon: const Icon(Icons.workspaces_outlined, size: 18),
             menuChildren: [
               for (final espacio in c.espacios)
-                if (espacio.id != c.espacioActivo)
+                if (espacio.id != c.espacioActivo &&
+                    c.espacioDisponible(espacio.id))
                   MenuItemButton(
+                    leadingIcon: Icon(iconoEspacio(espacio), size: 18),
                     onPressed: () => _moverAEspacio(ids, espacio),
                     child: Text(nombreEspacio(espacio)),
                   ),
@@ -1285,6 +1303,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         notas,
         formato,
         adjuntos: c.adjuntos,
+        ajustes: AjustesExportacion.desde(c.preferencias),
       );
       final destino = await FilePicker.saveFile(
         fileName: archivo.nombre,
@@ -1308,29 +1327,54 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         allowedExtensions: ['md', 'markdown', 'txt'],
         dialogTitle: 'Importar notas Markdown',
       );
-      // Leer todos los archivos antes de modificar la bóveda evita importaciones parciales.
-      final importadas = <({String titulo, String contenido})>[];
-      for (final file in files) {
-        final contenido = utf8
-            .decode(await file.readAsBytes())
-            .replaceFirst(RegExp('^\uFEFF'), '');
-        importadas.add((
-          titulo: p.basenameWithoutExtension(file.name),
-          contenido: contenido,
-        ));
-      }
-      for (final nota in importadas) {
-        c.crearNota(titulo: nota.titulo, contenido: nota.contenido);
-      }
-      if (importadas.isNotEmpty) {
-        _mensaje(
-          t('{cantidad} notas importadas.', {'cantidad': importadas.length}),
-        );
+      await _importar([
+        for (final file in files) (nombre: file.name, leer: file.readAsBytes),
+      ]);
+    } catch (error) {
+      _mensaje('${t('No se han podido importar las notas.')} $error');
+    } finally {
+      if (mounted) setState(() => _operacionArchivo = false);
+    }
+  }
+
+  Future<void> _importarSoltados(
+    List<ArchivoSoltado> archivos, {
+    required int descartados,
+  }) async {
+    if (_operacionArchivo) return;
+    setState(() => _operacionArchivo = true);
+    try {
+      await _importar(archivos);
+      if (archivos.isEmpty && descartados > 0) {
+        _mensaje(t('Solo se importan archivos .md, .markdown y .txt.'));
       }
     } catch (error) {
       _mensaje('${t('No se han podido importar las notas.')} $error');
     } finally {
       if (mounted) setState(() => _operacionArchivo = false);
+    }
+  }
+
+  Future<void> _importar(List<ArchivoSoltado> archivos) async {
+    // Leer todos los archivos antes de modificar la bóveda evita importaciones parciales.
+    final importadas = <({String titulo, String contenido})>[];
+    for (final archivo in archivos) {
+      final contenido = utf8
+          .decode(await archivo.leer())
+          .replaceFirst(RegExp('^\uFEFF'), '');
+      importadas.add((
+        titulo: p.basenameWithoutExtension(archivo.nombre),
+        contenido: contenido,
+      ));
+    }
+    if (!mounted) return;
+    for (final nota in importadas) {
+      c.crearNota(titulo: nota.titulo, contenido: nota.contenido);
+    }
+    if (importadas.isNotEmpty) {
+      _mensaje(
+        t('{cantidad} notas importadas.', {'cantidad': importadas.length}),
+      );
     }
   }
 

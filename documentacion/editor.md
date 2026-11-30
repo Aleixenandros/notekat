@@ -45,6 +45,14 @@ En la papelera, **Eliminar definitivamente** borra una nota o una selección con
 
 Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tareas, enlaces `[[ ]]` y papelera no se mezclan con los demás. El selector está sobre la búsqueda y en Tareas. El espacio principal no se puede eliminar; al eliminar otro se elige entre pasar su contenido al principal o llevar las notas a su papelera y borrar las tareas. **Mover a otro espacio** está en el menú de cada nota.
 
+El icono se cambia desde el selector de espacios y se sincroniza.
+
+En Linux y en Windows instalado, **Opciones → Almacenamiento → Carpeta de cada espacio** permite guardar las notas, los adjuntos y el historial de un espacio en su propia carpeta; las tareas, las preferencias y los nombres siguen en la bóveda. Es un ajuste de cada equipo. Al elegir una carpeta las notas se mueven a ella; al volver con los demás, su copia se conserva. Una carpeta con otra bóveda no se abre como espacio: sus archivos se apartan en una subcarpeta. Si la carpeta no está disponible, el espacio y la sincronización se bloquean hasta que vuelva.
+
+## Números de línea
+
+El botón **#** de la barra del editor, o **Opciones → Apariencia**, muestra en el margen izquierdo el número de cada línea. Una línea que ocupa varios renglones lleva un solo número.
+
 ## Adjuntos
 
 Abre el botón **Adjuntos** (clip) del editor y pulsa **Añadir archivos**. Puedes seleccionar varios archivos: se copian a la bóveda y se insertan en la posición del cursor. Las imágenes aparecen dentro de la nota; los demás archivos, como enlaces. No se modifica el original ni se depende de su ubicación después de importarlo.

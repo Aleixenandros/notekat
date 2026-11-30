@@ -13,9 +13,11 @@ class PanelPlugins extends StatelessWidget {
     super.key,
     required this.controlador,
     required this.alConfigurarSincronizacion,
+    required this.alConfigurarExportacion,
   });
   final ControladorBoveda controlador;
   final VoidCallback alConfigurarSincronizacion;
+  final VoidCallback alConfigurarExportacion;
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +99,15 @@ class PanelPlugins extends StatelessWidget {
                     color: TemaAplicacion.tenue(context),
                   ),
                 ),
+                if (controlador.exportacionHabilitada) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('configurar-exportacion'),
+                    onPressed: alConfigurarExportacion,
+                    icon: const Icon(Icons.tune, size: 18),
+                    label: Text(t('Configurar')),
+                  ),
+                ],
               ],
             ),
           ),

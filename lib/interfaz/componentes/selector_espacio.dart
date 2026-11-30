@@ -6,6 +6,8 @@ import '../../dominio/espacio.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../tema_aplicacion.dart';
 import 'dialogo_texto.dart';
+import 'elementos_comunes.dart';
+import 'icono_espacio.dart';
 
 String nombreEspacio(Espacio espacio) =>
     espacio.nombre.isEmpty ? t('Principal') : espacio.nombre;
@@ -40,9 +42,11 @@ class SelectorEspacio extends StatelessWidget {
           MenuItemButton(
             key: ValueKey('espacio-${espacio.id}'),
             leadingIcon: Icon(
-              Icons.check,
+              c.espacioDisponible(espacio.id)
+                  ? iconoEspacio(espacio)
+                  : Icons.folder_off_outlined,
               size: 18,
-              color: espacio.id == activo.id ? primario : Colors.transparent,
+              color: espacio.id == activo.id ? primario : null,
             ),
             trailingIcon: Text(
               '${c.todasLasNotas.where((n) => n.espacio == espacio.id && !n.eliminada).length}',
@@ -52,13 +56,16 @@ class SelectorEspacio extends StatelessWidget {
                 color: TemaAplicacion.tenue(context),
               ),
             ),
-            onPressed: () => c.cambiarEspacio(espacio.id),
+            onPressed: () => _abrir(context, espacio),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 120, maxWidth: 260),
               child: Text(
                 nombreEspacio(espacio),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: espacio.id == activo.id
+                    ? TextStyle(color: primario, fontWeight: FontWeight.w600)
+                    : null,
               ),
             ),
           ),
@@ -72,6 +79,11 @@ class SelectorEspacio extends StatelessWidget {
           leadingIcon: const Icon(Icons.edit_outlined, size: 18),
           onPressed: () => _renombrar(context, activo),
           child: Text(t('Renombrar espacio')),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.interests_outlined, size: 18),
+          onPressed: () => elegirIconoEspacio(context, c, activo),
+          child: Text(t('Cambiar icono')),
         ),
         if (activo.id != Espacio.idPrincipal)
           MenuItemButton(
@@ -93,7 +105,7 @@ class SelectorEspacio extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
-                  Icon(Icons.workspaces_outlined, size: 17, color: primario),
+                  Icon(iconoEspacio(activo), size: 17, color: primario),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -119,6 +131,23 @@ class SelectorEspacio extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Si su carpeta no estaba, se comprueba si ya se ha conectado.
+  Future<void> _abrir(BuildContext context, Espacio espacio) async {
+    if (!controlador.espacioDisponible(espacio.id)) {
+      await controlador.recargar();
+      if (!controlador.espacioDisponible(espacio.id)) {
+        if (context.mounted) {
+          mostrarAviso(
+            context,
+            t('La carpeta del espacio no está disponible.'),
+          );
+        }
+        return;
+      }
+    }
+    controlador.cambiarEspacio(espacio.id);
   }
 
   Future<void> _renombrar(BuildContext context, Espacio espacio) =>

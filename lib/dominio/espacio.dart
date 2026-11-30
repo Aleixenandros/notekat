@@ -5,6 +5,7 @@ class Espacio {
     required this.id,
     required this.nombre,
     this.carpetas = const [],
+    this.icono = '',
   });
 
   /// El espacio principal existe siempre. Su identificador vacío hace que las
@@ -17,15 +18,17 @@ class Espacio {
   final String nombre;
   final List<String> carpetas;
 
-  Espacio copiar({String? nombre, List<String>? carpetas}) => Espacio(
-    id: id,
-    nombre: nombre ?? this.nombre,
-    carpetas: carpetas ?? this.carpetas,
-  );
+  /// Clave del icono elegido; vacía hasta que se elige uno.
+  final String icono;
+
+  /// El principal solo se guarda si tiene algo propio.
+  bool get tieneFicha =>
+      id != idPrincipal || nombre.isNotEmpty || icono.isNotEmpty;
 
   Map<String, Object?> aJson() => {
     'id': id,
     'name': nombre,
+    if (icono.isNotEmpty) 'icon': icono,
     if (id != idPrincipal) 'folders': carpetas,
   };
 
@@ -42,6 +45,7 @@ class Espacio {
       id: id,
       nombre: json['name'] as String? ?? '',
       carpetas: (json['folders'] as List? ?? []).cast<String>(),
+      icono: json['icon'] as String? ?? '',
     );
   }
 }

@@ -50,6 +50,54 @@ void main() {
     },
   );
 
+  test('Recuerda el tamaño anterior a maximizar', () async {
+    var maximizada = false;
+    var ancho = 1111.0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          canal,
+          (llamada) async => switch (llamada.method) {
+            'isMaximized' => maximizada,
+            'getBounds' => {
+              'x': 0.0,
+              'y': 0.0,
+              'width': ancho,
+              'height': 777.0,
+            },
+            _ => false,
+          },
+        );
+    final escritos = <Map<String, dynamic>>[];
+    final ventana = VentanaEscritorio(
+      leer: () async => null,
+      escribir: (datos) async => escritos.add(datos),
+    )..activa = true;
+    ventana.onWindowResize();
+    ventana.onWindowResize();
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(escritos, [
+      {'ancho': 1111.0, 'alto': 777.0, 'maximizada': false},
+    ]);
+    maximizada = true;
+    ancho = 1920;
+    await ventana.cerrar();
+    expect(escritos.last, {'ancho': 1111.0, 'alto': 777.0, 'maximizada': true});
+    ventana.dispose();
+  });
+
+  test('El tamaño recordado cabe en la pantalla y no baja del mínimo', () {
+    Size? leer(Object? ancho, Object? alto, [Size? pantalla]) =>
+        VentanaEscritorio.tamanoRecordado({
+          'ancho': ancho,
+          'alto': alto,
+        }, pantalla);
+    expect(leer(1000, 700), const Size(1000, 700));
+    expect(leer(3000, 100, const Size(1366, 768)), const Size(1366, 480));
+    expect(leer('x', 700), isNull);
+    expect(leer(double.nan, 700), isNull);
+    expect(VentanaEscritorio.tamanoRecordado(null, null), isNull);
+  });
+
   testWidgets('Los controles funcionan y un fallo al guardar impide cerrar', (
     probador,
   ) async {

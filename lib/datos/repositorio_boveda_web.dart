@@ -7,8 +7,12 @@ import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/version_nota.dart';
 import 'repositorio_boveda.dart';
+import 'ubicacion_boveda.dart';
 
-Future<RepositorioBoveda> crearRepositorioBoveda() async {
+Future<RepositorioBoveda> crearAlmacenamiento(
+  void Function(UbicacionBoveda?) alConocerUbicacion,
+) async {
+  alConocerUbicacion(null);
   // Mantener el nombre histórico permite reabrir las notas de Glosala.
   // Nunca sustituir silenciosamente el almacenamiento persistente por memoria.
   final baseDatos = await idbFactoryWeb.open(

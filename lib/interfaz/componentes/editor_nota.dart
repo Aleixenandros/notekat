@@ -18,6 +18,7 @@ import '../../dominio/casillas.dart';
 import '../../dominio/nota.dart';
 import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
+import 'numeros_linea.dart';
 import 'selector_emoticonos.dart';
 import 'selector_espacio.dart';
 import 'dialogo_adjuntos.dart';
@@ -49,6 +50,7 @@ class EstadoEditorNota extends State<EditorNota> {
   late HistorialEdicion _historial;
   bool _restaurandoHistorial = false;
   final _campoEdicion = GlobalKey();
+  final _campoTexto = GlobalKey();
   final _consulta = TextEditingController();
   final _reemplazo = TextEditingController();
   final _focoBusqueda = FocusNode();
@@ -704,6 +706,21 @@ class EstadoEditorNota extends State<EditorNota> {
                             onPressed: _insertarEmoticono,
                             visualDensity: VisualDensity.compact,
                           ),
+                          IconButton(
+                            key: const Key('alternar-numeros'),
+                            tooltip: t('Números de línea'),
+                            isSelected: c.numerosLinea,
+                            icon: Icon(
+                              Icons.tag,
+                              size: 18,
+                              color: c.numerosLinea
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                            ),
+                            onPressed: () =>
+                                c.configurar('numeros_linea', !c.numerosLinea),
+                            visualDensity: VisualDensity.compact,
+                          ),
                         ],
                       ),
                     ),
@@ -900,6 +917,41 @@ class EstadoEditorNota extends State<EditorNota> {
     letterSpacing: 0,
   );
 
+  /// El campo conserva su estado al mostrar u ocultar los números.
+  Widget _conNumeros(Widget campo) => Stack(
+    children: [
+      Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: widget.controller.numerosLinea
+              ? NumerosLinea.ancho(context, _texto.text, _estiloNumeros)
+              : 0,
+        ),
+        child: KeyedSubtree(key: _campoTexto, child: campo),
+      ),
+      if (widget.controller.numerosLinea)
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: 0,
+          child: NumerosLinea(
+            key: const Key('numeros-linea'),
+            texto: _texto,
+            campo: _campoTexto,
+            desplazamiento: _desplazamientoEditor,
+            estilo: _estiloNumeros,
+            color: TemaAplicacion.tenue(context).withValues(alpha: .75),
+            colorActual: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+    ],
+  );
+
+  static const _estiloNumeros = TextStyle(
+    fontFamily: 'JetBrainsMono',
+    fontSize: 11.5,
+    letterSpacing: 0,
+  );
+
   /// El título se desplaza con el texto, como en la lectura.
   Widget _panelEdicion(BuildContext context, bool estrecho) => LayoutBuilder(
     key: _campoEdicion,
@@ -963,40 +1015,42 @@ class EstadoEditorNota extends State<EditorNota> {
                         },
                       ),
                     },
-                    child: TextField(
-                      key: Key('markdown-editor'),
-                      readOnly: widget.nota.eliminada,
-                      controller: _texto,
-                      focusNode: _foco,
-                      // Ocupa lo que se ve para poder pulsar en cualquier parte.
-                      minLines:
-                          ((limites.maxHeight - 130) /
-                                  (_estiloEdicion.fontSize! *
-                                      _estiloEdicion.height!))
-                              .floor()
-                              .clamp(1, 200),
-                      maxLines: null,
-                      textAlignVertical: TextAlignVertical.top,
-                      keyboardType: TextInputType.multiline,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      smartDashesType: SmartDashesType.disabled,
-                      smartQuotesType: SmartQuotesType.disabled,
-                      style: _estiloEdicion.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: t(
-                          'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                    child: _conNumeros(
+                      TextField(
+                        key: Key('markdown-editor'),
+                        readOnly: widget.nota.eliminada,
+                        controller: _texto,
+                        focusNode: _foco,
+                        // Ocupa lo que se ve para poder pulsar en cualquier parte.
+                        minLines:
+                            ((limites.maxHeight - 130) /
+                                    (_estiloEdicion.fontSize! *
+                                        _estiloEdicion.height!))
+                                .floor()
+                                .clamp(1, 200),
+                        maxLines: null,
+                        textAlignVertical: TextAlignVertical.top,
+                        keyboardType: TextInputType.multiline,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        style: _estiloEdicion.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
-                        hintStyle: _estiloEdicion.copyWith(
-                          color: TemaAplicacion.tenue(context),
+                        decoration: InputDecoration(
+                          hintText: t(
+                            'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                          ),
+                          hintStyle: _estiloEdicion.copyWith(
+                            color: TemaAplicacion.tenue(context),
+                          ),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                         ),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
                       ),
                     ),
                   ),

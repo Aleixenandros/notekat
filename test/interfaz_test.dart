@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
@@ -43,12 +44,27 @@ void main() {
       await probador.tap(find.text('Leer'));
       await probador.pumpAndSettle();
       expect(find.byKey(const Key('markdown-editor')), findsNothing);
+      expect(find.byKey(const Key('sidebar-search')), findsNothing);
+      await probador.tap(find.byKey(const Key('alternar-buscador')));
+      await probador.pumpAndSettle();
       await probador.enterText(
         find.byKey(const Key('sidebar-search')),
         'Contenido guardado',
       );
       await probador.pumpAndSettle();
       expect(controlador.notasVisibles, hasLength(1));
+      // Escape cierra el buscador y quita la búsqueda.
+      await probador.sendKeyEvent(LogicalKeyboardKey.escape);
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('sidebar-search')), findsNothing);
+      expect(controlador.busqueda, isEmpty);
+      controlador.alternarFavorita(controlador.notaSeleccionada!.id);
+      await probador.tap(find.byKey(const Key('filtro-favoritas')));
+      await probador.pumpAndSettle();
+      expect(controlador.filtro, FiltroNotas.favoritas);
+      await probador.tap(find.byKey(const Key('filtro-todas')));
+      await probador.pumpAndSettle();
+      expect(controlador.filtro, FiltroNotas.todas);
       expect(probador.takeException(), isNull);
     },
   );
@@ -108,6 +124,8 @@ void main() {
     probador.view.viewInsets = const FakeViewPadding(bottom: 280);
     addTearDown(probador.view.resetViewInsets);
     await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('alternar-buscador')));
+    await probador.pumpAndSettle();
     await probador.enterText(find.byKey(const Key('sidebar-search')), 'idea');
     await probador.pumpAndSettle();
     expect(probador.takeException(), isNull);
@@ -122,6 +140,8 @@ void main() {
     await probador.tap(find.text('CARPETAS'));
     await probador.pumpAndSettle();
     expect(find.byTooltip('Nueva carpeta'), findsOneWidget);
+    await probador.tap(find.byKey(const Key('alternar-buscador')));
+    await probador.pumpAndSettle();
     await probador.enterText(find.byKey(const Key('sidebar-search')), 'idea');
     await probador.tap(find.byTooltip('Ocultar bóveda'));
     await probador.pumpAndSettle();
@@ -139,7 +159,7 @@ void main() {
     expect(probador.takeException(), isNull);
   });
 
-  testWidgets('Opciones separa secciones y sitúa sincronización al final', (
+  testWidgets('Opciones separa secciones y sitúa Acerca de al final', (
     probador,
   ) async {
     await preparar(probador, const Size(1280, 720));
@@ -156,11 +176,22 @@ void main() {
     await probador.tap(find.byKey(const Key('activar-plugin-sincronizacion')));
     await probador.pumpAndSettle();
     expect(
-      probador.getTopLeft(sincronizacion).dy,
-      greaterThan(
-        probador.getBottomLeft(find.byKey(const Key('opciones-acerca'))).dy,
-      ),
+      probador.getTopLeft(find.byKey(const Key('opciones-acerca'))).dy,
+      greaterThan(probador.getBottomLeft(sincronizacion).dy),
     );
+    await probador.tap(find.byKey(const Key('configurar-exportacion')));
+    await probador.pumpAndSettle();
+    expect(find.byKey(const Key('texto-marca')), findsNothing);
+    await probador.tap(find.byKey(const ValueKey('exp_marca')));
+    await probador.pumpAndSettle();
+    await probador.enterText(find.byKey(const Key('texto-marca')), 'Borrador');
+    await probador.tap(find.byKey(const ValueKey('exp_papel-a5')));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('opciones-plugins')));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('activar-plugin-exportacion')));
+    await probador.pumpAndSettle();
+    expect(find.byKey(const Key('opciones-exportacion')), findsNothing);
     await probador.tap(sincronizacion);
     await probador.pumpAndSettle();
     expect(find.text('URL de la carpeta WebDAV'), findsOneWidget);

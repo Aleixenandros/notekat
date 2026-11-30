@@ -16,7 +16,11 @@ class Boveda {
     this.historial = const {},
     this.espacios = const [],
     this.purgadas = const {},
+    this.espaciosNoDisponibles = const {},
   });
+
+  /// Espacios guardados en una carpeta que ahora no se puede leer.
+  final Set<String> espaciosNoDisponibles;
 
   final List<Nota> notas;
 

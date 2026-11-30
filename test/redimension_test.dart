@@ -63,6 +63,8 @@ void main() {
     c.configurar('idioma', idioma);
     c.configurar('plugin_sincronizacion', true);
     c.configurar('ancho_boveda', 480);
+    c.configurar('numeros_linea', true);
+    c.configurar('exp_marca', true);
     for (var i = 0; i < 12; i++) {
       c.anadirCarpeta('Carpeta con un nombre bastante largo $i');
     }
@@ -136,6 +138,10 @@ void main() {
         await en('separado', () async => c.cambiarListado(enArbol: false));
         await en('etiquetas', () => p.tap(find.text(t('ETIQUETAS')).first));
         await en('seleccion', () async => c.marcarTodasVisibles());
+        await en(
+          'buscador',
+          () => p.tap(find.byKey(const Key('alternar-buscador'))),
+        );
         await en('papelera', () async => c.cambiarFiltro(FiltroNotas.papelera));
         await en('mapa', () async => c.mostrarMapa(true));
         c.mostrarMapa(false);
@@ -146,6 +152,7 @@ void main() {
           'idiomas',
           'boveda',
           'plugins',
+          'exportacion',
           'acerca',
           'sincronizacion',
         ]) {

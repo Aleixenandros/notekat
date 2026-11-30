@@ -23,6 +23,9 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
+  // La aplicación dibuja su cabecera. Si el marco se retira con la ventana ya
+  // creada, en Wayland GTK descuenta su sombra y encoge en cada apertura.
+  gtk_window_set_decorated(window, FALSE);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and

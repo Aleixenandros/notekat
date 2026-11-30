@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:pdf/widgets.dart' as pdf;
 import 'package:xml/xml.dart';
 
 import '../dominio/nota.dart';
+import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
 
 enum FormatoExportacion { markdown, html, pdf, ods }
@@ -37,6 +39,7 @@ class PluginExportacion implements PluginNotekat {
     List<Nota> notas,
     FormatoExportacion formato, {
     List<Adjunto> adjuntos = const [],
+    AjustesExportacion ajustes = const AjustesExportacion(),
   }) async {
     if (notas.isEmpty) throw ArgumentError('Selecciona al menos una nota.');
     final ids = notas.expand((n) => n.idsAdjuntos).toSet();
@@ -53,7 +56,7 @@ class PluginExportacion implements PluginNotekat {
         }
         return nota.copiar(contenido: texto);
       }).toList();
-      final documento = await exportar(portables, formato);
+      final documento = await exportar(portables, formato, ajustes: ajustes);
       final paquete = documento.tipoMime == 'application/zip'
           ? ZipDecoder().decodeBytes(documento.bytes)
           : (Archive()..addFile(
@@ -114,8 +117,9 @@ class PluginExportacion implements PluginNotekat {
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\'">'
             '<title>${_escapar(nombre)}</title><style>body{font:16px/1.8 system-ui;max-width:850px;margin:48px auto;padding:24px;color:#262330}'
             'h1,h2,h3{line-height:1.3}article{margin-bottom:64px}pre,blockquote{padding:18px;background:#f5f2fa;border-radius:8px}'
-            'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}</style></head><body>'
-            '${notas.map((nota) => '<article id="${nota.id}"><h1>${_escapar(nota.titulo)}</h1>${_htmlSeguro(_analizar(nota.contenido))}</article>').join()}'
+            'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
+            '${_estiloMarca(ajustes)}</style></head><body>${_marcaHtml(ajustes)}'
+            '${notas.map((nota) => '<article id="${nota.id}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${_htmlSeguro(_analizar(nota.contenido))}</article>').join()}'
             '</body></html>';
         return ArchivoExportado(
           '$nombre.html',
@@ -126,7 +130,7 @@ class PluginExportacion implements PluginNotekat {
         return ArchivoExportado(
           '$nombre.pdf',
           'application/pdf',
-          await _pdf(notas),
+          await _pdf(notas, ajustes),
         );
       case FormatoExportacion.ods:
         return ArchivoExportado(
@@ -204,7 +208,32 @@ class PluginExportacion implements PluginNotekat {
   bool _rutaAdjunto(String ruta) =>
       RegExp(r'^adjuntos/[a-f0-9]{64}/[^/]+$').hasMatch(ruta);
 
-  Future<Uint8List> _pdf(List<Nota> notas) async {
+  /// Se repite en cada página al imprimir y no estorba al seleccionar.
+  String _estiloMarca(AjustesExportacion ajustes) {
+    final marca = ajustes.marca;
+    if (marca == null) return ajustes.datos ? '.datos{color:#6b6573}' : '';
+    final tamano = (100 / math.max(1, marca.runes.length)).clamp(2, 14);
+    return '.datos{color:#6b6573}'
+        '.marca{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;user-select:none;z-index:-1;overflow:hidden}'
+        '.marca span{transform:rotate(-35deg);white-space:nowrap;font-weight:700;font-size:${tamano.toStringAsFixed(1)}vw;color:rgba(0,0,0,${ajustes.opacidad})}';
+  }
+
+  String _marcaHtml(AjustesExportacion ajustes) => ajustes.marca == null
+      ? ''
+      : '<div class="marca" aria-hidden="true"><span>${_escapar(ajustes.marca!)}</span></div>';
+
+  String _datos(Nota nota) {
+    final fecha = nota.modificadaEl.toLocal();
+    String dos(int n) => n.toString().padLeft(2, '0');
+    return [
+      if (nota.carpeta.isNotEmpty) nota.carpeta,
+      if (nota.etiquetas.isNotEmpty)
+        nota.etiquetas.map((etiqueta) => '#$etiqueta').join(' '),
+      '${fecha.year}-${dos(fecha.month)}-${dos(fecha.day)}',
+    ].join(' · ');
+  }
+
+  Future<Uint8List> _pdf(List<Nota> notas, AjustesExportacion ajustes) async {
     final fuente = pdf.Font.ttf(
       await rootBundle.load('recursos/fuentes/Inter.ttf'),
     );
@@ -215,34 +244,60 @@ class PluginExportacion implements PluginNotekat {
       title: notas.length == 1 ? notas.first.titulo : 'Notekat',
       author: 'Notekat',
     );
+    final papel = switch (ajustes.papel) {
+      PapelExportacion.a4 => PdfPageFormat.a4,
+      PapelExportacion.a5 => PdfPageFormat.a5,
+      PapelExportacion.carta => PdfPageFormat.letter,
+    };
     for (final nota in notas) {
       documento.addPage(
         pdf.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          theme: pdf.ThemeData.withFont(
-            base: fuente,
-            bold: fuente,
-            italic: fuente,
-            boldItalic: fuente,
+          pageTheme: pdf.PageTheme(
+            pageFormat: ajustes.horizontal ? papel.landscape : papel,
+            theme: pdf.ThemeData.withFont(
+              base: fuente,
+              bold: fuente,
+              italic: fuente,
+              boldItalic: fuente,
+            ),
+            margin: const pdf.EdgeInsets.all(42),
+            buildBackground: ajustes.marca == null
+                ? null
+                : (_) => _marcaPdf(ajustes),
           ),
-          margin: const pdf.EdgeInsets.all(42),
           maxPages: 500,
-          footer: (contexto) => pdf.Align(
-            alignment: pdf.Alignment.centerRight,
-            child: pdf.Text(
-              'Notekat · ${contexto.pageNumber}',
-              style: const pdf.TextStyle(fontSize: 8, color: PdfColors.grey),
-            ),
-          ),
+          footer: !ajustes.paginas
+              ? null
+              : (contexto) => pdf.Align(
+                  alignment: pdf.Alignment.centerRight,
+                  child: pdf.Text(
+                    'Notekat · ${contexto.pageNumber}',
+                    style: const pdf.TextStyle(
+                      fontSize: 8,
+                      color: PdfColors.grey,
+                    ),
+                  ),
+                ),
           build: (_) => [
-            pdf.Text(
-              nota.titulo,
-              style: pdf.TextStyle(
-                fontSize: 25,
-                fontWeight: pdf.FontWeight.bold,
+            if (ajustes.titulo)
+              pdf.Text(
+                nota.titulo,
+                style: pdf.TextStyle(
+                  fontSize: 25,
+                  fontWeight: pdf.FontWeight.bold,
+                ),
               ),
-            ),
-            pdf.SizedBox(height: 20),
+            if (ajustes.datos) ...[
+              pdf.SizedBox(height: 6),
+              pdf.Text(
+                _datos(nota),
+                style: const pdf.TextStyle(
+                  fontSize: 9,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ],
+            if (ajustes.titulo || ajustes.datos) pdf.SizedBox(height: 20),
             ..._bloquesPdf(_analizar(nota.contenido), mono),
           ],
         ),
@@ -250,6 +305,32 @@ class PluginExportacion implements PluginNotekat {
     }
     return documento.save();
   }
+
+  pdf.Widget _marcaPdf(AjustesExportacion ajustes) => pdf.FullPage(
+    ignoreMargins: true,
+    child: pdf.Padding(
+      padding: const pdf.EdgeInsets.all(50),
+      child: pdf.FittedBox(
+        child: pdf.Transform.rotateBox(
+          angle: math.pi / 5,
+          child: pdf.Opacity(
+            opacity: ajustes.opacidad,
+            // Los márgenes evitan que una marca corta salga enorme.
+            child: pdf.Padding(
+              padding: const pdf.EdgeInsets.all(24),
+              child: pdf.Text(
+                ajustes.marca!,
+                style: const pdf.TextStyle(
+                  fontSize: 40,
+                  color: PdfColors.black,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   List<pdf.Widget> _bloquesPdf(List<md.Node> nodos, pdf.Font mono) {
     final resultado = <pdf.Widget>[];

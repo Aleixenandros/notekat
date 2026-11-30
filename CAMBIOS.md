@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## [0.2.8] — 2026-12-01
+
+- Cada espacio puede guardar sus notas, adjuntos e historial en su propia carpeta, en Linux y en Windows instalado; de fábrica siguen todos en la bóveda. Si la carpeta no está disponible, ese espacio y la sincronización se bloquean hasta que vuelva, y lo demás se sigue guardando.
+- Cada espacio puede llevar su icono, que se sincroniza.
+- Arrastra y suelta archivos `.md`, `.markdown` o `.txt` en la columna de notas para importarlos.
+- Buscar, Todas las notas y Favoritas son iconos en una misma línea; Buscar despliega el buscador y Escape lo cierra.
+- Números de línea opcionales en el margen izquierdo del editor.
+- La exportación tiene su menú en Opciones: marca de agua (desactivada de fábrica), título, datos de la nota, tamaño y orientación de página y numeración.
+- En Opciones, Acerca de es la última sección; las de los plugins van con las demás.
+- La ubicación de la bóveda se puede cambiar desde **Opciones → Almacenamiento** en Linux y en Windows instalado. También se puede abrir otra bóveda existente o volver a la ubicación predeterminada. Cambiarla no borra la copia anterior, y si la carpeta no está disponible no se crea una bóveda vacía.
+- En escritorio se recuerda el tamaño de la ventana, y si estaba maximizada, al cerrar y volver a abrir.
+
 ## [0.2.7] — 2026-11-30
 
 - Al redimensionar: la papelera y la sincronización permanecen visibles en ventanas bajas, el mapa se encuadra de nuevo y tiene un botón para verlo entero, y los avisos vacíos se desplazan en lugar de recortarse.

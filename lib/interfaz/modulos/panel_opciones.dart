@@ -6,8 +6,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../datos/ubicacion_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import 'panel_plugins.dart';
+import 'panel_exportacion.dart';
+import 'panel_ubicacion.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
 import '../tema_aplicacion.dart';
@@ -20,11 +23,15 @@ class PanelOpciones extends StatefulWidget {
     required this.alAbrirNotas,
     required this.sincronizacion,
     this.seccionInicial = 'apariencia',
+    this.ubicacion,
+    this.alAbrirBoveda,
   });
   final ControladorBoveda controlador;
   final VoidCallback alAbrirNotas;
   final GestorSincronizacion sincronizacion;
   final String seccionInicial;
+  final UbicacionBoveda? ubicacion;
+  final Future<void> Function(String ruta)? alAbrirBoveda;
   @override
   State<PanelOpciones> createState() => _EstadoPanelOpciones();
 }
@@ -140,9 +147,19 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     'idiomas': (Icons.translate_rounded, 'Idiomas'),
     'boveda': (Icons.folder_outlined, 'Almacenamiento'),
     'plugins': (Icons.extension_outlined, 'Plugins'),
-    'acerca': (Icons.info_outline_rounded, 'Acerca de'),
+    'exportacion': (Icons.file_download_outlined, 'Exportación'),
     'sincronizacion': (Icons.sync_rounded, 'Sincronización'),
+    'acerca': (Icons.info_outline_rounded, 'Acerca de'),
   };
+
+  /// Los menús de los plugins aparecen al activarlos.
+  Iterable<String> get _visibles => _secciones.keys.where(
+    (clave) => switch (clave) {
+      'exportacion' => widget.controlador.exportacionHabilitada,
+      'sincronizacion' => _sincronizacion,
+      _ => true,
+    },
+  );
 
   bool get _sincronizacion => widget.controlador.sincronizacionHabilitada;
 
@@ -158,9 +175,14 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
             controlador: widget.controlador,
             alConfigurarSincronizacion: () =>
                 setState(() => _seccion = 'sincronizacion'),
+            alConfigurarExportacion: () =>
+                setState(() => _seccion = 'exportacion'),
           ),
         ]),
         'acerca' => const PanelAcerca(),
+        'exportacion' when widget.controlador.exportacionHabilitada => _pagina([
+          PanelExportacion(controlador: widget.controlador),
+        ]),
         'sincronizacion' when _sincronizacion => PanelSincronizacion(
           gestor: widget.sincronizacion,
         ),
@@ -180,12 +202,11 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
                   isExpanded: true,
                   decoration: InputDecoration(labelText: t('Opciones')),
                   items: [
-                    for (final entrada in _secciones.entries)
-                      if (entrada.key != 'sincronizacion' || _sincronizacion)
-                        DropdownMenuItem(
-                          value: entrada.key,
-                          child: Text(t(entrada.value.$2)),
-                        ),
+                    for (final clave in _visibles)
+                      DropdownMenuItem(
+                        value: clave,
+                        child: Text(t(_secciones[clave]!.$2)),
+                      ),
                   ],
                   onChanged: (valor) {
                     if (valor != null) setState(() => _seccion = valor);
@@ -214,13 +235,9 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final clave in _secciones.keys.where(
-                              (clave) => clave != 'sincronizacion',
-                            ))
+                            for (final clave in _visibles) ...[
+                              if (clave == 'acerca') const Divider(height: 17),
                               _destino(clave),
-                            if (_sincronizacion) ...[
-                              const Divider(height: 17),
-                              _destino('sincronizacion'),
                             ],
                           ],
                         ),
@@ -473,6 +490,18 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         style: _explicacion,
       ),
+      const SizedBox(height: 28),
+      _apartado('Editor'),
+      SwitchListTile(
+        key: const Key('numeros-linea-opcion'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t('Números de línea')),
+        subtitle: Text(
+          t('Numera las líneas en el margen izquierdo al editar.'),
+        ),
+        value: c.numerosLinea,
+        onChanged: (valor) => c.configurar('numeros_linea', valor),
+      ),
     ]);
   }
 
@@ -606,6 +635,13 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         style: _explicacion,
       ),
+      if (widget.ubicacion case final ubicacion?)
+        PanelUbicacion(
+          ubicacion: ubicacion,
+          controlador: c,
+          sincronizacion: widget.sincronizacion,
+          alAbrirBoveda: widget.alAbrirBoveda,
+        ),
     ]);
   }
 }

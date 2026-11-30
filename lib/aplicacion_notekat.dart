@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 
 import 'aplicacion/controlador_boveda.dart';
 import 'datos/fabrica_repositorio.dart';
+import 'datos/repositorio_boveda.dart';
+import 'datos/ubicacion_boveda.dart';
 import 'interfaz/tema_aplicacion.dart';
 import 'interfaz/pantalla_espacio.dart';
 import 'interfaz/ventana_escritorio.dart';
@@ -30,6 +32,7 @@ class InicioNotekat extends StatefulWidget {
 
 class _EstadoInicioNotekat extends State<InicioNotekat> {
   ControladorBoveda? _controlador;
+  UbicacionBoveda? _ubicacion;
   Object? _error;
 
   @override
@@ -42,9 +45,23 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
     setState(() => _error = null);
     try {
       await GestorIdiomas.instancia.cargar();
-      final repositorio = await crearRepositorioBoveda();
-      final controller = ControladorBoveda(repositorio);
-      await controller.inicializar();
+      final controller = await _abrir(
+        await crearAlmacenamiento((ubicacion) => _ubicacion = ubicacion),
+      );
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      setState(() => _controlador = controller);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Future<ControladorBoveda> _abrir(RepositorioBoveda repositorio) async {
+    final controller = ControladorBoveda(repositorio);
+    await controller.inicializar();
+    if (controller.cargada) {
       for (final codigo in GestorIdiomas.disponibles.keys) {
         final fuente = controller.preferencias['idioma_xml_$codigo'];
         if (fuente is String) {
@@ -55,11 +72,31 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
       final idioma = controller.preferencias['idioma'] as String? ?? 'es';
       GestorIdiomas.instancia.actual =
           GestorIdiomas.disponibles.containsKey(idioma) ? idioma : 'es';
-      if (!mounted) {
-        controller.dispose();
-        return;
-      }
-      setState(() => _controlador = controller);
+    }
+    return controller;
+  }
+
+  /// Cambia a una bóveda que ya existe; la actual se guarda y queda en su sitio.
+  Future<void> _abrirBoveda(String ruta) async {
+    final anterior = _controlador!;
+    await anterior.guardarPendientes();
+    if (anterior.estadoGuardado == EstadoGuardado.error) {
+      throw StateError(anterior.errorGuardado ?? '');
+    }
+    final nuevo = await _abrir(await _ubicacion!.abrir(ruta));
+    if (!mounted) {
+      nuevo.dispose();
+      return;
+    }
+    setState(() => _controlador = nuevo);
+    // La pantalla anterior todavía lo escucha hasta el próximo fotograma.
+    WidgetsBinding.instance.addPostFrameCallback((_) => anterior.dispose());
+  }
+
+  Future<void> _usarPredeterminada() async {
+    try {
+      await _ubicacion!.olvidar();
+      await _inicializar();
     } catch (error) {
       if (mounted) setState(() => _error = error);
     }
@@ -74,7 +111,12 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
   @override
   Widget build(BuildContext context) {
     if (_controlador != null) {
-      return AplicacionNotekat(controller: _controlador!);
+      return AplicacionNotekat(
+        key: ObjectKey(_controlador),
+        controller: _controlador!,
+        ubicacion: _ubicacion,
+        alAbrirBoveda: _abrirBoveda,
+      );
     }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -105,7 +147,14 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('No se ha podido abrir el almacenamiento.'),
+                      Text(
+                        _error is UbicacionNoDisponible
+                            ? t(
+                                'La carpeta de la bóveda no está disponible. Si está en un disco externo o en red, conéctalo y reinténtalo.',
+                              )
+                            : 'No se ha podido abrir el almacenamiento.',
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 12),
                       SelectableText('$_error'),
                       const SizedBox(height: 20),
@@ -113,6 +162,13 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
                         onPressed: _inicializar,
                         child: const Text('Reintentar'),
                       ),
+                      if (_error is UbicacionNoDisponible) ...[
+                        const SizedBox(height: 12),
+                        TextButton(
+                          onPressed: _usarPredeterminada,
+                          child: Text(t('Usar la ubicación predeterminada')),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -123,8 +179,15 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
 }
 
 class AplicacionNotekat extends StatelessWidget {
-  const AplicacionNotekat({super.key, required this.controller});
+  const AplicacionNotekat({
+    super.key,
+    required this.controller,
+    this.ubicacion,
+    this.alAbrirBoveda,
+  });
   final ControladorBoveda controller;
+  final UbicacionBoveda? ubicacion;
+  final Future<void> Function(String ruta)? alAbrirBoveda;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -154,7 +217,11 @@ class AplicacionNotekat extends StatelessWidget {
         'oscuro' => ThemeMode.dark,
         _ => controller.modoOscuro ? ThemeMode.dark : ThemeMode.light,
       },
-      home: PantallaEspacio(controller: controller),
+      home: PantallaEspacio(
+        controller: controller,
+        ubicacion: ubicacion,
+        alAbrirBoveda: alAbrirBoveda,
+      ),
     ),
   );
 }

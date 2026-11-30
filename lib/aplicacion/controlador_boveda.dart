@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../datos/repositorio_boveda.dart';
+import '../datos/ubicacion_boveda.dart';
 import '../datos/notas_bienvenida.dart';
 import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
@@ -21,17 +22,22 @@ enum ModoEditor { editar, dividir, leer }
 enum OrdenNotas { modificadas, creadas, tituloAscendente, tituloDescendente }
 
 class ControladorBoveda extends ChangeNotifier {
-  ControladorBoveda(this.repositorio, {DateTime Function()? reloj})
+  ControladorBoveda(this._repositorio, {DateTime Function()? reloj})
     : _reloj = reloj ?? DateTime.now;
 
   final DateTime Function() _reloj;
 
-  final RepositorioBoveda repositorio;
+  RepositorioBoveda _repositorio;
+  RepositorioBoveda get repositorio => _repositorio;
   final List<Nota> _notas = [];
 
   /// Nombre y carpetas de cada espacio, con el principal siempre el primero.
   final Map<String, String> _nombresEspacios = {Espacio.idPrincipal: ''};
   final Map<String, List<String>> _carpetasEspacios = {Espacio.idPrincipal: []};
+  final Map<String, String> _iconosEspacios = {};
+  Set<String> _noDisponibles = {};
+  bool get hayEspaciosNoDisponibles => _noDisponibles.isNotEmpty;
+  bool espacioDisponible(String id) => !_noDisponibles.contains(id);
   String _espacioActivo = Espacio.idPrincipal;
 
   /// Pestañas y nota abierta de los espacios que no están a la vista.
@@ -49,6 +55,8 @@ class ControladorBoveda extends ChangeNotifier {
   Map<String, dynamic> get preferencias => Map.unmodifiable(_preferencias);
   bool get exportacionHabilitada =>
       _preferencias['plugin_exportacion'] as bool? ?? true;
+
+  bool get numerosLinea => _preferencias['numeros_linea'] as bool? ?? false;
 
   /// Desactivada de fábrica; quien ya la usaba la conserva.
   bool get sincronizacionHabilitada =>
@@ -365,6 +373,7 @@ class ControladorBoveda extends ChangeNotifier {
         id: entrada.key,
         nombre: entrada.value,
         carpetas: carpetasDe(entrada.key),
+        icono: _iconosEspacios[entrada.key] ?? '',
       ),
   ];
   String get espacioActivo => _espacioActivo;
@@ -403,8 +412,18 @@ class ControladorBoveda extends ChangeNotifier {
     return null;
   }
 
+  void cambiarIconoEspacio(String id, String icono) {
+    if (!_nombresEspacios.containsKey(id) || icono.isEmpty) return;
+    _iconosEspacios[id] = icono;
+    _cambio();
+  }
+
   void cambiarEspacio(String id) {
-    if (id == _espacioActivo || !_nombresEspacios.containsKey(id)) return;
+    if (id == _espacioActivo ||
+        !_nombresEspacios.containsKey(id) ||
+        !espacioDisponible(id)) {
+      return;
+    }
     _abrirEspacio(id);
     _cambio();
   }
@@ -442,7 +461,11 @@ class ControladorBoveda extends ChangeNotifier {
   /// Con [conservar], notas, carpetas y tareas pasan al espacio principal. Si
   /// no, las notas van a su papelera y las tareas se eliminan.
   void eliminarEspacio(String id, {required bool conservar}) {
-    if (id == Espacio.idPrincipal || !_nombresEspacios.containsKey(id)) return;
+    if (id == Espacio.idPrincipal ||
+        !_nombresEspacios.containsKey(id) ||
+        !espacioDisponible(id)) {
+      return;
+    }
     final ahora = _reloj();
     if (conservar) {
       final destino = _carpetasEspacios[Espacio.idPrincipal]!;
@@ -471,6 +494,7 @@ class ControladorBoveda extends ChangeNotifier {
       _tareas.removeWhere((tarea) => tarea.espacio == id);
     }
     _nombresEspacios.remove(id);
+    _iconosEspacios.remove(id);
     _carpetasEspacios.remove(id);
     _sesionesEspacios.remove(id);
     _preferencias.remove('carpetas_plegadas_$id');
@@ -480,7 +504,9 @@ class ControladorBoveda extends ChangeNotifier {
 
   /// Las notas llegan sin carpeta y con un título que no choque con otro.
   void moverNotasAEspacio(Iterable<String> ids, String destino) {
-    if (!_nombresEspacios.containsKey(destino)) return;
+    if (!_nombresEspacios.containsKey(destino) || !espacioDisponible(destino)) {
+      return;
+    }
     final ahora = _reloj();
     final movidas = <String>{};
     for (final id in ids.toSet()) {
@@ -512,6 +538,12 @@ class ControladorBoveda extends ChangeNotifier {
     _nombresEspacios
       ..clear()
       ..addAll(nombres);
+    _iconosEspacios
+      ..clear()
+      ..addAll({
+        for (final espacio in espacios)
+          if (espacio.icono.isNotEmpty) espacio.id: espacio.icono,
+      });
     _carpetasEspacios
       ..clear()
       ..addAll({
@@ -658,11 +690,14 @@ class ControladorBoveda extends ChangeNotifier {
     purgadas: Map.of(_purgadas),
     espacios: [
       for (final entrada in _nombresEspacios.entries)
-        if (entrada.key != Espacio.idPrincipal || entrada.value.isNotEmpty)
+        if (entrada.key != Espacio.idPrincipal ||
+            entrada.value.isNotEmpty ||
+            (_iconosEspacios[entrada.key] ?? '').isNotEmpty)
           Espacio(
             id: entrada.key,
             nombre: entrada.value,
             carpetas: List.of(_carpetasEspacios[entrada.key]!),
+            icono: _iconosEspacios[entrada.key] ?? '',
           ),
     ],
     idSeleccionada: _idSeleccionada,
@@ -691,6 +726,7 @@ class ControladorBoveda extends ChangeNotifier {
         ..clear()
         ..addAll(boveda.notas);
       _aplicarEspacios(boveda.carpetas, boveda.espacios);
+      _noDisponibles = boveda.espaciosNoDisponibles;
       _sesionesEspacios.clear();
       _tareas
         ..clear()
@@ -700,7 +736,8 @@ class ControladorBoveda extends ChangeNotifier {
         ..addAll(boveda.preferencias);
       modoOscuro = boveda.modoOscuro;
       final activo = _preferencias['espacio_activo'];
-      _espacioActivo = _nombresEspacios.containsKey(activo)
+      _espacioActivo =
+          _nombresEspacios.containsKey(activo) && espacioDisponible(activo)
           ? activo as String
           : Espacio.idPrincipal;
       final recordada = notaPorId(boveda.idSeleccionada);
@@ -1098,6 +1135,42 @@ class ControladorBoveda extends ChangeNotifier {
     return _guardadoEnCurso ??= _vaciarGuardados().whenComplete(
       () => _guardadoEnCurso = null,
     );
+  }
+
+  /// Copia la bóveda, o un espacio, a otro lugar y sigue guardando allí. Si
+  /// algo falla se sigue usando el anterior. Mientras copia no hay otro guardado.
+  Future<void> trasladar(TrasladoBoveda traslado) async {
+    while (_guardadoEnCurso != null) {
+      await _guardadoEnCurso;
+    }
+    final fin = Completer<void>();
+    _guardadoEnCurso = fin.future;
+    try {
+      final copia = instantanea;
+      try {
+        await traslado.copiar(copia);
+        await traslado.confirmar(copia);
+      } catch (_) {
+        await traslado.deshacer();
+        rethrow;
+      }
+      _repositorio = traslado.repositorio;
+      // Guardar de nuevo recoge lo cambiado y retira lo que ya no va aquí.
+      _revision++;
+    } finally {
+      _guardadoEnCurso = null;
+      fin.complete();
+    }
+    await guardarPendientes();
+  }
+
+  /// Vuelve a leer la bóveda, por ejemplo al conectar un disco.
+  Future<void> recargar() async {
+    await guardarPendientes();
+    if (estadoGuardado == EstadoGuardado.error || _guardadoEnCurso != null) {
+      return;
+    }
+    await inicializar();
   }
 
   Future<void> _vaciarGuardados() async {

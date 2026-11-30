@@ -6,6 +6,7 @@ import '../aplicacion/controlador_boveda.dart';
 import '../dominio/boveda.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
+import '../idiomas/gestor_idiomas.dart';
 import 'transporte.dart';
 
 // Las notas son inmutables: su huella se calcula una sola vez.
@@ -24,12 +25,14 @@ String huellaCompartida(Boveda boveda) {
     orden(boveda.carpetas),
     orden(
       boveda.espacios
-          .where((e) => e.id != Espacio.idPrincipal || e.nombre.isNotEmpty)
+          .where((e) => e.tieneFicha)
           .map(
             (e) => jsonEncode([
               e.id,
               e.nombre,
               e.id == Espacio.idPrincipal ? const [] : orden(e.carpetas),
+              // Sin icono, la huella es la de siempre.
+              if (e.icono.isNotEmpty) e.icono,
             ]),
           ),
     ),
@@ -182,6 +185,12 @@ class ServicioSincronizacion {
                     : l,
               (final l, final r) => l ?? r ?? id,
             },
+            // Una versión anterior lo omite: un icono ausente nunca manda.
+            icono: switch ((local[id]?.icono ?? '', remoto[id]?.icono ?? '')) {
+              ('', final r) => r,
+              (final l, '') => l,
+              (final l, final r) => l == anterior[id]?.icono ? r : l,
+            },
             carpetas: _mezclarCarpetas(
               local[id]?.carpetas ?? const [],
               remoto[id]?.carpetas ?? const [],
@@ -192,16 +201,15 @@ class ServicioSincronizacion {
     ];
   }
 
+  Espacio? _principal(List<Espacio> espacios) =>
+      espacios.where((e) => e.id == Espacio.idPrincipal).firstOrNull;
+
   List<Espacio> _conPrincipal(List<String> carpetas, List<Espacio> espacios) =>
       [
         Espacio(
           id: Espacio.idPrincipal,
-          nombre:
-              espacios
-                  .where((e) => e.id == Espacio.idPrincipal)
-                  .firstOrNull
-                  ?.nombre ??
-              '',
+          nombre: _principal(espacios)?.nombre ?? '',
+          icono: _principal(espacios)?.icono ?? '',
           carpetas: carpetas,
         ),
         ...espacios.where((e) => e.id != Espacio.idPrincipal),
@@ -212,8 +220,7 @@ class ServicioSincronizacion {
 
   List<Espacio> _compartibles(List<Espacio> espacios) => [
     for (final espacio in espacios)
-      if (espacio.id != Espacio.idPrincipal || espacio.nombre.isNotEmpty)
-        espacio,
+      if (espacio.tieneFicha) espacio,
   ];
 
   /// Devuelve los conflictos conservados. Con [automatica] no descarga nada si
@@ -225,6 +232,15 @@ class ServicioSincronizacion {
     bool automatica = false,
   }) async {
     if (_ocupado) throw StateError('Ya hay una sincronización en curso.');
+    // Sus notas parecerían no existir, y las recibidas no se podrían guardar.
+    if (controlador.hayEspaciosNoDisponibles) {
+      transporte.cerrar();
+      throw FormatException(
+        t(
+          'La carpeta de un espacio no está disponible. Conéctala para sincronizar.',
+        ),
+      );
+    }
     _ocupado = true;
     try {
       final clave = claveBase(destino);

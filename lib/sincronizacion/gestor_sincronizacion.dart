@@ -290,6 +290,7 @@ class GestorSincronizacion extends ChangeNotifier {
       configurada &&
       !faltaContrasena &&
       ultima != null &&
+      !controlador.hayEspaciosNoDisponibles &&
       controlador.preferencias['ultima_sincronizacion_destino'] == _destino;
 
   void _alCambiar() {

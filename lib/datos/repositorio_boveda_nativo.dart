@@ -10,25 +10,60 @@ import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/version_nota.dart';
 import 'repositorio_boveda.dart';
+import 'ubicacion_boveda.dart';
+import 'ubicacion_boveda_nativa.dart';
 
-Future<RepositorioBoveda> crearRepositorioBoveda() async {
-  final portable = await directorioBovedaPortable(
-    Directory(p.dirname(Platform.resolvedExecutable)),
-    esWindows: Platform.isWindows,
-    raizPortable:
-        Platform.environment['NOTEKAT_PORTABLE_DIR'] ??
-        Platform.environment['GLOSALA_PORTABLE_DIR'],
-  );
+/// La ubicación se entrega antes de abrir la bóveda: permite cambiarla aunque
+/// la recordada no esté disponible.
+Future<RepositorioBoveda> crearAlmacenamiento(
+  void Function(UbicacionBoveda?) alConocerUbicacion,
+) async {
+  alConocerUbicacion(null);
+  final portable = await _portable();
   if (portable != null) return RepositorioBovedaNativo(portable);
   final soporte = await getApplicationSupportDirectory();
-  return RepositorioBovedaNativo(
-    await directorioBovedaInstalada(
-      soporte,
-      esWindows: Platform.isWindows,
-      esLinux: Platform.isLinux,
+  final instalada = await directorioBovedaInstalada(
+    soporte,
+    esWindows: Platform.isWindows,
+    esLinux: Platform.isLinux,
+  );
+  if (!Platform.isLinux && !Platform.isWindows) {
+    return RepositorioBovedaNativo(instalada);
+  }
+  final ubicacion = UbicacionBovedaNativa(
+    File(p.join((await directorioAjustesEquipo()).path, 'ubicacion.json')),
+    instalada.path,
+  );
+  alConocerUbicacion(ubicacion);
+  await ubicacion.cargar();
+  return ubicacion.repositorio();
+}
+
+Future<Directory?> _portable() => directorioBovedaPortable(
+  Directory(p.dirname(Platform.resolvedExecutable)),
+  esWindows: Platform.isWindows,
+  raizPortable:
+      Platform.environment['NOTEKAT_PORTABLE_DIR'] ??
+      Platform.environment['GLOSALA_PORTABLE_DIR'],
+);
+
+/// Ajustes de este equipo, que no forman parte de la bóveda.
+Future<Directory> directorioAjustesEquipo() async {
+  final portable = await _portable();
+  if (portable != null) return portable.parent;
+  return Directory(
+    p.join(
+      _baseInstalada(
+        await getApplicationSupportDirectory(),
+        esWindows: Platform.isWindows,
+      ),
+      'Glosala',
     ),
   );
 }
+
+String _baseInstalada(Directory soporte, {required bool esWindows}) =>
+    esWindows ? p.join(p.dirname(soporte.path), 'Glosala') : soporte.path;
 
 /// El nombre comercial cambia, pero la ubicación de los datos permanece estable.
 /// Windows deriva el soporte de CompanyName/ProductName; los demás sistemas
@@ -38,9 +73,7 @@ Future<Directory> directorioBovedaInstalada(
   required bool esWindows,
   bool esLinux = false,
 }) async {
-  final base = esWindows
-      ? p.join(p.dirname(soporte.path), 'Glosala')
-      : soporte.path;
+  final base = _baseInstalada(soporte, esWindows: esWindows);
   final boveda = Directory(p.join(base, 'Glosala', 'vault'));
   if (esLinux && !await boveda.exists()) {
     // path_provider también admitía el nombre del ejecutable antes del ID GTK.
@@ -79,9 +112,29 @@ Future<Directory?> directorioBovedaPortable(
 /// Cada nota es un documento Markdown independiente con metadatos YAML.
 /// Las notas eliminadas se conservan en la papelera y pueden restaurarse.
 class RepositorioBovedaNativo implements RepositorioBoveda {
-  RepositorioBovedaNativo(this.directorio);
+  RepositorioBovedaNativo(
+    this.directorio, {
+    this.exigirExistente = false,
+    this.nueva = false,
+  });
 
   final Directory directorio;
+
+  /// En una carpeta elegida (un disco externo, por ejemplo) no se crea otra
+  /// bóveda si la que había deja de estar.
+  final bool exigirExistente;
+
+  /// Todavía no se ha escrito por primera vez.
+  bool nueva;
+
+  Future<void> _comprobarExistente() async {
+    if (exigirExistente &&
+        !nueva &&
+        !await File(p.join(directorio.path, 'workspace.json')).exists()) {
+      throw UbicacionNoDisponible(directorio.path);
+    }
+  }
+
   final Map<String, String> _archivosGuardados = {};
   final Set<String> _adjuntosGuardados = {};
   final Map<String, List<VersionNota>> _historialGuardado = {};
@@ -91,6 +144,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
 
   @override
   Future<Boveda?> cargar() async {
+    await _comprobarExistente();
     if (!await directorio.exists()) return null;
     final archivoOpciones = File(p.join(directorio.path, 'workspace.json'));
     final opciones = await archivoOpciones.exists()
@@ -172,6 +226,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
 
   @override
   Future<void> guardar(Boveda boveda) async {
+    await _comprobarExistente();
     await directorio.create(recursive: true);
     // Publicar los binarios antes que las referencias de las notas.
     if (boveda.adjuntos.isNotEmpty) {
@@ -232,6 +287,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         ),
       ),
     );
+    nueva = false;
     // Después de anotar la eliminación, para que un corte no las recupere.
     for (final id in boveda.purgadas.keys) {
       if (_archivosGuardados.containsKey(id)) {
@@ -242,6 +298,25 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         await _borrar(File(p.join(directorio.path, 'history', '$id.json')));
         _historialGuardado.remove(id);
       }
+    }
+  }
+
+  /// Retira del disco lo que ha pasado a guardarse en otra carpeta.
+  Future<void> retirar({
+    required Set<String> notas,
+    required Set<String> adjuntos,
+  }) async {
+    for (final id in _archivosGuardados.keys.where(notas.contains).toList()) {
+      await _borrar(File(p.join(directorio.path, 'notes', '$id.md')));
+      _archivosGuardados.remove(id);
+    }
+    for (final id in _historialGuardado.keys.where(notas.contains).toList()) {
+      await _borrar(File(p.join(directorio.path, 'history', '$id.json')));
+      _historialGuardado.remove(id);
+    }
+    for (final id in _adjuntosGuardados.where(adjuntos.contains).toList()) {
+      await _borrar(File(p.join(directorio.path, 'attachments', id)));
+      _adjuntosGuardados.remove(id);
     }
   }
 

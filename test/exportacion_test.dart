@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/plugins/ajustes_exportacion.dart';
 import 'package:notekat/plugins/plugin_exportacion.dart';
 import 'package:xml/xml.dart';
 
@@ -22,6 +23,85 @@ void main() {
     final archivo = await plugin.exportar([nota], FormatoExportacion.markdown);
     expect(utf8.decode(archivo.bytes), nota.contenido);
     expect(archivo.nombre, 'Diseño y acción.md');
+  });
+
+  test('La marca de agua y los demás ajustes son opcionales', () async {
+    expect(AjustesExportacion.desde(const {}).marca, isNull);
+    expect(
+      AjustesExportacion.desde(const {'exp_marca': true}).marca,
+      'Notekat',
+    );
+    // Un valor ajeno no impide exportar.
+    expect(
+      AjustesExportacion.desde(const {'exp_papel': 'x', 'exp_titulo': 3})
+          .titulo,
+      isTrue,
+    );
+    Future<String> html(AjustesExportacion ajustes) async => utf8.decode(
+      (await plugin.exportar(
+        [nota.copiar(carpeta: 'Ideas')],
+        FormatoExportacion.html,
+        ajustes: ajustes,
+      )).bytes,
+    );
+    final normal = await html(const AjustesExportacion());
+    expect(normal, isNot(contains('class="marca"')));
+    expect(normal, contains('<h1>Diseño y acción</h1>'));
+    final marcado = await html(
+      const AjustesExportacion(
+        marcaAgua: true,
+        textoMarca: '<b>Borrador</b>',
+        titulo: false,
+        datos: true,
+      ),
+    );
+    expect(marcado, contains('&lt;b&gt;Borrador'));
+    expect(marcado, isNot(contains('<b>Borrador')));
+    expect(marcado, isNot(contains('<h1>Diseño y acción</h1>')));
+    expect(marcado, contains('Ideas · '));
+
+    Future<String> pdf(AjustesExportacion ajustes) async => latin1.decode(
+      (await plugin.exportar(
+        [nota],
+        FormatoExportacion.pdf,
+        ajustes: ajustes,
+      )).bytes,
+    );
+    final simple = await pdf(const AjustesExportacion());
+    final completo = await pdf(
+      const AjustesExportacion(
+        marcaAgua: true,
+        textoMarca: 'Confidencial ñ',
+        papel: PapelExportacion.a5,
+        horizontal: true,
+        paginas: false,
+        datos: true,
+      ),
+    );
+    final caja = RegExp(r'/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]');
+    final a4 = caja.firstMatch(simple)!, a5 = caja.firstMatch(completo)!;
+    expect(double.parse(a4[1]!), closeTo(595, 1));
+    expect(double.parse(a5[1]!), closeTo(595, 1));
+    expect(double.parse(a5[2]!), closeTo(420, 1));
+    final salida = Platform.environment['NOTEKAT_PDF_PRUEBA'];
+    if (salida != null) {
+      for (final horizontal in [false, true]) {
+        final archivo = await plugin.exportar(
+          [nota],
+          FormatoExportacion.pdf,
+          ajustes: AjustesExportacion(
+            marcaAgua: true,
+            textoMarca: horizontal
+                ? 'Muy confidencial, no difundir'
+                : 'Borrador',
+            horizontal: horizontal,
+            datos: true,
+          ),
+        );
+        File('$salida/$horizontal.pdf').writeAsBytesSync(archivo.bytes);
+      }
+      File('$salida/m.html').writeAsStringSync(marcado);
+    }
   });
 
   test('HTML elimina scripts y enlaces ejecutables', () async {
