@@ -2,16 +2,23 @@
 import 'package:flutter/material.dart';
 
 import '../../idiomas/gestor_idiomas.dart';
+import '../tema_aplicacion.dart';
 import 'controles_ventana.dart';
 import 'logotipo_notekat.dart';
 
 class CabeceraBoveda extends StatelessWidget {
-  const CabeceraBoveda({super.key, required this.alCrear});
+  const CabeceraBoveda({
+    super.key,
+    required this.alCrear,
+    this.compacta = false,
+  });
+  final bool compacta;
   final VoidCallback alCrear;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 44,
+    // En pantallas táctiles, dentro del panel deslizante, mantiene su altura.
+    height: compacta ? TemaAplicacion.altoCabecera : 44,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
@@ -20,7 +27,7 @@ class CabeceraBoveda extends StatelessWidget {
             child: ZonaArrastreVentana(
               child: Row(
                 children: [
-                  const LogotipoNotekat(tamano: 22),
+                  LogotipoNotekat(tamano: compacta ? 20 : 22),
                   const SizedBox(width: 9),
                   Flexible(
                     child: Text(
@@ -38,18 +45,24 @@ class CabeceraBoveda extends StatelessWidget {
               ),
             ),
           ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 30),
-              padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
-              textStyle: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+          IconButton.filled(
+            tooltip: t('Nueva nota'),
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              minimumSize: Size.square(compacta ? 26 : 34),
+              fixedSize: Size.square(compacta ? 26 : 34),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(7),
               ),
             ),
             onPressed: alCrear,
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(t('Nueva nota')),
+            icon: Icon(
+              Icons.add,
+              size: 17,
+              color: Theme.of(context).colorScheme.onPrimary,
+            ),
           ),
         ],
       ),

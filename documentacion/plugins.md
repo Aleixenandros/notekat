@@ -1,6 +1,6 @@
 # Plugins y exportación
 
-`PluginNotekat` define identificador, nombre y descripción. `PluginExportacion` es la primera implementación incluida. Se activa o desactiva desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compila con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+`PluginNotekat` define identificador, nombre y descripción. `PluginExportacion` y `PluginSincronizacion` ([detalles](sincronizacion.md)) están incluidos. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compila con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
 
 ## Usar el exportador
 

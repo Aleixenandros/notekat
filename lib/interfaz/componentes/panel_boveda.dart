@@ -8,9 +8,12 @@ import 'package:flutter/services.dart';
 import 'menu_contextual.dart';
 import 'cabecera_boveda.dart';
 import 'elementos_comunes.dart';
+import 'pie_sincronizacion.dart';
+import 'selector_espacio.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/nota.dart';
+import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../tema_aplicacion.dart';
 
 class PanelBoveda extends StatefulWidget {
@@ -24,6 +27,10 @@ class PanelBoveda extends StatefulWidget {
     required this.alSeleccionar,
     required this.accionesNotas,
     required this.accionesCarpeta,
+    required this.accionesColumna,
+    required this.alVaciarPapelera,
+    required this.sincronizacion,
+    required this.alAbrirOpciones,
   });
   final bool mostrarCabecera;
   final ControladorBoveda controller;
@@ -33,6 +40,12 @@ class PanelBoveda extends StatefulWidget {
   final ValueChanged<Nota> alSeleccionar;
   final List<Widget> Function(List<Nota>) accionesNotas;
   final List<Widget> Function(String) accionesCarpeta;
+
+  /// Acciones del botón derecho fuera de las filas.
+  final List<Widget> accionesColumna;
+  final VoidCallback alVaciarPapelera;
+  final GestorSincronizacion sincronizacion;
+  final ValueChanged<String> alAbrirOpciones;
 
   @override
   State<PanelBoveda> createState() => _EstadoPanelBoveda();
@@ -70,7 +83,11 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         children: [
           if (widget.mostrarCabecera) CabeceraBoveda(alCrear: widget.alCrear),
           Padding(
-            padding: EdgeInsets.fromLTRB(12, 8, 12, 8),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: SelectorEspacio(controlador: c),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(12, 6, 12, 8),
             child: TextField(
               key: Key('sidebar-search'),
               controller: _buscador,
@@ -186,7 +203,12 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           ? t('RESULTADOS')
                           : c.tag != null
                           ? '#${c.tag}'
-                          : c.carpeta ?? t('NOTAS'),
+                          : c.carpeta ??
+                                t(
+                                  c.filtro == FiltroNotas.papelera
+                                      ? 'PAPELERA'
+                                      : 'NOTAS',
+                                ),
                       overflow: TextOverflow.ellipsis,
                       style: TemaAplicacion.etiquetaSeccion(context),
                     ),
@@ -201,7 +223,17 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   ),
                   const SizedBox(width: 4),
                   // En el árbol, las carpetas se crean junto a sus notas.
-                  if (c.listadoEnArbol) _botonNuevaCarpeta(),
+                  if (c.filtro == FiltroNotas.papelera)
+                    IconButton(
+                      tooltip: t('Vaciar papelera'),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                      onPressed: visibles.isEmpty
+                          ? null
+                          : widget.alVaciarPapelera,
+                    )
+                  else if (c.listadoEnArbol)
+                    _botonNuevaCarpeta(),
                 ],
                 PopupMenuButton<OrdenNotas>(
                   tooltip: t('Ordenar notas'),
@@ -309,33 +341,10 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
             count: c.notas.where((n) => n.eliminada).length,
           ),
           Divider(),
-          Padding(
-            padding: EdgeInsets.fromLTRB(14, 2, 8, 2),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.lock_outline_rounded,
-                  size: 13,
-                  color: theme.colorScheme.primary,
-                ),
-                SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    t('Bóveda local'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: TemaAplicacion.tenue(context),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: t('Importar Markdown'),
-                  onPressed: widget.alImportar,
-                  icon: Icon(Icons.file_upload_outlined, size: 18),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ),
+          PieSincronizacion(
+            gestor: widget.sincronizacion,
+            alAbrir: widget.alAbrirOpciones,
+            alImportar: widget.alImportar,
           ),
         ],
       ),
@@ -344,8 +353,8 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     return LayoutBuilder(
       builder: (context, limites) => SingleChildScrollView(
         child: SizedBox(
-          height: limites.maxHeight < 520 ? 520 : limites.maxHeight,
-          child: panel,
+          height: limites.maxHeight < 570 ? 570 : limites.maxHeight,
+          child: ZonaContextual(acciones: widget.accionesColumna, child: panel),
         ),
       ),
     );

@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## [0.2.5] — 2026-11-30
+
+- Espacios: proyectos independientes, cada uno con sus notas, carpetas, etiquetas, tareas y papelera. Se cambian, crean, renombran y eliminan desde el selector situado sobre la búsqueda y en Tareas; una nota se mueve a otro espacio desde su menú. Se sincronizan entre dispositivos (las tareas siguen siendo locales).
+- El botón derecho en la columna de notas permite crear notas, carpetas, tareas y espacios, o importar Markdown; el menú de una carpeta también crea carpetas y tareas.
+- La sincronización es un plugin que se activa en **Opciones → Plugins** y viene desactivado; quien ya la usaba la conserva activa. El pie de la columna muestra el tipo, el estado y la última sincronización, con un botón para sincronizar. La contraseña de WebDAV se conserva en memoria hasta cerrar la aplicación.
+- Las casillas `- [ ]` se marcan al pulsarlas en la vista de lectura, también en listas con líneas en blanco, donde antes aparecía una viñeta.
+- La papelera permite eliminar notas definitivamente o vaciarla, con confirmación. La eliminación llega a los demás dispositivos, salvo si tienen cambios de la nota sin sincronizar.
+- Selector de emoticonos en el texto, los títulos, las carpetas, los espacios y las tareas.
+- Al editar, el título se desplaza con el texto. Barra superior más baja y botón de nueva nota solo con icono.
+- Las notas de ejemplo se rellenan con texto de Chiquito Ipsum y no enlazan a ninguna web.
+
 ## [0.2.4] — 2026-11-28
 
 - Historial de cada nota: hasta diez versiones anteriores, comparación por líneas con la actual y restauración reversible. Está en el menú de la nota, **Historial**.

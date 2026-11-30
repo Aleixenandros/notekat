@@ -14,8 +14,11 @@ import '../edicion/historial_edicion.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../dominio/casillas.dart';
 import '../../dominio/nota.dart';
 import 'menu_contextual.dart';
+import 'selector_emoticonos.dart';
+import 'selector_espacio.dart';
 import 'dialogo_adjuntos.dart';
 import 'visor_adjunto.dart';
 import 'elementos_comunes.dart';
@@ -219,6 +222,13 @@ class EstadoEditorNota extends State<EditorNota> {
         if (mounted) _foco.requestFocus();
       });
     }
+  }
+
+  Future<void> _insertarEmoticono() async {
+    final id = widget.nota.id;
+    final emoticono = await elegirEmoticono(context);
+    if (emoticono == null || !mounted || widget.nota.id != id) return;
+    _aplicar(conEmoticono(_texto.value, emoticono));
   }
 
   void _restaurarEdicion({bool rehacer = false}) {
@@ -512,7 +522,12 @@ class EstadoEditorNota extends State<EditorNota> {
                               Expanded(
                                 child: Text(
                                   nota.carpeta.isEmpty
-                                      ? t('Mi bóveda')
+                                      ? nombreEspacio(
+                                          c.espacios.firstWhere(
+                                            (e) => e.id == nota.espacio,
+                                            orElse: () => c.espacios.first,
+                                          ),
+                                        )
                                       : nota.carpeta,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -678,6 +693,15 @@ class EstadoEditorNota extends State<EditorNota> {
                             '[[',
                             ']]',
                             'Título de la nota',
+                          ),
+                          IconButton(
+                            tooltip: t('Insertar emoticono'),
+                            icon: const Icon(
+                              Icons.emoji_emotions_outlined,
+                              size: 18,
+                            ),
+                            onPressed: _insertarEmoticono,
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),
@@ -868,24 +892,32 @@ class EstadoEditorNota extends State<EditorNota> {
   /// Ancho máximo del texto: la línea no crece con la ventana.
   static const _medida = 720.0;
 
-  Widget _panelEdicion(BuildContext context, bool estrecho) => Padding(
+  static const _estiloEdicion = TextStyle(
+    fontFamily: 'JetBrainsMono',
+    fontSize: 13.5,
+    height: 1.75,
+    letterSpacing: 0,
+  );
+
+  /// El título se desplaza con el texto, como en la lectura.
+  Widget _panelEdicion(BuildContext context, bool estrecho) => LayoutBuilder(
     key: _campoEdicion,
-    padding: EdgeInsets.fromLTRB(
-      estrecho ? 24 : 48,
-      28,
-      estrecho ? 24 : 48,
-      10,
-    ),
-    child: Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _medida),
-        child: Column(
-          children: [
-            _titulo(context),
-            SizedBox(height: 20),
-            Expanded(
-              child: KeyedSubtree(
+    builder: (context, limites) => SingleChildScrollView(
+      controller: _desplazamientoEditor,
+      padding: EdgeInsets.fromLTRB(
+        estrecho ? 24 : 48,
+        28,
+        estrecho ? 24 : 48,
+        40,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _medida),
+          child: Column(
+            children: [
+              _titulo(context),
+              const SizedBox(height: 20),
+              KeyedSubtree(
                 key: ValueKey('edicion-${widget.nota.id}'),
                 child: CallbackShortcuts(
                   // En web algunos atajos se delegan al navegador. El historial de
@@ -935,9 +967,13 @@ class EstadoEditorNota extends State<EditorNota> {
                       readOnly: widget.nota.eliminada,
                       controller: _texto,
                       focusNode: _foco,
-                      scrollController: _desplazamientoEditor,
-                      expands: true,
-                      minLines: null,
+                      // Ocupa lo que se ve para poder pulsar en cualquier parte.
+                      minLines:
+                          ((limites.maxHeight - 130) /
+                                  (_estiloEdicion.fontSize! *
+                                      _estiloEdicion.height!))
+                              .floor()
+                              .clamp(1, 200),
                       maxLines: null,
                       textAlignVertical: TextAlignVertical.top,
                       keyboardType: TextInputType.multiline,
@@ -945,21 +981,14 @@ class EstadoEditorNota extends State<EditorNota> {
                       enableSuggestions: false,
                       smartDashesType: SmartDashesType.disabled,
                       smartQuotesType: SmartQuotesType.disabled,
-                      style: TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 13.5,
-                        height: 1.75,
-                        letterSpacing: 0,
+                      style: _estiloEdicion.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                       decoration: InputDecoration(
                         hintText: t(
                           'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
                         ),
-                        hintStyle: TextStyle(
-                          fontFamily: 'JetBrainsMono',
-                          fontSize: 13.5,
-                          height: 1.75,
+                        hintStyle: _estiloEdicion.copyWith(
                           color: TemaAplicacion.tenue(context),
                         ),
                         filled: false,
@@ -972,8 +1001,8 @@ class EstadoEditorNota extends State<EditorNota> {
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -982,6 +1011,7 @@ class EstadoEditorNota extends State<EditorNota> {
   Widget _vistaPrevia(BuildContext context, bool compacto) {
     final theme = Theme.of(context);
     final color = theme.colorScheme;
+    var casillas = 0;
     return SingleChildScrollView(
       key: PageStorageKey('preview-${widget.nota.id}'),
       padding: EdgeInsets.fromLTRB(
@@ -1025,7 +1055,10 @@ class EstadoEditorNota extends State<EditorNota> {
                 data: widget.nota.contenido,
                 selectable: true,
                 extensionSet: md.ExtensionSet.gitHubFlavored,
+                blockSyntaxes: Casillas.sintaxis,
                 inlineSyntaxes: [SintaxisEnlaceInterno()],
+                checkboxBuilder: (marcada) =>
+                    _casilla(context, marcada, casillas++),
                 imageBuilder: (uri, titulo, alternativa) {
                   if (uri.scheme == 'adjunto') {
                     final adjunto = widget.controller.adjuntoPorId(uri.path);
@@ -1147,6 +1180,44 @@ class EstadoEditorNota extends State<EditorNota> {
         ),
       ),
     );
+  }
+
+  /// Se marca al pulsarla, sin pasar por el editor.
+  Widget _casilla(BuildContext context, bool marcada, int indice) {
+    final editable = !widget.nota.eliminada;
+    return Semantics(
+      checked: marcada,
+      enabled: editable,
+      child: InkWell(
+        key: ValueKey('casilla-$indice'),
+        borderRadius: BorderRadius.circular(4),
+        onTap: editable ? () => _alternarCasilla(indice) : null,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Transform.translate(
+            offset: const Offset(0, 3),
+            child: Icon(
+              marcada ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 20,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _alternarCasilla(int indice) {
+    if (widget.nota.eliminada) return;
+    final contenido = Casillas.alternar(_texto.text, indice);
+    if (contenido == null) return;
+    // Se puede deshacer desde el editor y no abandona la lectura. El texto
+    // conserva su longitud y, con ella, la posición del cursor.
+    _historial.separarGrupo();
+    _texto.value = _texto.value.copyWith(text: contenido);
+    _historial.separarGrupo();
   }
 
   Future<void> _abrirEnlace(String? href) async {

@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 
-const versionAplicacion = '0.2.4';
+const versionAplicacion = '0.2.5';
 const repositorioProyecto = 'https://github.com/Aleixenandros/notekat';
 
 class Actualizacion {

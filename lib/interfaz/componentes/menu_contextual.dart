@@ -70,3 +70,55 @@ class _EstadoMenuContextual extends State<MenuContextual> {
     },
   );
 }
+
+/// Menú del botón derecho para una zona que contiene otros menús. No los
+/// envuelve, porque Flutter los trataría como submenús, y se abre al soltar:
+/// entonces el gesto ya es del elemento interior si lo había.
+class ZonaContextual extends StatefulWidget {
+  const ZonaContextual({
+    super.key,
+    required this.acciones,
+    required this.child,
+  });
+  final List<Widget> acciones;
+  final Widget child;
+
+  @override
+  State<ZonaContextual> createState() => _EstadoZonaContextual();
+}
+
+class _EstadoZonaContextual extends State<ZonaContextual> {
+  final _menu = MenuController();
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(
+        child: MenuAnchor(
+          controller: _menu,
+          consumeOutsideTap: true,
+          useRootOverlay: true,
+          menuChildren: widget.acciones,
+          child: const SizedBox.expand(),
+        ),
+      ),
+      Positioned.fill(
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.contextMenu): _menu.open,
+            const SingleActivator(LogicalKeyboardKey.f10, shift: true):
+                _menu.open,
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTapUp: (detalles) =>
+                _menu.open(position: detalles.localPosition),
+            onLongPressStart: (detalles) =>
+                _menu.open(position: detalles.localPosition),
+            child: widget.child,
+          ),
+        ),
+      ),
+    ],
+  );
+}

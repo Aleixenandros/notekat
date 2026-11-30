@@ -1,95 +1,31 @@
 // ignore_for_file: deprecated_member_use
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
-import '../tema_aplicacion.dart';
 import '../../sincronizacion/cuenta_google.dart';
-import '../../sincronizacion/servicio_sincronizacion.dart';
-import '../../sincronizacion/transporte.dart';
-import '../../sincronizacion/transporte_carpeta.dart';
-import '../../sincronizacion/transporte_google_drive.dart';
+import '../../sincronizacion/gestor_sincronizacion.dart';
+import '../componentes/pie_sincronizacion.dart';
+import '../tema_aplicacion.dart';
 
 class PanelSincronizacion extends StatefulWidget {
-  const PanelSincronizacion({super.key, required this.controlador});
-  final ControladorBoveda controlador;
+  const PanelSincronizacion({super.key, required this.gestor});
+  final GestorSincronizacion gestor;
   @override
   State<PanelSincronizacion> createState() => _EstadoPanelSincronizacion();
 }
 
 class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
-  late final _direccion = TextEditingController(
-    text: widget.controlador.preferencias['webdav_url'] as String? ?? '',
-  );
-  late final _usuario = TextEditingController(
-    text: widget.controlador.preferencias['webdav_usuario'] as String? ?? '',
-  );
-  final _contrasena = TextEditingController();
-  final _servicio = ServicioSincronizacion();
-  late String _carpeta =
-      widget.controlador.preferencias['carpeta_sincronizacion'] as String? ??
-      '';
-  late String _tipo = _tipoInicial();
-  late String? _correoGoogle =
-      widget.controlador.preferencias['google_drive_correo'] as String?;
-  bool _ocupado = false;
-  String? _resultado;
-
-  static bool get _hayCarpetas =>
-      !kIsWeb &&
-      {
-        TargetPlatform.linux,
-        TargetPlatform.windows,
-        TargetPlatform.macOS,
-      }.contains(defaultTargetPlatform);
-
-  String _tipoInicial() {
-    final guardado =
-        widget.controlador.preferencias['tipo_sincronizacion'] as String?;
-    if (guardado == 'carpeta' && !_hayCarpetas) return 'webdav';
-    return guardado ?? 'webdav';
-  }
+  GestorSincronizacion get _gestor => widget.gestor;
+  late final _direccion = TextEditingController(text: _gestor.direccion);
+  late final _usuario = TextEditingController(text: _gestor.usuario);
+  late final _contrasena = TextEditingController(text: _gestor.contrasena);
 
   @override
   void initState() {
     super.initState();
-    // En web el permiso se abre en una ventana emergente que el navegador
-    // solo permite durante la pulsación: la librería se carga antes.
-    final cuenta = cuentaGoogle;
-    if (kIsWeb && cuenta is CuentaGoogleSistema && cuenta.disponible) {
-      cuenta.preparar().ignore();
-    }
-  }
-
-  void _elegir(String tipo) {
-    setState(() {
-      _tipo = tipo;
-      _resultado = null;
-    });
-    widget.controlador.configurar('tipo_sincronizacion', tipo);
-  }
-
-  Future<void> _desconectarGoogle() async {
-    setState(() => _ocupado = true);
-    try {
-      await cuentaGoogle.desconectar();
-      widget.controlador.configurar('google_drive_correo', null);
-      if (mounted) {
-        setState(() {
-          _correoGoogle = null;
-          _resultado = t(
-            'Notekat ha olvidado la cuenta. Puedes retirar el permiso en myaccount.google.com/permissions.',
-          );
-        });
-      }
-    } catch (error) {
-      if (mounted) setState(() => _resultado = error.toString());
-    } finally {
-      if (mounted) setState(() => _ocupado = false);
-    }
+    _gestor.prepararCuenta();
   }
 
   @override
@@ -100,101 +36,30 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
     super.dispose();
   }
 
-  Future<void> _sincronizar() async {
-    setState(() {
-      _ocupado = true;
-      _resultado = null;
-    });
-    try {
-      final c = widget.controlador;
-      final TransporteSincronizacion transporte;
-      final String identificador;
-      if (_tipo == 'google_drive') {
-        final drive = TransporteGoogleDrive(cuentaGoogle.token);
-        try {
-          final correo = await drive.correo();
-          c.configurar('google_drive_correo', correo);
-          if (mounted) setState(() => _correoGoogle = correo);
-          identificador = 'google_drive:$correo';
-        } catch (_) {
-          drive.cerrar();
-          rethrow;
-        }
-        transporte = drive;
-      } else {
-        final destino = _tipo == 'webdav' ? _direccion.text.trim() : _carpeta;
-        if (destino.isEmpty) {
-          throw FormatException(t('Configura un destino de sincronización.'));
-        }
-        transporte = _tipo == 'webdav'
-            ? TransporteWebDav(destino, _usuario.text, _contrasena.text)
-            : crearTransporteCarpeta(destino);
-        c.configurar('webdav_url', _direccion.text.trim());
-        c.configurar('webdav_usuario', _usuario.text);
-        c.configurar('carpeta_sincronizacion', _carpeta);
-        identificador = '$_tipo:$destino:${_usuario.text}';
-      }
-      final conflictos = await _servicio.sincronizar(
-        c,
-        transporte,
-        identificador,
-      );
-      if (mounted) {
-        setState(
-          () => _resultado = t(
-            'Sincronización completada. Conflictos conservados: {cantidad}',
-            {'cantidad': conflictos},
-          ),
-        );
-      }
-    } on DioException catch (error) {
-      final estado = error.response?.statusCode;
-      if (mounted) {
-        setState(
-          () => _resultado = estado == 412
-              ? t('El servidor ha cambiado. Vuelve a sincronizar.')
-              : _tipo == 'google_drive'
-              ? t('No se pudo conectar con Google Drive.') +
-                    (estado == null ? '' : ' HTTP $estado')
-              : t(
-                      'No se pudo conectar. Revisa la URL, las credenciales y los permisos del servidor.',
-                    ) +
-                    (estado == null ? '' : ' HTTP $estado'),
-        );
-      }
-    } on CambioRemotoGoogleDrive {
-      if (mounted) {
-        setState(
-          () => _resultado = t(
-            'La copia de Google Drive ha cambiado. Vuelve a sincronizar.',
-          ),
-        );
-      }
-    } catch (error) {
-      if (mounted) setState(() => _resultado = error.toString());
-    } finally {
-      if (mounted) setState(() => _ocupado = false);
-    }
-  }
-
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(32, 32, 32, 40),
-    children: [
-      Align(
-        alignment: AlignmentDirectional.topStart,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _contenido(context),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _gestor,
+    builder: (context, _) => ListView(
+      padding: const EdgeInsets.fromLTRB(32, 32, 32, 40),
+      children: [
+        Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _contenido(context),
+            ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   List<Widget> _contenido(BuildContext context) {
+    final tipo = _gestor.tipo;
+    final ocupado = _gestor.ocupado;
+    final ultima = _gestor.ultima;
     final explicacion = TextStyle(
       fontSize: 13,
       height: 1.6,
@@ -210,7 +75,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
       const SizedBox(height: 8),
       Text(
         t(
-          'Sincronización manual de notas, carpetas y adjuntos. Los conflictos se conservan como copias.',
+          'Sincronización manual de notas, carpetas, espacios y adjuntos. Los conflictos se conservan como copias.',
         ),
         style: explicacion,
       ),
@@ -220,28 +85,31 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
         children: [
           ChoiceChip(
             label: const Text('WebDAV'),
-            selected: _tipo == 'webdav',
-            onSelected: _ocupado ? null : (_) => _elegir('webdav'),
+            selected: tipo == 'webdav',
+            onSelected: ocupado ? null : (_) => _gestor.elegirTipo('webdav'),
           ),
           ChoiceChip(
             key: const Key('sincronizacion-google-drive'),
             label: const Text('Google Drive'),
-            selected: _tipo == 'google_drive',
-            onSelected: _ocupado ? null : (_) => _elegir('google_drive'),
+            selected: tipo == 'google_drive',
+            onSelected: ocupado
+                ? null
+                : (_) => _gestor.elegirTipo('google_drive'),
           ),
-          if (_hayCarpetas)
+          if (GestorSincronizacion.hayCarpetas)
             ChoiceChip(
               label: Text(t('Carpeta / NAS')),
-              selected: _tipo == 'carpeta',
-              onSelected: _ocupado ? null : (_) => _elegir('carpeta'),
+              selected: tipo == 'carpeta',
+              onSelected: ocupado ? null : (_) => _gestor.elegirTipo('carpeta'),
             ),
         ],
       ),
       const SizedBox(height: 24),
-      if (_tipo == 'webdav') ...[
+      if (tipo == 'webdav') ...[
         TextField(
           controller: _direccion,
-          enabled: !_ocupado,
+          onChanged: (v) => _gestor.configurar('webdav_url', v.trim()),
+          enabled: !ocupado,
           decoration: InputDecoration(
             labelText: t('URL de la carpeta WebDAV'),
             hintText: 'https://servidor/remote.php/dav/files/usuario/Notekat/',
@@ -250,20 +118,22 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
         const SizedBox(height: 18),
         TextField(
           controller: _usuario,
-          enabled: !_ocupado,
+          onChanged: (v) => _gestor.configurar('webdav_usuario', v),
+          enabled: !ocupado,
           decoration: InputDecoration(labelText: t('Usuario')),
         ),
         const SizedBox(height: 18),
         TextField(
           controller: _contrasena,
-          enabled: !_ocupado,
+          onChanged: (v) => _gestor.contrasena = v,
+          enabled: !ocupado,
           obscureText: true,
           decoration: InputDecoration(labelText: t('Contraseña de aplicación')),
         ),
         const SizedBox(height: 12),
         Text(
           t(
-            'La contraseña solo se conserva mientras este panel está abierto. Usa HTTPS para proteger las credenciales.',
+            'La contraseña se conserva en memoria hasta cerrar Notekat. Usa HTTPS para proteger las credenciales.',
           ),
           style: explicacion,
         ),
@@ -284,7 +154,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
               style: explicacion,
             ),
           ),
-      ] else if (_tipo == 'google_drive') ...[
+      ] else if (tipo == 'google_drive') ...[
         Text(
           t(
             'Notekat guarda la bóveda en su carpeta privada de tu Google Drive. No puede ver ni modificar el resto de tus archivos.',
@@ -301,15 +171,17 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
               color: Theme.of(context).colorScheme.error,
             ),
           )
-        else if (_correoGoogle != null)
+        else if (_gestor.correoGoogle != null)
           Wrap(
             spacing: 12,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(t('Conectado como {correo}', {'correo': _correoGoogle!})),
+              Text(
+                t('Conectado como {correo}', {'correo': _gestor.correoGoogle!}),
+              ),
               TextButton(
-                onPressed: _ocupado ? null : _desconectarGoogle,
+                onPressed: ocupado ? null : _gestor.desconectarGoogle,
                 child: Text(t('Desconectar')),
               ),
             ],
@@ -323,15 +195,19 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           ),
       ] else ...[
         SelectableText(
-          _carpeta.isEmpty ? t('Ninguna carpeta seleccionada') : _carpeta,
+          _gestor.carpeta.isEmpty
+              ? t('Ninguna carpeta seleccionada')
+              : _gestor.carpeta,
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: _ocupado
+          onPressed: ocupado
               ? null
               : () async {
                   final ruta = await FilePicker.getDirectoryPath();
-                  if (ruta != null && mounted) setState(() => _carpeta = ruta);
+                  if (ruta != null && mounted) {
+                    _gestor.configurar('carpeta_sincronizacion', ruta);
+                  }
                 },
           icon: const Icon(Icons.folder_open),
           label: Text(t('Elegir carpeta')),
@@ -349,31 +225,30 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
         alignment: Alignment.centerLeft,
         child: FilledButton.icon(
           onPressed:
-              _ocupado || (_tipo == 'google_drive' && !cuentaGoogle.disponible)
+              ocupado || (tipo == 'google_drive' && !cuentaGoogle.disponible)
               ? null
-              : _sincronizar,
-          icon: _ocupado
+              : _gestor.sincronizar,
+          icon: ocupado
               ? const SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.sync),
-          label: Text(t(_ocupado ? 'Sincronizando…' : 'Sincronizar ahora')),
+          label: Text(t(ocupado ? 'Sincronizando…' : 'Sincronizar ahora')),
         ),
       ),
-      if (_resultado != null)
+      if (_gestor.mensaje != null)
         Padding(
           padding: const EdgeInsets.only(top: 20),
-          child: SelectableText(_resultado!),
+          child: SelectableText(_gestor.mensaje!),
         ),
       const SizedBox(height: 20),
       Text(
         t('Última sincronización: {fecha}', {
-          'fecha':
-              widget.controlador.preferencias['ultima_sincronizacion']
-                  as String? ??
-              t('Nunca'),
+          'fecha': ultima == null
+              ? t('Nunca')
+              : fechaSincronizacion(context, ultima),
         }),
         style: explicacion,
       ),

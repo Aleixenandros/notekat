@@ -70,7 +70,8 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Tareas:** tareas y subtareas anidadas, edición, eliminación con confirmación y filtros. Completar una tarea completa sus subtareas; los padres reflejan el estado de sus hijas.
 - **Idiomas:** español, inglés, francés, alemán y portugués. Selector en **Opciones → Idiomas** y editor XML con validación, importación y exportación. El contenido de las notas conserva su idioma original.
 - **Apariencia:** claro (predeterminado), oscuro o sistema; temas Amatista, Bosque, Océano y Ámbar.
-- **Sincronización:** al final de **Opciones**, mediante WebDAV, Google Drive (en compilaciones con credenciales) o una carpeta de escritorio/NAS montada. Comparación manual de versiones y copias de conflicto, sin descartar silenciosamente contenido.
+- **Espacios:** proyectos independientes con sus propias notas, carpetas, etiquetas, tareas y papelera. [Cómo funcionan](documentacion/editor.md#espacios).
+- **Sincronización:** plugin opcional que se activa en **Opciones → Plugins**, mediante WebDAV, Google Drive (en compilaciones con credenciales) o una carpeta de escritorio/NAS montada. Comparación manual de versiones y copias de conflicto, sin descartar silenciosamente contenido.
 - **Lista de notas:** árbol de carpetas plegables con sus notas debajo; las búsquedas, favoritas, etiquetas y la papelera se muestran como lista. En **Opciones → Apariencia** se puede volver a carpetas y notas separadas.
 - **Espacio de trabajo:** columna de notas ocultable y redimensionable arrastrando su borde derecho; doble clic en el separador restablece el ancho. La columna de detalles se oculta desde su botón de cierre o desde la cabecera. Se recuerdan el ancho y la visibilidad de ambas columnas. Carpetas y etiquetas son plegables, con Papelera debajo. Opciones organiza apariencia, idiomas, bóveda, plugins, acerca de y sincronización en secciones independientes.
 - **Ventana de escritorio:** pestañas, nueva nota y controles de minimizar, maximizar/restaurar y cerrar comparten una sola cabecera. Arrastra el nombre de la aplicación o los espacios libres de la cabecera para moverla; haz doble clic allí para maximizar. Los bordes permiten cambiar su tamaño. El cierre espera al guardado y se cancela si falla.
@@ -82,11 +83,11 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 
 ## Editor y ejemplos
 
-Consulta [los atajos y herramientas del editor](documentacion/editor.md). Las notas de bienvenida combinan ejemplos de Markdown con un toque de [Chiquito Ipsum](https://www.chiquitoipsum.com/). Desde **Opciones → Bóveda local → Añadir notas de ejemplo** puedes incorporarlas a una bóveda existente. Se crean copias con identificadores y títulos nuevos, conservando las notas que ya tenías y conectando los ejemplos entre sí.
+Consulta [los atajos y herramientas del editor](documentacion/editor.md). Las notas de bienvenida combinan ejemplos de Markdown con un toque de Chiquito Ipsum. Desde **Opciones → Almacenamiento → Añadir notas de ejemplo** puedes incorporarlas a una bóveda existente. Se crean copias con identificadores y títulos nuevos, conservando las notas que ya tenías y conectando los ejemplos entre sí.
 
 ## Persistencia
 
-En Android, iOS y escritorio, cada nota es un `.md` con cabecera YAML dentro del directorio de soporte de la aplicación. La ruta se muestra en **Opciones → Bóveda local → Ubicación de la bóveda**. Las carpetas de la interfaz son metadatos y los nombres de archivo son identificadores estables. Copia la bóveda completa, con la aplicación cerrada, para conservar notas, tareas y preferencias.
+En Android, iOS y escritorio, cada nota es un `.md` con cabecera YAML dentro del directorio de soporte de la aplicación. La ruta se muestra en **Opciones → Almacenamiento → Ubicación de la bóveda**. Las carpetas de la interfaz son metadatos y los nombres de archivo son identificadores estables. Copia la bóveda completa, con la aplicación cerrada, para conservar notas, tareas y preferencias.
 
 En web se utiliza **IndexedDB**. Los datos pertenecen al navegador y al origen de la aplicación; borrar los datos del sitio también elimina la bóveda. Usa exportación o sincronización para conservar otra copia. No hay cuentas ni servicio central de almacenamiento.
 
@@ -94,7 +95,7 @@ Las traducciones originales están en `recursos/idiomas/*.xml`. Las modificacion
 
 ## Sincronización
 
-Consulta [la configuración de sincronización](documentacion/sincronizacion.md). Se comparten notas, papelera, carpetas y adjuntos; tareas, preferencias, idiomas y credenciales permanecen en cada dispositivo.
+Consulta [la configuración de sincronización](documentacion/sincronizacion.md). Se comparten notas, papelera, carpetas, espacios y adjuntos; tareas, preferencias, idiomas y credenciales permanecen en cada dispositivo.
 
 ## Exportación y plugins
 
@@ -128,7 +129,7 @@ Las etiquetas `v*` repiten las verificaciones y publican automáticamente una Gi
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.2.4-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.2.5-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 

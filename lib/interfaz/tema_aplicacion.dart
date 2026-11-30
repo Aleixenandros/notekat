@@ -58,6 +58,9 @@ class ColoresNotekat extends ThemeExtension<ColoresNotekat> {
 }
 
 abstract final class TemaAplicacion {
+  /// Alto de la barra superior en pantallas anchas.
+  static const altoCabecera = 36.0;
+
   static const accent = Color(0xFFA693F5);
 
   /// Color de origen de cada tema; también se muestra al elegirlo.

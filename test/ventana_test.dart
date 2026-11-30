@@ -69,7 +69,7 @@ void main() {
       ValueKey('pestana-${controlador.notaSeleccionada!.id}'),
     );
     expect(probador.getTopLeft(pestana).dy, 0);
-    expect(probador.getRect(pestana).bottom, 44);
+    expect(probador.getRect(pestana).bottom, 36);
     await probador.tap(pestana);
     await probador.pumpAndSettle();
     expect(llamadas, isNot(contains('startDragging')));

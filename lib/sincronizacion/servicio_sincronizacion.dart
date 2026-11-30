@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../aplicacion/controlador_boveda.dart';
 import '../dominio/boveda.dart';
+import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import 'transporte.dart';
 
@@ -49,19 +50,49 @@ ResultadoMezcla mezclarNotas(
       conflictos++;
     }
   }
-  // Los títulos son únicos para mantener una resolución inequívoca de [[enlaces]].
-  final titulos = <String>{};
+  // Los títulos son únicos en cada espacio para resolver [[enlaces]] sin ambigüedad.
+  final titulos = <(String, String)>{};
   final notas = resultado.values.map((nota) {
     if (nota.eliminada) return nota;
     var titulo = nota.titulo;
     var sufijo = 2;
-    while (titulos.contains(titulo.toLowerCase())) {
+    while (titulos.contains((nota.espacio, titulo.toLowerCase()))) {
       titulo = '${nota.titulo} (${sufijo++})';
     }
-    titulos.add(titulo.toLowerCase());
+    titulos.add((nota.espacio, titulo.toLowerCase()));
     return titulo == nota.titulo ? nota : nota.copiar(titulo: titulo);
   }).toList();
   return ResultadoMezcla(notas, conflictos);
+}
+
+/// Descarta las notas eliminadas definitivamente en algún dispositivo. Se
+/// conserva la que se haya modificado sin sincronizar: nadie la ha descartado.
+List<Nota> _sinPurgadas(
+  List<Nota> notas,
+  Map<String, DateTime> purgadas,
+  Map<String, String> base,
+) => [
+  for (final nota in notas)
+    if (!purgadas.containsKey(nota.id) ||
+        (base.containsKey(nota.id)
+            ? huellaNota(nota) != base[nota.id]
+            : nota.modificadaEl.isAfter(purgadas[nota.id]!)))
+      nota,
+];
+
+/// Una nota conservada o recuperada deja de estar eliminada.
+Map<String, DateTime> _unirPurgadas(
+  Map<String, DateTime> unas,
+  Map<String, DateTime> otras,
+) {
+  final resultado = {...unas};
+  for (final entrada in otras.entries) {
+    final actual = resultado[entrada.key];
+    if (actual == null || entrada.value.isAfter(actual)) {
+      resultado[entrada.key] = entrada.value;
+    }
+  }
+  return resultado;
 }
 
 class ServicioSincronizacion {
@@ -73,7 +104,7 @@ class ServicioSincronizacion {
     List<String> locales,
     List<String> remotas,
     List<String> base,
-    List<Nota> notas,
+    Iterable<Nota> notas,
   ) => {
     for (final carpeta in {...locales, ...remotas})
       if (!base.contains(carpeta) ||
@@ -81,6 +112,68 @@ class ServicioSincronizacion {
         carpeta,
     ...notas.map((nota) => nota.carpeta).where((carpeta) => carpeta.isNotEmpty),
   }.toList()..sort();
+
+  /// Igual que las carpetas: un espacio compartido desaparece si se elimina en
+  /// un lado, salvo que todavía contenga notas. El nombre local manda solo si
+  /// ha cambiado desde la última sincronización.
+  List<Espacio> _mezclarEspacios(
+    List<Espacio> locales,
+    List<Espacio> remotos,
+    List<Espacio> base,
+    List<Nota> notas,
+  ) {
+    final local = {for (final espacio in locales) espacio.id: espacio};
+    final remoto = {for (final espacio in remotos) espacio.id: espacio};
+    final anterior = {for (final espacio in base) espacio.id: espacio};
+    final usados = notas.map((nota) => nota.espacio).toSet();
+    return [
+      for (final id in {...local.keys, ...remoto.keys})
+        if (id == Espacio.idPrincipal ||
+            usados.contains(id) ||
+            !anterior.containsKey(id) ||
+            (local.containsKey(id) && remoto.containsKey(id)))
+          Espacio(
+            id: id,
+            nombre: switch ((local[id]?.nombre, remoto[id]?.nombre)) {
+              (final l?, final r?) when l != r =>
+                l.isEmpty || (r.isNotEmpty && l == anterior[id]?.nombre)
+                    ? r
+                    : l,
+              (final l, final r) => l ?? r ?? id,
+            },
+            carpetas: _mezclarCarpetas(
+              local[id]?.carpetas ?? const [],
+              remoto[id]?.carpetas ?? const [],
+              anterior[id]?.carpetas ?? const [],
+              notas.where((nota) => nota.espacio == id),
+            ),
+          ),
+    ];
+  }
+
+  List<Espacio> _conPrincipal(List<String> carpetas, List<Espacio> espacios) =>
+      [
+        Espacio(
+          id: Espacio.idPrincipal,
+          nombre:
+              espacios
+                  .where((e) => e.id == Espacio.idPrincipal)
+                  .firstOrNull
+                  ?.nombre ??
+              '',
+          carpetas: carpetas,
+        ),
+        ...espacios.where((e) => e.id != Espacio.idPrincipal),
+      ];
+
+  List<String> _principales(List<Espacio> espacios) =>
+      espacios.firstWhere((e) => e.id == Espacio.idPrincipal).carpetas;
+
+  List<Espacio> _compartibles(List<Espacio> espacios) => [
+    for (final espacio in espacios)
+      if (espacio.id != Espacio.idPrincipal || espacio.nombre.isNotEmpty)
+        espacio,
+  ];
 
   Future<int> sincronizar(
     ControladorBoveda controlador,
@@ -103,17 +196,33 @@ class ServicioSincronizacion {
       final base = Map<String, String>.from(
         controlador.preferencias[clave] as Map? ?? {},
       );
-      final anteriores = controlador.notas;
-      final carpetasAnteriores = controlador.carpetas;
+      final inicio = DateTime.now();
+      final anteriores = controlador.todasLasNotas;
+      final espaciosAnteriores = controlador.espacios;
       final claveCarpetas = 'carpetas_$clave';
-      final baseCarpetas = List<String>.from(
-        controlador.preferencias[claveCarpetas] as List? ?? [],
+      final claveEspacios = 'espacios_$clave';
+      final eliminadas = _unirPurgadas(controlador.purgadas, remoto.purgadas);
+      final mezcla = mezclarNotas(
+        _sinPurgadas(anteriores, eliminadas, base),
+        _sinPurgadas(remoto.notas, eliminadas, base),
+        base,
       );
-      final mezcla = mezclarNotas(anteriores, remoto.notas, base);
-      final carpetas = _mezclarCarpetas(
-        carpetasAnteriores,
-        remoto.carpetas,
-        baseCarpetas,
+      final conservadas = mezcla.notas.map((nota) => nota.id).toSet();
+      eliminadas.removeWhere((id, _) => conservadas.contains(id));
+      // La base conserva las carpetas del principal en su clave de siempre.
+      final espacios = _mezclarEspacios(
+        espaciosAnteriores,
+        _conPrincipal(remoto.carpetas, remoto.espacios),
+        _conPrincipal(
+          List<String>.from(
+            controlador.preferencias[claveCarpetas] as List? ?? [],
+          ),
+          [
+            for (final dato
+                in controlador.preferencias[claveEspacios] as List? ?? [])
+              Espacio.desdeJson(Map<String, dynamic>.from(dato as Map)),
+          ],
+        ),
         mezcla.notas,
       );
       final adjuntos = {
@@ -123,7 +232,9 @@ class ServicioSincronizacion {
       ControladorBoveda.validarTamanoAdjuntos(adjuntos);
       final compartida = Boveda(
         notas: mezcla.notas,
-        carpetas: carpetas,
+        carpetas: _principales(espacios),
+        espacios: _compartibles(espacios),
+        purgadas: eliminadas,
         adjuntos: adjuntos,
       );
       // Escribir remotamente antes de aplicar; un 412 no modifica la bóveda local.
@@ -132,28 +243,53 @@ class ServicioSincronizacion {
         documento.version,
       );
       // Conservar también las ediciones realizadas mientras se enviaban los datos.
-      final posteriores = mezclarNotas(controlador.notas, mezcla.notas, {
+      final huellasAnteriores = {
         for (final nota in anteriores) nota.id: huellaNota(nota),
-      });
-      final carpetasPosteriores = _mezclarCarpetas(
-        controlador.carpetas,
-        carpetas,
-        carpetasAnteriores,
+      };
+      // Incluye lo eliminado mientras se enviaban los datos.
+      final eliminadasDespues = {
+        ...eliminadas,
+        for (final entrada in controlador.purgadas.entries)
+          if (controlador.notaPorId(entrada.key) == null &&
+              (anteriores.any((nota) => nota.id == entrada.key) ||
+                  !conservadas.contains(entrada.key)))
+            entrada.key: entrada.value,
+      };
+      final posteriores = mezclarNotas(
+        _sinPurgadas(
+          controlador.todasLasNotas,
+          eliminadasDespues,
+          huellasAnteriores,
+        ),
+        _sinPurgadas(mezcla.notas, eliminadasDespues, huellasAnteriores),
+        huellasAnteriores,
+      );
+      eliminadasDespues.removeWhere(
+        (id, _) => posteriores.notas.any((nota) => nota.id == id),
+      );
+      final espaciosPosteriores = _mezclarEspacios(
+        controlador.espacios,
+        espacios,
+        espaciosAnteriores,
         posteriores.notas,
       );
       controlador.aplicarSincronizacion(
         posteriores.notas,
-        carpetasPosteriores,
+        _principales(espaciosPosteriores),
         adjuntos: adjuntos,
+        espacios: espaciosPosteriores,
+        purgadas: eliminadasDespues,
       );
-      controlador.configurar(claveCarpetas, carpetas);
+      controlador.configurar(claveCarpetas, _principales(espacios));
+      controlador.configurar(
+        claveEspacios,
+        _compartibles(espacios).map((espacio) => espacio.aJson()).toList(),
+      );
       controlador.configurar(clave, {
         for (final nota in mezcla.notas) nota.id: huellaNota(nota),
       });
-      controlador.configurar(
-        'ultima_sincronizacion',
-        DateTime.now().toIso8601String(),
-      );
+      // La hora de inicio: lo escrito durante el envío sigue pendiente.
+      controlador.configurar('ultima_sincronizacion', inicio.toIso8601String());
       await controlador.guardarPendientes();
       if (controlador.estadoGuardado == EstadoGuardado.error) {
         throw StateError(

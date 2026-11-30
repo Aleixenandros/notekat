@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../idiomas/gestor_idiomas.dart';
+import 'selector_emoticonos.dart';
 
 class DialogoTexto extends StatefulWidget {
   const DialogoTexto({
@@ -46,7 +47,10 @@ class _EstadoDialogoTexto extends State<DialogoTexto> {
       child: TextField(
         controller: _texto,
         autofocus: true,
-        decoration: InputDecoration(errorText: _error),
+        decoration: InputDecoration(
+          errorText: _error,
+          suffixIcon: BotonEmoticono(texto: _texto),
+        ),
         onSubmitted: (_) => _guardar(),
       ),
     ),

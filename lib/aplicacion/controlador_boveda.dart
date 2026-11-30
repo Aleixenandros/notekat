@@ -8,6 +8,7 @@ import '../datos/notas_bienvenida.dart';
 import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
+import '../dominio/espacio.dart';
 import '../dominio/tarea.dart';
 import '../dominio/version_nota.dart';
 
@@ -27,16 +28,33 @@ class ControladorBoveda extends ChangeNotifier {
 
   final RepositorioBoveda repositorio;
   final List<Nota> _notas = [];
-  final List<String> _carpetas = [];
+
+  /// Nombre y carpetas de cada espacio, con el principal siempre el primero.
+  final Map<String, String> _nombresEspacios = {Espacio.idPrincipal: ''};
+  final Map<String, List<String>> _carpetasEspacios = {Espacio.idPrincipal: []};
+  String _espacioActivo = Espacio.idPrincipal;
+
+  /// Pestañas y nota abierta de los espacios que no están a la vista.
+  final Map<String, ({List<String> abiertas, String? seleccionada})>
+  _sesionesEspacios = {};
+  List<String> get _carpetas => _carpetasEspacios[_espacioActivo]!;
   final List<String> _idsAbiertas = [];
   final Set<String> _idsMarcadas = {};
   String? _idAnclaSeleccion;
   final List<Tarea> _tareas = [];
   final Map<String, dynamic> _preferencias = {};
-  List<Tarea> get tareas => List.unmodifiable(_tareas);
+  List<Tarea> get tareas => List.unmodifiable(
+    _tareas.where((tarea) => tarea.espacio == _espacioActivo),
+  );
   Map<String, dynamic> get preferencias => Map.unmodifiable(_preferencias);
   bool get exportacionHabilitada =>
       _preferencias['plugin_exportacion'] as bool? ?? true;
+
+  /// Desactivada de fábrica; quien ya la usaba la conserva.
+  bool get sincronizacionHabilitada =>
+      _preferencias['plugin_sincronizacion'] as bool? ??
+      (_preferencias['ultima_sincronizacion'] != null ||
+          _preferencias['tipo_sincronizacion'] != null);
   OrdenNotas get ordenNotas =>
       OrdenNotas.values
           .where((orden) => orden.name == _preferencias['orden_notas'])
@@ -69,9 +87,12 @@ class ControladorBoveda extends ChangeNotifier {
       tag == null &&
       busqueda.trim().isEmpty;
 
+  String get _clavePlegadas => _espacioActivo.isEmpty
+      ? 'carpetas_plegadas'
+      : 'carpetas_plegadas_$_espacioActivo';
+
   Set<String> get carpetasPlegadas => {
-    ...(_preferencias['carpetas_plegadas'] as List? ?? const [])
-        .whereType<String>(),
+    ...(_preferencias[_clavePlegadas] as List? ?? const []).whereType<String>(),
   };
 
   void alternarCarpeta(String nombre) {
@@ -80,7 +101,7 @@ class ControladorBoveda extends ChangeNotifier {
     _idAnclaSeleccion = null;
     // Solo se recuerdan carpetas existentes.
     configurar(
-      'carpetas_plegadas',
+      _clavePlegadas,
       plegadas.where(carpetas.contains).toList()..sort(),
     );
   }
@@ -107,7 +128,11 @@ class ControladorBoveda extends ChangeNotifier {
 
   void anadirTarea(String titulo, {String? padre}) {
     if (titulo.trim().isEmpty) return;
-    final nueva = Tarea(id: const Uuid().v4(), titulo: titulo.trim());
+    final nueva = Tarea(
+      id: const Uuid().v4(),
+      titulo: titulo.trim(),
+      espacio: padre == null ? _espacioActivo : Espacio.idPrincipal,
+    );
     if (padre == null) {
       _tareas.add(nueva);
     } else {
@@ -204,6 +229,8 @@ class ControladorBoveda extends ChangeNotifier {
     List<Nota> notas,
     List<String> carpetas, {
     List<Adjunto> adjuntos = const [],
+    List<Espacio>? espacios,
+    Map<String, DateTime>? purgadas,
   }) {
     final todos = {
       ..._adjuntos,
@@ -223,9 +250,22 @@ class ControladorBoveda extends ChangeNotifier {
     _notas
       ..clear()
       ..addAll(notas);
-    _carpetas
-      ..clear()
-      ..addAll(carpetas);
+    if (purgadas != null) {
+      _purgadas
+        ..clear()
+        ..addAll(purgadas);
+      _olvidar(purgadas.keys.toSet());
+    }
+    _aplicarEspacios(carpetas, espacios ?? this.espacios);
+    // Las tareas son locales: no desaparecen si otro dispositivo elimina su espacio.
+    for (var i = 0; i < _tareas.length; i++) {
+      if (!_nombresEspacios.containsKey(_tareas[i].espacio)) {
+        _tareas[i] = _tareas[i].copiar(espacio: Espacio.idPrincipal);
+      }
+    }
+    if (!_nombresEspacios.containsKey(_espacioActivo)) {
+      _abrirEspacio(Espacio.idPrincipal);
+    }
     if (carpeta != null && !this.carpetas.contains(carpeta)) carpeta = null;
     _cambio();
   }
@@ -306,13 +346,180 @@ class ControladorBoveda extends ChangeNotifier {
   Future<void>? _guardadoEnCurso;
   bool _cerrado = false;
 
-  List<Nota> get notas => List.unmodifiable(_notas);
+  /// Notas de todos los espacios; el resto de listados son del espacio activo.
+  List<Nota> get todasLasNotas => List.unmodifiable(_notas);
+  List<Nota> get notas =>
+      List.unmodifiable(_notas.where((nota) => nota.espacio == _espacioActivo));
   List<Nota> get notasActivas =>
-      _notas.where((nota) => !nota.eliminada).toList();
-  List<String> get carpetas => {
-    ..._carpetas,
-    ..._notas.map((n) => n.carpeta),
+      notas.where((nota) => !nota.eliminada).toList();
+  List<String> get carpetas => carpetasDe(_espacioActivo);
+  List<String> carpetasDe(String espacio) => {
+    ...?_carpetasEspacios[espacio],
+    ..._notas.where((n) => n.espacio == espacio).map((n) => n.carpeta),
   }.where((carpeta) => carpeta.isNotEmpty).toList()..sort();
+
+  /// El principal, siempre el primero, y los demás por orden de creación.
+  List<Espacio> get espacios => [
+    for (final entrada in _nombresEspacios.entries)
+      Espacio(
+        id: entrada.key,
+        nombre: entrada.value,
+        carpetas: carpetasDe(entrada.key),
+      ),
+  ];
+  String get espacioActivo => _espacioActivo;
+
+  String? _validarNombreEspacio(String nombre, {String? salvo}) {
+    if (nombre.isEmpty) return 'Escribe un nombre para el espacio.';
+    if (_nombresEspacios.entries.any(
+      (e) => e.key != salvo && e.value.toLowerCase() == nombre.toLowerCase(),
+    )) {
+      return 'Ese espacio ya existe.';
+    }
+    return null;
+  }
+
+  String? crearEspacio(String valor) {
+    final nombre = valor.trim();
+    final error = _validarNombreEspacio(nombre);
+    if (error != null) return error;
+    final id = const Uuid().v4();
+    _nombresEspacios[id] = nombre;
+    _carpetasEspacios[id] = [];
+    _abrirEspacio(id);
+    _cambio();
+    return null;
+  }
+
+  String? renombrarEspacio(String id, String valor) {
+    final nombre = valor.trim();
+    if (!_nombresEspacios.containsKey(id)) {
+      return 'No se ha encontrado el espacio.';
+    }
+    final error = _validarNombreEspacio(nombre, salvo: id);
+    if (error != null) return error;
+    _nombresEspacios[id] = nombre;
+    _cambio();
+    return null;
+  }
+
+  void cambiarEspacio(String id) {
+    if (id == _espacioActivo || !_nombresEspacios.containsKey(id)) return;
+    _abrirEspacio(id);
+    _cambio();
+  }
+
+  void _abrirEspacio(String id) {
+    if (_nombresEspacios.containsKey(_espacioActivo)) {
+      _sesionesEspacios[_espacioActivo] = (
+        abiertas: List.of(_idsAbiertas),
+        seleccionada: _idSeleccionada,
+      );
+    }
+    _espacioActivo = id;
+    _preferencias['espacio_activo'] = id;
+    bool sigueAqui(String? idNota) {
+      final nota = notaPorId(idNota);
+      return nota != null && nota.espacio == id;
+    }
+
+    final sesion = _sesionesEspacios.remove(id);
+    _idsAbiertas
+      ..clear()
+      ..addAll(sesion?.abiertas.where(sigueAqui) ?? const []);
+    _idSeleccionada = sigueAqui(sesion?.seleccionada)
+        ? sesion!.seleccionada
+        : _idsAbiertas.lastOrNull;
+    filtro = FiltroNotas.todas;
+    carpeta = null;
+    tag = null;
+    busqueda = '';
+    mapaVisible = false;
+    _idsMarcadas.clear();
+    _idAnclaSeleccion = null;
+  }
+
+  /// Con [conservar], notas, carpetas y tareas pasan al espacio principal. Si
+  /// no, las notas van a su papelera y las tareas se eliminan.
+  void eliminarEspacio(String id, {required bool conservar}) {
+    if (id == Espacio.idPrincipal || !_nombresEspacios.containsKey(id)) return;
+    final ahora = _reloj();
+    if (conservar) {
+      final destino = _carpetasEspacios[Espacio.idPrincipal]!;
+      destino.addAll(carpetasDe(id).where((c) => !destino.contains(c)));
+    }
+    for (var i = 0; i < _notas.length; i++) {
+      final nota = _notas[i];
+      if (nota.espacio != id) continue;
+      _notas[i] = nota.copiar(
+        espacio: Espacio.idPrincipal,
+        titulo: conservar && !nota.eliminada
+            ? _tituloUnico(nota.titulo, espacio: Espacio.idPrincipal)
+            : null,
+        carpeta: conservar ? null : '',
+        eliminada: conservar ? null : true,
+        modificadaEl: ahora,
+      );
+    }
+    if (conservar) {
+      for (var i = 0; i < _tareas.length; i++) {
+        if (_tareas[i].espacio == id) {
+          _tareas[i] = _tareas[i].copiar(espacio: Espacio.idPrincipal);
+        }
+      }
+    } else {
+      _tareas.removeWhere((tarea) => tarea.espacio == id);
+    }
+    _nombresEspacios.remove(id);
+    _carpetasEspacios.remove(id);
+    _sesionesEspacios.remove(id);
+    _preferencias.remove('carpetas_plegadas_$id');
+    if (_espacioActivo == id) _abrirEspacio(Espacio.idPrincipal);
+    _cambio();
+  }
+
+  /// Las notas llegan sin carpeta y con un título que no choque con otro.
+  void moverNotasAEspacio(Iterable<String> ids, String destino) {
+    if (!_nombresEspacios.containsKey(destino)) return;
+    final ahora = _reloj();
+    final movidas = <String>{};
+    for (final id in ids.toSet()) {
+      final nota = notaPorId(id);
+      if (nota == null || nota.eliminada || nota.espacio == destino) continue;
+      _reemplazar(
+        nota.copiar(
+          espacio: destino,
+          carpeta: '',
+          titulo: _tituloUnico(nota.titulo, espacio: destino),
+          modificadaEl: ahora,
+        ),
+      );
+      movidas.add(id);
+    }
+    if (movidas.isEmpty) return;
+    _idsAbiertas.removeWhere(movidas.contains);
+    if (movidas.contains(_idSeleccionada)) {
+      _idSeleccionada = _idsAbiertas.lastOrNull;
+    }
+    _cambio();
+  }
+
+  void _aplicarEspacios(List<String> carpetas, List<Espacio> espacios) {
+    final nombres = {
+      Espacio.idPrincipal: '',
+      for (final espacio in espacios) espacio.id: espacio.nombre,
+    };
+    _nombresEspacios
+      ..clear()
+      ..addAll(nombres);
+    _carpetasEspacios
+      ..clear()
+      ..addAll({
+        for (final espacio in espacios) espacio.id: List.of(espacio.carpetas),
+        Espacio.idPrincipal: List.of(carpetas),
+      });
+  }
+
   List<String> get etiquetas =>
       notasActivas.expand((nota) => nota.etiquetas).toSet().toList()..sort();
   Nota? get notaSeleccionada => notaPorId(_idSeleccionada);
@@ -359,16 +566,21 @@ class ControladorBoveda extends ChangeNotifier {
     return null;
   }
 
-  Nota? notaPorTitulo(String titulo) {
-    for (final nota in notasActivas) {
-      if (nota.titulo.toLowerCase() == titulo.trim().toLowerCase()) return nota;
+  /// Los títulos son únicos dentro de cada espacio.
+  Nota? notaPorTitulo(String titulo, {String? espacio}) {
+    for (final nota in _notas) {
+      if (!nota.eliminada &&
+          nota.espacio == (espacio ?? _espacioActivo) &&
+          nota.titulo.toLowerCase() == titulo.trim().toLowerCase()) {
+        return nota;
+      }
     }
     return null;
   }
 
   List<Nota> get notasVisibles {
     final palabras = busqueda.toLowerCase().trim().split(RegExp(r'\s+'));
-    final visibles = _notas.where((nota) {
+    final visibles = notas.where((nota) {
       if (nota.eliminada != (filtro == FiltroNotas.papelera)) return false;
       if (filtro == FiltroNotas.favoritas && !nota.favorita) return false;
       if (carpeta != null && nota.carpeta != carpeta) return false;
@@ -442,7 +654,17 @@ class ControladorBoveda extends ChangeNotifier {
     notas: List.of(_notas),
     adjuntos: adjuntos,
     historial: Map.of(_historial),
-    carpetas: List.of(_carpetas),
+    carpetas: List.of(_carpetasEspacios[Espacio.idPrincipal]!),
+    purgadas: Map.of(_purgadas),
+    espacios: [
+      for (final entrada in _nombresEspacios.entries)
+        if (entrada.key != Espacio.idPrincipal || entrada.value.isNotEmpty)
+          Espacio(
+            id: entrada.key,
+            nombre: entrada.value,
+            carpetas: List.of(_carpetasEspacios[entrada.key]!),
+          ),
+    ],
     idSeleccionada: _idSeleccionada,
     modoOscuro: modoOscuro,
     tareas: List.of(_tareas),
@@ -462,12 +684,14 @@ class ControladorBoveda extends ChangeNotifier {
         ..clear()
         ..addAll(boveda.historial);
       _edicionesSeguidas.clear();
+      _purgadas
+        ..clear()
+        ..addAll(boveda.purgadas);
       _notas
         ..clear()
         ..addAll(boveda.notas);
-      _carpetas
-        ..clear()
-        ..addAll(boveda.carpetas);
+      _aplicarEspacios(boveda.carpetas, boveda.espacios);
+      _sesionesEspacios.clear();
       _tareas
         ..clear()
         ..addAll(boveda.tareas);
@@ -475,8 +699,14 @@ class ControladorBoveda extends ChangeNotifier {
         ..clear()
         ..addAll(boveda.preferencias);
       modoOscuro = boveda.modoOscuro;
-      _idSeleccionada =
-          notaPorId(boveda.idSeleccionada)?.id ?? notasActivas.firstOrNull?.id;
+      final activo = _preferencias['espacio_activo'];
+      _espacioActivo = _nombresEspacios.containsKey(activo)
+          ? activo as String
+          : Espacio.idPrincipal;
+      final recordada = notaPorId(boveda.idSeleccionada);
+      _idSeleccionada = recordada?.espacio == _espacioActivo
+          ? recordada!.id
+          : notasActivas.firstOrNull?.id;
       _idsAbiertas.clear();
       if (_idSeleccionada != null) _idsAbiertas.add(_idSeleccionada!);
       cargada = true;
@@ -524,7 +754,9 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void seleccionarNota(String id) {
-    if (notaPorId(id) == null) return;
+    final nota = notaPorId(id);
+    if (nota == null) return;
+    if (nota.espacio != _espacioActivo) _abrirEspacio(nota.espacio);
     _idSeleccionada = id;
     if (!_idsAbiertas.contains(id)) _idsAbiertas.add(id);
     mapaVisible = false;
@@ -537,11 +769,11 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
-  String _tituloUnico(String candidato) {
+  String _tituloUnico(String candidato, {String? espacio}) {
     final base = candidato.trim().isEmpty ? 'Sin título' : candidato.trim();
     var titulo = base;
     var sufijo = 2;
-    while (notaPorTitulo(titulo) != null) {
+    while (notaPorTitulo(titulo, espacio: espacio) != null) {
       titulo = '$base (${sufijo++})';
     }
     return titulo;
@@ -558,6 +790,7 @@ class ControladorBoveda extends ChangeNotifier {
       titulo: _tituloUnico(titulo),
       contenido: contenido,
       carpeta: enCarpeta ?? carpeta ?? '',
+      espacio: _espacioActivo,
       creadaEl: ahora,
       modificadaEl: ahora,
     );
@@ -598,6 +831,7 @@ class ControladorBoveda extends ChangeNotifier {
         titulo: _tituloUnico(original.titulo),
         contenido: original.contenido,
         carpeta: original.carpeta,
+        espacio: original.espacio,
         favorita: original.favorita,
         creadaEl: ahora,
         modificadaEl: ahora,
@@ -666,13 +900,14 @@ class ControladorBoveda extends ChangeNotifier {
     if (recortado.contains(RegExp(r'[\[\]|\n\r]'))) {
       return 'El título no puede contener corchetes, | ni saltos de línea.';
     }
-    final existente = notaPorTitulo(recortado);
+    final existente = notaPorTitulo(recortado, espacio: nota.espacio);
     if (existente != null && existente.id != id) {
       return 'Ya existe una nota con ese título.';
     }
     final ahora = DateTime.now();
     for (var i = 0; i < _notas.length; i++) {
       final actual = _notas[i];
+      if (actual.espacio != nota.espacio) continue;
       final contenido = SintaxisEnlaceInterno.renombrarDestino(
         actual.contenido,
         nota.titulo,
@@ -698,7 +933,8 @@ class ControladorBoveda extends ChangeNotifier {
       return 'Esa carpeta ya existe.';
     }
     _carpetas.add(name);
-    cambiarFiltro(FiltroNotas.todas, enCarpeta: name);
+    // En el árbol la carpeta nueva ya se ve; filtrar por ella lo ocultaría.
+    cambiarFiltro(FiltroNotas.todas, enCarpeta: listadoEnArbol ? null : name);
     _cambio();
     return null;
   }
@@ -749,7 +985,7 @@ class ControladorBoveda extends ChangeNotifier {
   void _trasladarContenidoCarpeta(String origen, String destino) {
     final ahora = DateTime.now();
     for (var i = 0; i < _notas.length; i++) {
-      if (_notas[i].carpeta == origen) {
+      if (_notas[i].carpeta == origen && _notas[i].espacio == _espacioActivo) {
         _notas[i] = _notas[i].copiar(carpeta: destino, modificadaEl: ahora);
       }
     }
@@ -792,6 +1028,35 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  final Map<String, DateTime> _purgadas = {};
+  Map<String, DateTime> get purgadas => Map.unmodifiable(_purgadas);
+
+  /// Solo desde la papelera. Se borran la nota y su historial; los adjuntos se
+  /// conservan porque otras notas pueden usarlos.
+  void eliminarDefinitivamente(Iterable<String> ids) {
+    final seleccion = {
+      for (final id in ids)
+        if (notaPorId(id)?.eliminada ?? false) id,
+    };
+    if (seleccion.isEmpty) return;
+    for (final id in seleccion) {
+      _purgadas[id] = notaPorId(id)!.modificadaEl;
+    }
+    _notas.removeWhere((nota) => seleccion.contains(nota.id));
+    _olvidar(seleccion);
+    _cambio();
+  }
+
+  void _olvidar(Set<String> ids) {
+    _historial.removeWhere((id, _) => ids.contains(id));
+    _edicionesSeguidas.removeWhere((id, _) => ids.contains(id));
+    _idsAbiertas.removeWhere(ids.contains);
+    _idsMarcadas.removeAll(ids);
+    if (ids.contains(_idSeleccionada)) {
+      _idSeleccionada = _idsAbiertas.lastOrNull;
+    }
+  }
+
   void restaurarNota(String id) {
     restaurarNotas([id]);
   }
@@ -803,7 +1068,7 @@ class ControladorBoveda extends ChangeNotifier {
       if (nota == null || !nota.eliminada) continue;
       _reemplazar(
         nota.copiar(
-          titulo: _tituloUnico(nota.titulo),
+          titulo: _tituloUnico(nota.titulo, espacio: nota.espacio),
           eliminada: false,
           modificadaEl: DateTime.now(),
         ),

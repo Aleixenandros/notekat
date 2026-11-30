@@ -11,21 +11,26 @@ import 'panel_plugins.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
 import '../tema_aplicacion.dart';
+import '../../sincronizacion/gestor_sincronizacion.dart';
 
 class PanelOpciones extends StatefulWidget {
   const PanelOpciones({
     super.key,
     required this.controlador,
     required this.alAbrirNotas,
+    required this.sincronizacion,
+    this.seccionInicial = 'apariencia',
   });
   final ControladorBoveda controlador;
   final VoidCallback alAbrirNotas;
+  final GestorSincronizacion sincronizacion;
+  final String seccionInicial;
   @override
   State<PanelOpciones> createState() => _EstadoPanelOpciones();
 }
 
 class _EstadoPanelOpciones extends State<PanelOpciones> {
-  String _seccion = 'apariencia';
+  late String _seccion = widget.seccionInicial;
   final _xml = TextEditingController();
   String _catalogo = GestorIdiomas.instancia.actual;
   String? _mensaje;
@@ -133,11 +138,13 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   static const _secciones = {
     'apariencia': (Icons.palette_outlined, 'Apariencia'),
     'idiomas': (Icons.translate_rounded, 'Idiomas'),
-    'boveda': (Icons.folder_outlined, 'Bóveda local'),
+    'boveda': (Icons.folder_outlined, 'Almacenamiento'),
     'plugins': (Icons.extension_outlined, 'Plugins'),
     'acerca': (Icons.info_outline_rounded, 'Acerca de'),
     'sincronizacion': (Icons.sync_rounded, 'Sincronización'),
   };
+
+  bool get _sincronizacion => widget.controlador.sincronizacionHabilitada;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -148,8 +155,8 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         'boveda' => _boveda(),
         'plugins' => _pagina([PanelPlugins(controlador: widget.controlador)]),
         'acerca' => const PanelAcerca(),
-        'sincronizacion' => PanelSincronizacion(
-          controlador: widget.controlador,
+        'sincronizacion' when _sincronizacion => PanelSincronizacion(
+          gestor: widget.sincronizacion,
         ),
         _ => _apariencia(),
       };
@@ -165,10 +172,11 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
                 decoration: InputDecoration(labelText: t('Opciones')),
                 items: [
                   for (final entrada in _secciones.entries)
-                    DropdownMenuItem(
-                      value: entrada.key,
-                      child: Text(t(entrada.value.$2)),
-                    ),
+                    if (entrada.key != 'sincronizacion' || _sincronizacion)
+                      DropdownMenuItem(
+                        value: entrada.key,
+                        child: Text(t(entrada.value.$2)),
+                      ),
                 ],
                 onChanged: (valor) {
                   if (valor != null) setState(() => _seccion = valor);
@@ -200,9 +208,11 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
                               (clave) => clave != 'sincronizacion',
                             ))
                               _destino(clave),
-                            const Spacer(),
-                            const Divider(),
-                            _destino('sincronizacion'),
+                            if (_sincronizacion) ...[
+                              const Spacer(),
+                              const Divider(),
+                              _destino('sincronizacion'),
+                            ],
                           ],
                         ),
                       ),
@@ -547,7 +557,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   Widget _boveda() {
     final c = widget.controlador;
     return _pagina([
-      _titulo('Bóveda local'),
+      _titulo('Almacenamiento'),
       _apartado('Notas de ejemplo'),
       Text(
         t(

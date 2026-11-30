@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../idiomas/gestor_idiomas.dart';
+import '../tema_aplicacion.dart';
 import '../ventana_escritorio.dart';
 
 class ZonaArrastreVentana extends StatelessWidget {
@@ -55,7 +56,7 @@ class ControlesVentana extends StatelessWidget {
     message: t(titulo),
     child: SizedBox(
       width: 44,
-      height: 44,
+      height: TemaAplicacion.altoCabecera,
       child: IconButton(
         onPressed: accion,
         style: IconButton.styleFrom(

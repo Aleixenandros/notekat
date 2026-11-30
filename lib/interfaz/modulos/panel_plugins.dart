@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/plugin_exportacion.dart';
+import '../../plugins/plugin_sincronizacion.dart';
 import '../tema_aplicacion.dart';
 
 /// Sección de Opciones que activa las capacidades añadidas por los plugins.
@@ -14,6 +15,7 @@ class PanelPlugins extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plugin = PluginExportacion();
+    final sincronizacion = PluginSincronizacion();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -24,6 +26,37 @@ class PanelPlugins extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwitchListTile(
+                  key: const Key('activar-plugin-sincronizacion'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t(sincronizacion.nombre)),
+                  subtitle: Text(t(sincronizacion.descripcion)),
+                  value: controlador.sincronizacionHabilitada,
+                  onChanged: (valor) =>
+                      controlador.configurar('plugin_sincronizacion', valor),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t(
+                    'Al activarla aparece en el menú de Opciones y al pie de la lista de notas. Al desactivarla no se borra ninguna copia.',
+                  ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    color: TemaAplicacion.tenue(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),

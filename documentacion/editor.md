@@ -35,6 +35,16 @@ En el menú **⋯** de una nota, **Historial** muestra hasta diez versiones ante
 
 Se anota una versión al empezar a escribir, tras cinco minutos de pausa, cada diez de escritura seguida, al desaparecer de golpe más de la mitad de un texto de 200 caracteres o más y antes de aplicar cambios recibidos al sincronizar. El historial es local: no se sincroniza ni se exporta. En escritorio y móvil está en `history/`, dentro de la bóveda; en web, en IndexedDB.
 
+## Casillas, emoticonos y papelera
+
+En la vista de lectura, pulsa una casilla `- [ ]` para marcarla o desmarcarla sin abrir el editor; el cambio se guarda y se puede deshacer al editar. El botón **Insertar emoticono** está en la barra de formato y en los diálogos de títulos, carpetas, espacios y tareas. El PDF exportado no incluye los emoticonos en color.
+
+En la papelera, **Eliminar definitivamente** borra una nota o una selección con su historial, y **Vaciar papelera** todas las del espacio. No se puede deshacer.
+
+## Espacios
+
+Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tareas, enlaces `[[ ]]` y papelera no se mezclan con los demás. El selector está sobre la búsqueda y en Tareas. El espacio principal no se puede eliminar; al eliminar otro se elige entre pasar su contenido al principal o llevar las notas a su papelera y borrar las tareas. **Mover a otro espacio** está en el menú de cada nota.
+
 ## Adjuntos
 
 Abre el botón **Adjuntos** (clip) del editor y pulsa **Añadir archivos**. Puedes seleccionar varios archivos: se copian a la bóveda y se insertan en la posición del cursor. Las imágenes aparecen dentro de la nota; los demás archivos, como enlaces. No se modifica el original ni se depende de su ubicación después de importarlo.
@@ -76,6 +86,6 @@ El reproductor utiliza [MediaKit](https://pub.dev/packages/media_kit). Linux nec
 
 ## Ejemplos con humor
 
-La bienvenida incluye una muestra breve de [Chiquito Ipsum](https://www.chiquitoipsum.com/), recogida también en [fistrum](https://github.com/daviddavo/fistrum), junto a textos redactados para Notekat. Se mantienen ejemplos funcionales de listas, tareas, citas, tablas, código y enlaces internos.
+La bienvenida se rellena con texto al estilo de Chiquito Ipsum, junto a textos redactados para Notekat. Se mantienen ejemplos funcionales de listas, tareas, citas, tablas, código y enlaces internos.
 
-Para añadirlos a una bóveda existente, utiliza **Opciones → Bóveda local → Añadir notas de ejemplo**. Se crean tres notas nuevas con títulos únicos y enlaces entre ellas. El contenido de los ejemplos está en castellano; el selector de idioma cambia los textos de la interfaz.
+Para añadirlos a una bóveda existente, utiliza **Opciones → Almacenamiento → Añadir notas de ejemplo**. Se crean tres notas nuevas con títulos únicos y enlaces entre ellas. El contenido de los ejemplos está en castellano; el selector de idioma cambia los textos de la interfaz.

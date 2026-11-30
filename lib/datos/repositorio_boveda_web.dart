@@ -112,6 +112,12 @@ class RepositorioBovedaWeb implements RepositorioBoveda {
             ),
       );
     }
+    final purgadas = boveda.purgadas.keys
+        .where(_historialGuardado.containsKey)
+        .toList();
+    for (final id in purgadas) {
+      escrituras.add(transaccion.objectStore('history').delete(id));
+    }
     escrituras.add(
       transaccion
           .objectStore('workspace')
@@ -127,7 +133,9 @@ class RepositorioBovedaWeb implements RepositorioBoveda {
     );
     await Future.wait(escrituras);
     _adjuntosGuardados.addAll(nuevos.map((a) => a.id));
-    _historialGuardado.addEntries(historial);
+    _historialGuardado
+      ..addEntries(historial)
+      ..removeWhere((id, _) => purgadas.contains(id));
   }
 
   @override

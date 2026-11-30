@@ -63,4 +63,11 @@ void main() {
     await Directory('build/pruebas').create(recursive: true);
     await File('build/pruebas/notas.pdf').writeAsBytes(archivo.bytes);
   });
+
+  test('PDF admite emoticonos en el título y el texto', () async {
+    final archivo = await plugin.exportar([
+      nota.copiar(titulo: '🚀 Viaje', contenido: '# 😀 Hola\n\n- ✅ listo ❤️'),
+    ], FormatoExportacion.pdf);
+    expect(utf8.decode(archivo.bytes.take(4).toList()), '%PDF');
+  });
 }

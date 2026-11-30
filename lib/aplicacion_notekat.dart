@@ -83,10 +83,10 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
       home: Scaffold(
         appBar: VentanaEscritorio.instancia.activa
             ? AppBar(
-                toolbarHeight: 44,
+                toolbarHeight: TemaAplicacion.altoCabecera,
                 title: const ZonaArrastreVentana(
                   child: SizedBox(
-                    height: 44,
+                    height: TemaAplicacion.altoCabecera,
                     width: double.infinity,
                     child: Align(
                       alignment: Alignment.centerLeft,

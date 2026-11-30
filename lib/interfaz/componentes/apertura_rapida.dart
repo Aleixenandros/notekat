@@ -201,7 +201,7 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
     final nota = _coincidencias[indice];
     final activa = indice == _indice;
     final fragmento = _fragmento(nota);
-    final carpeta = nota.carpeta.isEmpty ? t('Mi bóveda') : nota.carpeta;
+    final carpeta = nota.carpeta.isEmpty ? t('Sin carpeta') : nota.carpeta;
     return Semantics(
       selected: activa,
       child: Material(

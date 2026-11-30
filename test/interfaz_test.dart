@@ -29,7 +29,7 @@ void main() {
     (probador) async {
       final controlador = await preparar(probador, const Size(1440, 1000));
       expect(find.text('Notekat'), findsOneWidget);
-      await probador.tap(find.text('Nueva nota'));
+      await probador.tap(find.byTooltip('Nueva nota').first);
       await probador.pumpAndSettle();
       await probador.enterText(
         find.byKey(const Key('markdown-editor')),
@@ -59,7 +59,12 @@ void main() {
     await preparar(probador, const Size(390, 844));
     await probador.tap(find.byTooltip('Abrir bóveda'));
     await probador.pumpAndSettle();
-    await probador.tap(find.text('Nueva nota'));
+    await probador.tap(
+      find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byTooltip('Nueva nota'),
+      ),
+    );
     await probador.pumpAndSettle();
     expect(find.byKey(const Key('markdown-editor')), findsOneWidget);
     await probador.tap(find.byTooltip('Módulos'));
@@ -84,7 +89,7 @@ void main() {
     controlador.configurar('apariencia', 'claro');
     controlador.configurar('tema', 'bosque');
     await probador.pumpAndSettle();
-    expect(find.text('New note'), findsOneWidget);
+    expect(find.byTooltip('New note'), findsWidgets);
     await probador.tap(find.byTooltip('Settings').first);
     await probador.pumpAndSettle();
     await probador.tap(find.byKey(const Key('opciones-idiomas')));
@@ -145,6 +150,11 @@ void main() {
     expect(find.byKey(const Key('editor-xml')), findsNothing);
     expect(find.byKey(const Key('activar-plugin-exportacion')), findsNothing);
     final sincronizacion = find.byKey(const Key('opciones-sincronizacion'));
+    expect(sincronizacion, findsNothing);
+    await probador.tap(find.byKey(const Key('opciones-plugins')));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('activar-plugin-sincronizacion')));
+    await probador.pumpAndSettle();
     expect(
       probador.getTopLeft(sincronizacion).dy,
       greaterThan(
@@ -252,7 +262,9 @@ void main() {
   testWidgets('Móvil: sincronización se abre desde la sección de Opciones', (
     probador,
   ) async {
-    await preparar(probador, const Size(390, 844));
+    final c = await preparar(probador, const Size(390, 844));
+    c.configurar('plugin_sincronizacion', true);
+    await probador.pumpAndSettle();
     await probador.tap(find.byTooltip('Módulos'));
     await probador.pumpAndSettle();
     expect(find.text('Sincronización'), findsNothing);

@@ -100,6 +100,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         : <String, dynamic>{'version': 1};
     final carpetaNotas = Directory(p.join(directorio.path, 'notes'));
     final notas = <Nota>[];
+    final purgadas = (opciones['purged'] as Map? ?? {}).keys.toSet();
     if (await carpetaNotas.exists()) {
       await for (final entry in carpetaNotas.list(followLinks: false)) {
         if (entry is! File || p.extension(entry.path) != '.md') continue;
@@ -122,8 +123,9 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
             'El identificador no coincide con ${p.basename(entry.path)}',
           );
         }
-        notas.add(nota);
         _archivosGuardados[nota.id] = fuente;
+        // Quedó a medias el borrado: se completa al guardar.
+        if (!purgadas.contains(nota.id)) notas.add(nota);
       }
     }
     if (notas.isEmpty && !await archivoOpciones.exists()) return null;
@@ -230,6 +232,21 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         ),
       ),
     );
+    // Después de anotar la eliminación, para que un corte no las recupere.
+    for (final id in boveda.purgadas.keys) {
+      if (_archivosGuardados.containsKey(id)) {
+        await _borrar(File(p.join(carpetaNotas.path, '$id.md')));
+        _archivosGuardados.remove(id);
+      }
+      if (_historialGuardado.containsKey(id)) {
+        await _borrar(File(p.join(directorio.path, 'history', '$id.json')));
+        _historialGuardado.remove(id);
+      }
+    }
+  }
+
+  Future<void> _borrar(File archivo) async {
+    if (await archivo.exists()) await archivo.delete();
   }
 
   Future<void> _escribirAtomico(File destino, String content) async {

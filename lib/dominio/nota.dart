@@ -10,6 +10,7 @@ class Nota {
     this.carpeta = '',
     this.favorita = false,
     this.eliminada = false,
+    this.espacio = '',
   });
 
   final String id;
@@ -20,6 +21,9 @@ class Nota {
   final String carpeta;
   final bool favorita;
   final bool eliminada;
+
+  /// Identificador del espacio; vacío en el principal.
+  final String espacio;
 
   int get numeroPalabras => RegExp(r'\S+').allMatches(contenido).length;
 
@@ -64,6 +68,7 @@ class Nota {
     String? carpeta,
     bool? favorita,
     bool? eliminada,
+    String? espacio,
     DateTime? modificadaEl,
   }) => Nota(
     id: id,
@@ -74,6 +79,7 @@ class Nota {
     carpeta: carpeta ?? this.carpeta,
     favorita: favorita ?? this.favorita,
     eliminada: eliminada ?? this.eliminada,
+    espacio: espacio ?? this.espacio,
   );
 
   Map<String, Object?> aJson({bool incluirContenido = true}) => {
@@ -85,6 +91,8 @@ class Nota {
     'updatedAt': modificadaEl.toIso8601String(),
     'isFavorite': favorita,
     'isDeleted': eliminada,
+    // Se omite en el principal: no altera la huella de las notas existentes.
+    if (espacio.isNotEmpty) 'space': espacio,
   };
 
   factory Nota.desdeJson(Map<String, dynamic> json) {
@@ -101,6 +109,7 @@ class Nota {
       modificadaEl: DateTime.parse(json['updatedAt'] as String),
       favorita: json['isFavorite'] as bool? ?? false,
       eliminada: json['isDeleted'] as bool? ?? false,
+      espacio: json['space'] as String? ?? '',
     );
   }
 }

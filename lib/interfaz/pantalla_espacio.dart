@@ -29,8 +29,13 @@ import 'ventana_escritorio.dart';
 import '../idiomas/gestor_idiomas.dart';
 import 'modulos/panel_tareas.dart';
 import 'modulos/panel_opciones.dart';
+import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../plugins/plugin_exportacion.dart';
+import '../sincronizacion/gestor_sincronizacion.dart';
+import 'componentes/dialogo_texto.dart';
+import 'componentes/selector_emoticonos.dart';
+import 'componentes/selector_espacio.dart';
 
 class PantallaEspacio extends StatefulWidget {
   const PantallaEspacio({super.key, required this.controller});
@@ -50,6 +55,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   bool _operacionArchivo = false;
   bool _sinDistracciones = false;
   String _modulo = 'notas';
+  String _seccionOpciones = 'apariencia';
+  int _aperturasOpciones = 0;
+  late final _sincronizacion = GestorSincronizacion(c);
   ControladorBoveda get c => widget.controller;
   bool get _concentracionActiva =>
       _sinDistracciones &&
@@ -66,12 +74,14 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     if (ancho is num && ancho.isFinite) {
       _anchoBoveda = ancho.toDouble().clamp(240, 480);
     }
+    _sincronizacion.prepararCuenta();
     WidgetsBinding.instance.addObserver(this);
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
   }
 
   @override
   void dispose() {
+    _sincronizacion.dispose();
     WidgetsBinding.instance.removeObserver(this);
     VentanaEscritorio.instancia.antesDeCerrar = null;
     super.dispose();
@@ -100,7 +110,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       return Scaffold(
         appBar: VentanaEscritorio.instancia.activa
             ? PreferredSize(
-                preferredSize: const Size.fromHeight(44),
+                preferredSize: const Size.fromHeight(
+                  TemaAplicacion.altoCabecera,
+                ),
                 child: _barraSuperior(context, true),
               )
             : null,
@@ -203,6 +215,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               alCrear: _crearNota,
               accionesNotas: _accionesNotas,
               accionesCarpeta: _accionesCarpeta,
+              accionesColumna: _accionesColumna(),
+              alVaciarPapelera: _vaciarPapelera,
+              sincronizacion: _sincronizacion,
+              alAbrirOpciones: _abrirOpciones,
               alCrearCarpeta: _crearCarpeta,
               alImportar: _importarMarkdown,
               alSeleccionar: (nota) {
@@ -485,7 +501,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
 
   Widget _barraConcentracion(BuildContext context, String estado) => SizedBox(
     key: const Key('cabecera-concentracion'),
-    height: 44,
+    height: TemaAplicacion.altoCabecera,
     child: Row(
       children: [
         Expanded(
@@ -571,7 +587,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     if (_concentracionActiva) return _barraConcentracion(context, estado);
     return SizedBox(
       key: const Key('cabecera-espacio'),
-      height: 44,
+      height: amplio ? TemaAplicacion.altoCabecera : 44,
       child: Row(
         children: [
           if (amplio && _modulo == 'notas')
@@ -600,7 +616,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           if (mostrarBoveda)
             SizedBox(
               width: anchoBoveda + 6,
-              child: CabeceraBoveda(alCrear: _crearNota),
+              child: CabeceraBoveda(compacta: true, alCrear: _crearNota),
             ),
           Expanded(
             child: conPestanas
@@ -645,7 +661,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               child: SizedBox(
                 key: Key('arrastre-cabecera'),
                 width: 64,
-                height: 44,
+                height: double.infinity,
               ),
             ),
           _indicadorGuardado(context, estado),
@@ -807,15 +823,88 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   void _cambiarModulo(String modulo) {
     _estructura.currentState?.closeDrawer();
     setState(() {
+      if (modulo == 'opciones' && _modulo != modulo) {
+        _seccionOpciones = 'apariencia';
+      }
       _modulo = modulo;
       if (modulo != 'notas') _sinDistracciones = false;
     });
   }
 
+  void _abrirOpciones(String seccion) {
+    _cambiarModulo('opciones');
+    setState(() {
+      _seccionOpciones = seccion;
+      _aperturasOpciones++;
+    });
+  }
+
+  Future<void> _crearTarea() async {
+    final titulo = await showDialog<String>(
+      context: context,
+      builder: (_) => DialogoTexto(titulo: t('Nueva tarea')),
+    );
+    if (titulo == null || !mounted) return;
+    c.anadirTarea(titulo);
+    _estructura.currentState?.closeDrawer();
+    mostrarAviso(
+      context,
+      t('Tarea añadida.'),
+      accion: SnackBarAction(
+        label: t('Ver tareas'),
+        onPressed: () => _cambiarModulo('tareas'),
+      ),
+    );
+  }
+
+  List<Widget> _accionesColumna() => [
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.note_add_outlined, size: 18),
+      onPressed: _crearNota,
+      child: Text(t('Nueva nota')),
+    ),
+    ..._accionesCrear(),
+    if (c.notas.any((nota) => nota.eliminada)) ...[
+      const Divider(),
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.delete_forever_outlined, size: 18),
+        onPressed: _vaciarPapelera,
+        child: Text(t('Vaciar papelera')),
+      ),
+    ],
+    const Divider(),
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.workspaces_outlined, size: 18),
+      onPressed: () => crearEspacio(context, c),
+      child: Text(t('Nuevo espacio')),
+    ),
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.file_upload_outlined, size: 18),
+      onPressed: _importarMarkdown,
+      child: Text(t('Importar Markdown')),
+    ),
+  ];
+
+  List<Widget> _accionesCrear() => [
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.create_new_folder_outlined, size: 18),
+      onPressed: _crearCarpeta,
+      child: Text(t('Nueva carpeta')),
+    ),
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.add_task, size: 18),
+      onPressed: _crearTarea,
+      child: Text(t('Nueva tarea')),
+    ),
+  ];
+
   Widget _panelModulo() => switch (_modulo) {
     'tareas' => PanelTareas(controlador: c),
     'opciones' => PanelOpciones(
+      key: ValueKey('opciones-$_aperturasOpciones'),
       controlador: c,
+      sincronizacion: _sincronizacion,
+      seccionInicial: _seccionOpciones,
       alAbrirNotas: () => _cambiarModulo('notas'),
     ),
     _ => _estadoVacio(context),
@@ -870,6 +959,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                   decoration: InputDecoration(
                     labelText: t(label),
                     errorText: error == null ? null : t(error!),
+                    suffixIcon: BotonEmoticono(texto: text),
                   ),
                   onSubmitted: (_) => submit(),
                 ),
@@ -902,15 +992,66 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               onPressed: () => Navigator.pop(context, carpeta),
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  carpeta.isEmpty ? t('Mi bóveda (sin carpeta)') : carpeta,
-                ),
+                child: Text(carpeta.isEmpty ? t('Sin carpeta') : carpeta),
               ),
             ),
         ],
       ),
     );
     if (destino != null) c.moverNotas(notas.map((nota) => nota.id), destino);
+  }
+
+  Future<void> _eliminarDefinitivamente(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: Text(t('Eliminar definitivamente')),
+        content: Text(
+          ids.length == 1
+              ? t(
+                  'Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.',
+                  {'titulo': c.notaPorId(ids.single)?.titulo ?? ''},
+                )
+              : t(
+                  'Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.',
+                  {'cantidad': ids.length},
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexto, false),
+            child: Text(t('Cancelar')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(contexto).colorScheme.error,
+              foregroundColor: Theme.of(contexto).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(contexto, true),
+            child: Text(t('Eliminar')),
+          ),
+        ],
+      ),
+    );
+    if (confirmar == true) c.eliminarDefinitivamente(ids);
+  }
+
+  void _vaciarPapelera() => _eliminarDefinitivamente([
+    for (final nota in c.notas)
+      if (nota.eliminada) nota.id,
+  ]);
+
+  void _moverAEspacio(List<String> ids, Espacio destino) {
+    c.moverNotasAEspacio(ids, destino.id);
+    mostrarAviso(
+      context,
+      t('Movido a «{espacio}».', {'espacio': nombreEspacio(destino)}),
+      accion: SnackBarAction(
+        label: t('Abrir'),
+        onPressed: () => c.seleccionarNota(ids.first),
+      ),
+    );
   }
 
   void _enviarPapelera(List<Nota> notas) {
@@ -999,6 +1140,19 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           onPressed: () => _moverNotas(notas),
           child: Text(t('Mover a carpeta')),
         ),
+        if (c.espacios.length > 1)
+          SubmenuButton(
+            leadingIcon: const Icon(Icons.workspaces_outlined, size: 18),
+            menuChildren: [
+              for (final espacio in c.espacios)
+                if (espacio.id != c.espacioActivo)
+                  MenuItemButton(
+                    onPressed: () => _moverAEspacio(ids, espacio),
+                    child: Text(nombreEspacio(espacio)),
+                  ),
+            ],
+            child: Text(t('Mover a otro espacio')),
+          ),
         MenuItemButton(
           leadingIcon: Icon(
             todasFavoritas ? Icons.star : Icons.star_border,
@@ -1038,6 +1192,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             enPapelera ? c.restaurarNotas(ids) : _enviarPapelera(notas),
         child: Text(t(enPapelera ? 'Restaurar' : 'Mover a la papelera')),
       ),
+      if (enPapelera)
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.delete_forever_outlined, size: 18),
+          onPressed: () => _eliminarDefinitivamente(ids),
+          child: Text(t('Eliminar definitivamente')),
+        ),
     ];
   }
 
@@ -1047,6 +1207,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       onPressed: () => _crearNota(enCarpeta: carpeta),
       child: Text(t('Nueva nota')),
     ),
+    ..._accionesCrear(),
+    const Divider(),
     MenuItemButton(
       leadingIcon: const Icon(Icons.edit_outlined, size: 18),
       onPressed: () => _dialogoNombre(
@@ -1071,7 +1233,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         title: Text(t('Eliminar carpeta')),
         content: Text(
           t(
-            'Se eliminará la carpeta «{carpeta}». Sus notas se conservarán en Mi bóveda, sin carpeta.',
+            'Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.',
             {'carpeta': carpeta},
           ),
         ),

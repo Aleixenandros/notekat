@@ -6,6 +6,7 @@ import '../../dominio/tarea.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../componentes/dialogo_texto.dart';
 import '../componentes/elementos_comunes.dart';
+import '../componentes/selector_espacio.dart';
 import '../tema_aplicacion.dart';
 
 class PanelTareas extends StatefulWidget {
@@ -60,6 +61,18 @@ class _EstadoPanelTareas extends State<PanelTareas> {
     return ListView(
       padding: EdgeInsets.fromLTRB(margen, 32, margen, 40),
       children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: Transform.translate(
+              // El nombre se alinea con el título pese a su relleno.
+              offset: const Offset(-10, 0),
+              child: SelectorEspacio(controlador: widget.controlador),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,

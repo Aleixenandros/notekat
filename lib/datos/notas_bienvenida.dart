@@ -1,8 +1,7 @@
 import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 
-// Muestra breve de Chiquito Ipsum: https://github.com/daviddavo/fistrum#readme.
-// El resto de los ejemplos está redactado para Notekat.
+// Los ejemplos se rellenan con texto al estilo de Chiquito Ipsum.
 
 Boveda bovedaBienvenida() {
   final ahora = DateTime.now();
@@ -32,7 +31,7 @@ Aquí caben tus grandes planes, la lista de la compra y esa ocurrencia que llega
 
 > Lorem fistrum quietooor fistro qué dise usteer quietooor va usté muy cargadoo.
 
-Una pizca de [Chiquito Ipsum](https://www.chiquitoipsum.com/) para estrenar la bóveda con una sonrisa.
+Lorem fistrum por la gloria de mi madre, pecador de la pradera. Ese hombree te va a hasé pupitaa al ataquerl, no puedor, diodeno a wan, jarl. La caidita de Roma benemeritaar, apetecan condemor, a peich ese que llega a gramenawer.
 
 ## Hazlo tuyo
 
@@ -68,6 +67,8 @@ Markdown pone guapo el texto con cuatro símbolos. El teclado hace el trabajo y 
 
 Escribe **negrita**, *cursiva* o ~~tachado~~. Usa `código` para resaltar un término técnico.
 
+Lorem fistrum **pecador de la pradera**, *te voy a borrar el cerito* y ~~no puedor~~. Al ataquerl, `jarl`, que va usté muy cargadoo.
+
 ## Listas y tareas
 
 - Preparar una idea con fundamento
@@ -85,7 +86,7 @@ Escribe **negrita**, *cursiva* o ~~tachado~~. Usa `código` para resaltar un té
 
 > Por la gloria de mi madre
 
-Una cita para practicar el formato; la documentación importante también merece una sonrisa.
+Fistro diodenal, ese pedazo de papaar papaar quietooor. Se calle ustée, torpedo, la caidita a wan y hasta luego, Lucas.
 
 ```dart
 final idea = 'Una idea con más arte que una libreta en feria';
@@ -99,11 +100,12 @@ print(idea);
 | `# Título` | Encabezado |
 | `**texto**` | Negrita |
 | `[[Una nota]]` | Enlace interno |
+| `[texto](dirección)` | Enlace web |
 | `#etiqueta` | Etiqueta |
 
 ## Enlaces
 
-Vuelve a [[Bienvenido a Notekat]] o visita la [guía de Markdown](https://www.markdownguide.org/basic-syntax/).
+Vuelve a [[Bienvenido a Notekat]] o salta a [[Mi primera idea]].
 
 #guía #markdown
 '''),
@@ -113,6 +115,8 @@ Vuelve a [[Bienvenido a Notekat]] o visita la [guía de Markdown](https://www.ma
 Operación: convertir una ocurrencia de sobremesa en un proyecto que no se quede dormido en el sofá.
 
 ## Una chispa
+
+Lorem fistrum amatomaa, al ataquerl ese hombree a gramenawer. Qué dise usteer, condemor, te va a hasé pupitaa la pradera. Apetecan de la pradera diodeno, jarl, benemeritaar por la gloria de mi madre.
 
 Si aparece el síndrome de «No puedor», escribe una frase pequeña. Una. La segunda suele venir a cotillear.
 

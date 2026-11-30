@@ -164,7 +164,7 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
           if (anchoLista < limites.maxWidth)
             const Expanded(
               child: ZonaArrastreVentana(
-                child: SizedBox(key: Key('espacio-libre-pestanas'), height: 44),
+                child: SizedBox.expand(key: Key('espacio-libre-pestanas')),
               ),
             ),
         ],
