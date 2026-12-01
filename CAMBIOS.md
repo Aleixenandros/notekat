@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## [0.3.1] — 2026-12-01
+
+- En el móvil, el botón Atrás vuelve a las notas desde Opciones, Tareas, el mapa o el modo sin distracciones, y solo sale desde las notas.
+- El paquete de Google Play no se puede compilar sin los identificadores de Google Drive.
+- Registro central de plugins (`RegistroPlugins`), guía pública para crear plugins y dos nuevos plugins opcionales: **Casillas Markdown** (índice de casillas `- [ ]` con salto a línea) y **Calendario y Google Calendar** (vista mensual de eventos y tareas con fecha de vencimiento y sincronización bidireccional mediante Google Calendar API v3).
+
 ## [0.3.0] — 2026-12-01
 
 - **Cambia la carpeta de las notas y el nombre del archivo sincronizado: la aplicación abre una bóveda nueva y no recoge las notas anteriores.** No se borran, pero en Android, iOS, macOS y la web solo se recuperan exportándolas **antes de actualizar**. En Linux y Windows, apunta la carpeta que muestra **Opciones → Almacenamiento** y ábrela desde ahí después; los espacios con carpeta propia deben volver antes a guardarse con los demás. Actualiza todos los dispositivos para que vuelvan a sincronizar; hay que volver a conectar el destino.

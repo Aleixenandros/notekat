@@ -1,6 +1,24 @@
 # Plugins y exportación
 
-`PluginNotekat` define identificador, nombre y descripción. `PluginExportacion` y `PluginSincronizacion` ([detalles](sincronizacion.md)) están incluidos. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compila con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas` y `PluginCalendario`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compilan con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+
+## Calendario y Google Calendar
+
+1. Activa **Calendario y Google Calendar** en **Opciones → Plugins**.
+2. Abre **Calendario** en la barra lateral (o en el menú **Módulos** en móvil) para consultar la vista mensual de eventos y tareas con fecha de vencimiento.
+3. Pulsa **Sincronizar Google Calendar** o configura el calendario remoto en **Opciones → Calendario**.
+
+La sincronización bidireccional usa la API de Google Calendar v3 (`calendar.events` y `calendar.calendarlist.readonly`) con `syncToken` incremental, `If-Match` por ETag y conservación de ambas versiones en caso de conflicto. Para compilar con acceso a Google Calendar, activa también la **Google Calendar API** y esos dos alcances en el mismo proyecto de Google Cloud descrito en [sincronizacion.md](sincronizacion.md#credenciales-para-compilar).
+
+Las tareas del módulo **Tareas** admiten una fecha de vencimiento desde su menú de opciones; las que tienen fecha aparecen automáticamente en el día correspondiente del calendario.
+
+## Casillas Markdown
+
+1. Activa **Casillas Markdown** en **Opciones → Plugins**.
+2. Abre **Casillas** en la barra lateral (o en el menú **Módulos** en móvil).
+3. Filtra entre pendientes, todas o completadas, marca casillas directamente para actualizar la nota o pulsa en una fila para saltar a su línea exacta en el editor.
+
+Omite las casillas escritas dentro de bloques de código (` ``` ` o `~~~`) y las notas en la papelera. En **Opciones → Casillas** puedes elegir si agruparlas por nota y si mostrar las completadas al abrir.
 
 ## Usar el exportador
 
@@ -26,6 +44,8 @@ El selector nativo permite elegir el destino. En web inicia la descarga. Los arc
 Si las notas contienen adjuntos, cualquiera de los formatos se entrega en un ZIP con el documento y los archivos originales referenciados. Markdown y HTML usan rutas relativas; el HTML muestra las imágenes locales. Extrae el ZIP completo para conservar esos enlaces. Consulta [los detalles y límites de los adjuntos](editor.md#adjuntos).
 
 ## Añadir otro plugin
+
+Consulta la [guía completa para crear e integrar un plugin](crear_plugin.md). En resumen:
 
 1. Implementar `PluginNotekat` en un archivo de `lib/plugins/`.
 2. Añadir su configuración y activación a la sección de plugins dentro de Opciones. Registrar sus acciones donde se utilicen (por ejemplo, en los menús de notas y selección), respetando su estado habilitado.

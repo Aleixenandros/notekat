@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
-import '../../plugins/plugin_exportacion.dart';
-import '../../plugins/plugin_sincronizacion.dart';
+import '../../plugins/plugin_notekat.dart';
+import '../../plugins/registro_plugins.dart';
 import '../tema_aplicacion.dart';
 
 /// Sección de Opciones que activa las capacidades añadidas por los plugins.
@@ -12,17 +12,18 @@ class PanelPlugins extends StatelessWidget {
   const PanelPlugins({
     super.key,
     required this.controlador,
-    required this.alConfigurarSincronizacion,
-    required this.alConfigurarExportacion,
+    required this.alConfigurar,
   });
   final ControladorBoveda controlador;
-  final VoidCallback alConfigurarSincronizacion;
-  final VoidCallback alConfigurarExportacion;
+  final ValueChanged<String> alConfigurar;
 
   @override
   Widget build(BuildContext context) {
-    final plugin = PluginExportacion();
-    final sincronizacion = PluginSincronizacion();
+    final explicacion = TextStyle(
+      fontSize: 13,
+      height: 1.6,
+      color: TemaAplicacion.tenue(context),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -33,97 +34,57 @@ class PanelPlugins extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  key: const Key('activar-plugin-sincronizacion'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(t(sincronizacion.nombre)),
-                  subtitle: Text(t(sincronizacion.descripcion)),
-                  value: controlador.sincronizacionHabilitada,
-                  onChanged: (valor) =>
-                      controlador.configurar('plugin_sincronizacion', valor),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  t(
-                    'Al activarla aparece en el menú de Opciones y al pie de la lista de notas. Al desactivarla no se borra ninguna copia.',
-                  ),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.6,
-                    color: TemaAplicacion.tenue(context),
-                  ),
-                ),
-                if (controlador.sincronizacionHabilitada) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    key: const Key('configurar-sincronizacion'),
-                    onPressed: alConfigurarSincronizacion,
-                    icon: const Icon(Icons.tune, size: 18),
-                    label: Text(t('Configurar')),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  key: const Key('activar-plugin-exportacion'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(t(plugin.nombre)),
-                  subtitle: Text(t(plugin.descripcion)),
-                  value: controlador.exportacionHabilitada,
-                  onChanged: (valor) =>
-                      controlador.configurar('plugin_exportacion', valor),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  t(
-                    'Haz clic derecho sobre una nota y elige «Exportar a…». En móvil, mantén pulsada la nota o usa su botón de opciones.',
-                  ),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.6,
-                    color: TemaAplicacion.tenue(context),
-                  ),
-                ),
-                if (controlador.exportacionHabilitada) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    key: const Key('configurar-exportacion'),
-                    onPressed: alConfigurarExportacion,
-                    icon: const Icon(Icons.tune, size: 18),
-                    label: Text(t('Configurar')),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
+        for (final plugin in RegistroPlugins.integrados) ...[
+          _tarjeta(context, plugin, explicacion),
+          const SizedBox(height: 14),
+        ],
         Text(
           t(
             'Los plugins de esta versión están integrados en la aplicación. No se ejecuta código descargado de terceros.',
           ),
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.6,
-            color: TemaAplicacion.tenue(context),
-          ),
+          style: explicacion,
         ),
       ],
+    );
+  }
+
+  Widget _tarjeta(
+    BuildContext context,
+    PluginNotekat plugin,
+    TextStyle explicacion,
+  ) {
+    final activo = controlador.pluginHabilitado(plugin.identificador);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              key: Key('activar-plugin-${plugin.identificador}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(t(plugin.nombre)),
+              subtitle: Text(t(plugin.descripcion)),
+              value: activo,
+              onChanged: (valor) =>
+                  controlador.configurar(plugin.clavePreferencia, valor),
+            ),
+            if (plugin.ayudaActivacion.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(t(plugin.ayudaActivacion), style: explicacion),
+            ],
+            if (activo && plugin.tieneAjustes) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: Key('configurar-${plugin.identificador}'),
+                onPressed: () => alConfigurar(plugin.identificador),
+                icon: const Icon(Icons.tune, size: 18),
+                label: Text(t('Configurar')),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

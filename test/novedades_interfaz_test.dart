@@ -14,6 +14,7 @@ import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/dominio/espacio.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
 import 'package:notekat/interfaz/componentes/numeros_linea.dart';
+import 'package:notekat/interfaz/modulos/panel_opciones.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -316,6 +317,65 @@ void main() {
       TargetPlatform.macOS,
     }),
   );
+
+  testWidgets('El botón Atrás vuelve a las notas antes de salir', (p) async {
+    final c = await preparar(p, tamano: const Size(390, 844));
+    final salidas = <MethodCall>[];
+    p.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (llamada) async {
+        if (llamada.method == 'SystemNavigator.pop') salidas.add(llamada);
+        return null;
+      },
+    );
+    addTearDown(
+      () => p.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    Future<void> atras() async {
+      await p.binding.handlePopRoute();
+      await p.pumpAndSettle();
+    }
+
+    await p.tap(find.byTooltip('Abrir bóveda'));
+    await p.pumpAndSettle();
+    await atras();
+    expect(find.byKey(const Key('selector-espacio')), findsNothing);
+    expect(salidas, isEmpty);
+
+    Future<void> opciones() async {
+      await p.tap(find.byType(PopupMenuButton<String>).first);
+      await p.pumpAndSettle();
+      await p.tap(find.text('Opciones').last);
+      await p.pumpAndSettle();
+      expect(find.byType(PanelOpciones), findsOneWidget);
+    }
+
+    await opciones();
+    await atras();
+    expect(find.byType(PanelOpciones), findsNothing);
+    expect(salidas, isEmpty);
+
+    // Con el menú lateral abierto sobre Opciones, primero se cierra el menú.
+    await opciones();
+    p.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await p.pumpAndSettle();
+    await atras();
+    expect(find.byKey(const Key('selector-espacio')), findsNothing);
+    expect(find.byType(PanelOpciones), findsOneWidget);
+    await atras();
+
+    c.mostrarMapa(true);
+    await p.pumpAndSettle();
+    await atras();
+    expect(c.mapaVisible, isFalse);
+    expect(salidas, isEmpty);
+
+    await atras();
+    expect(salidas, hasLength(1));
+  });
 
   testWidgets('El icono del espacio se elige desde su selector', (p) async {
     final c = await preparar(p, tamano: const Size(390, 844));

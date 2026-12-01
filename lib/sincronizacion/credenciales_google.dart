@@ -22,3 +22,9 @@ const idClienteGoogleIos = String.fromEnvironment('NOTEKAT_GOOGLE_IOS_ID');
 /// Solo la carpeta privada de la aplicación en Drive: Notekat no ve ni toca
 /// el resto de archivos del usuario.
 const alcancesGoogleDrive = ['https://www.googleapis.com/auth/drive.appdata'];
+
+/// Acceso a eventos y lista de calendarios de Google Calendar.
+const alcancesGoogleCalendar = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+];

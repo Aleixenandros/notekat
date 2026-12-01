@@ -46,7 +46,7 @@ Cada sincronización crea un archivo con un identificador reservado por la versi
 
 ### Credenciales para compilar
 
-En un mismo proyecto de Google Cloud, con la API de Google Drive activada y la pantalla de consentimiento configurada, se crean los clientes OAuth. Ningún valor se guarda en el repositorio: GitHub Actions los lee de **Settings → Secrets and variables → Actions**.
+En un mismo proyecto de Google Cloud, con la API de Google Drive activada (y la **Google Calendar API** si vas a usar también el plugin [Calendario y Google Calendar](plugins.md#calendario-y-google-calendar)) y la pantalla de consentimiento configurada, se crean los clientes OAuth. Ningún valor se guarda en el repositorio: GitHub Actions los lee de **Settings → Secrets and variables → Actions**.
 
 | Cliente OAuth | Dónde se configura |
 | --- | --- |

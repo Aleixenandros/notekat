@@ -14,11 +14,15 @@ import 'cuenta_google.dart';
 CuentaGoogle crearCuentaEscritorio(
   String idCliente,
   String secreto,
-  AlmacenSecreto almacen,
-) => CuentaGoogleEscritorio(
+  AlmacenSecreto almacen, {
+  List<String> alcances = alcancesGoogleDrive,
+  String claveAlmacen = 'google_drive_permiso',
+}) => CuentaGoogleEscritorio(
   idCliente: idCliente,
   secreto: secreto,
   almacen: almacen,
+  alcances: alcances,
+  claveAlmacen: claveAlmacen,
 );
 
 /// OAuth para aplicaciones instaladas: el navegador del sistema devuelve el
@@ -30,13 +34,23 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
     required this.idCliente,
     this.secreto = '',
     this.almacen,
+    this.alcances = alcancesGoogleDrive,
+    this.claveAlmacen = 'google_drive_permiso',
     Dio? cliente,
     Future<bool> Function(Uri)? abrirNavegador,
     this.espera = const Duration(minutes: 5),
     this.autorizacion = 'https://accounts.google.com/o/oauth2/v2/auth',
     this.tokens = 'https://oauth2.googleapis.com/token',
     this.revocacion = 'https://oauth2.googleapis.com/revoke',
-  }) : _cliente = cliente ?? Dio(),
+  }) : _cliente =
+           cliente ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 15),
+               receiveTimeout: const Duration(seconds: 30),
+               sendTimeout: const Duration(seconds: 30),
+             ),
+           ),
        _abrir =
            abrirNavegador ??
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -44,8 +58,9 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
   final String idCliente;
   final String secreto;
   final AlmacenSecreto? almacen;
+  final List<String> alcances;
+  final String claveAlmacen;
   bool _recordar = false;
-  static const _clave = 'google_drive_permiso';
   final Duration espera;
   final String autorizacion;
   final String tokens;
@@ -84,14 +99,14 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
     if (valor == _recordar) return;
     _recordar = valor;
     if (!valor) {
-      await almacen?.guardar(_clave, null);
+      await almacen?.guardar(claveAlmacen, null);
     } else if (_renovacion != null) {
-      await almacen?.guardar(_clave, _renovacion);
+      await almacen?.guardar(claveAlmacen, _renovacion);
     }
   }
 
   Future<String> _obtener(bool interactivo) async {
-    if (_recordar) _renovacion ??= await almacen?.leer(_clave);
+    if (_recordar) _renovacion ??= await almacen?.leer(claveAlmacen);
     final renovacion = _renovacion;
     if (renovacion != null) {
       try {
@@ -103,7 +118,7 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
         // 400 invalid_grant: el permiso se ha revocado o ha caducado.
         if (error.response?.statusCode != 400) rethrow;
         _renovacion = null;
-        await almacen?.guardar(_clave, null);
+        await almacen?.guardar(claveAlmacen, null);
       }
     }
     if (!interactivo) throw const PermisoGoogleNecesario();
@@ -144,7 +159,7 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
           'client_id': idCliente,
           'redirect_uri': retorno,
           'response_type': 'code',
-          'scope': alcancesGoogleDrive.join(' '),
+          'scope': alcances.join(' '),
           'code_challenge': base64Url
               .encode(sha256.convert(ascii.encode(verificador)).bytes)
               .replaceAll('=', ''),
@@ -203,25 +218,29 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
     final nueva = cuerpo['refresh_token'] as String?;
     if (nueva != null) {
       _renovacion = nueva;
-      if (_recordar) await almacen?.guardar(_clave, nueva);
+      if (_recordar) await almacen?.guardar(claveAlmacen, nueva);
     }
     return acceso;
   }
 
   @override
   Future<void> desconectar() async {
-    final token = _renovacion ?? await almacen?.leer(_clave) ?? _acceso;
+    final token = _renovacion ?? await almacen?.leer(claveAlmacen) ?? _acceso;
     _acceso = null;
     _renovacion = null;
-    await almacen?.guardar(_clave, null);
+    await almacen?.guardar(claveAlmacen, null);
     if (token == null) return;
-    await _cliente.post<void>(
-      revocacion,
-      data: {'token': token},
-      options: Options(
-        contentType: Headers.formUrlEncodedContentType,
-        validateStatus: (_) => true,
-      ),
-    );
+    try {
+      await _cliente.post<void>(
+        revocacion,
+        data: {'token': token},
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          validateStatus: (_) => true,
+        ),
+      );
+    } on DioException {
+      // Aunque no haya red, el acceso local ya queda retirado.
+    }
   }
 }

@@ -30,10 +30,19 @@ abstract interface class CuentaGoogle {
   Future<void> desconectar();
 }
 
-/// Cuenta compartida durante la ejecución: los tokens solo viven en memoria.
+/// Cuenta compartida durante la ejecución para Google Drive.
 final CuentaGoogle cuentaGoogle = _crearCuenta();
 
-CuentaGoogle _crearCuenta() {
+/// Cuenta independiente para Google Calendar con sus propios alcances OAuth.
+final CuentaGoogle cuentaGoogleCalendar = _crearCuenta(
+  alcances: alcancesGoogleCalendar,
+  claveAlmacen: 'google_calendar_permiso',
+);
+
+CuentaGoogle _crearCuenta({
+  List<String> alcances = alcancesGoogleDrive,
+  String claveAlmacen = 'google_drive_permiso',
+}) {
   if (!kIsWeb &&
       {
         TargetPlatform.linux,
@@ -44,13 +53,18 @@ CuentaGoogle _crearCuenta() {
       idClienteGoogleEscritorio,
       secretoClienteGoogleEscritorio,
       const AlmacenSecretoSistema(),
+      alcances: alcances,
+      claveAlmacen: claveAlmacen,
     );
   }
-  return CuentaGoogleSistema();
+  return CuentaGoogleSistema(alcances: alcances);
 }
 
 /// Android, iOS y web usan los servicios de identidad del sistema o del navegador.
 class CuentaGoogleSistema implements CuentaGoogle {
+  CuentaGoogleSistema({this.alcances = alcancesGoogleDrive});
+
+  final List<String> alcances;
   Future<void>? _inicio;
   String? _token;
 
@@ -89,9 +103,9 @@ class CuentaGoogleSistema implements CuentaGoogle {
     }
     if (_token != null) return _token!;
     final autorizacion =
-        await cliente.authorizationForScopes(alcancesGoogleDrive) ??
+        await cliente.authorizationForScopes(alcances) ??
         (interactivo
-            ? await cliente.authorizeScopes(alcancesGoogleDrive)
+            ? await cliente.authorizeScopes(alcances)
             : throw const PermisoGoogleNecesario());
     return _token = autorizacion.accessToken;
   }

@@ -28,12 +28,16 @@ import 'componentes/elementos_comunes.dart';
 import 'componentes/logotipo_notekat.dart';
 import 'ventana_escritorio.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'modulos/panel_calendario.dart';
+import 'modulos/panel_casillas.dart';
 import 'modulos/panel_tareas.dart';
 import 'modulos/panel_opciones.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../plugins/ajustes_exportacion.dart';
 import '../plugins/plugin_exportacion.dart';
+import '../plugins/registro_plugins.dart';
+import '../sincronizacion/gestor_calendario.dart';
 import '../sincronizacion/gestor_sincronizacion.dart';
 import 'componentes/dialogo_texto.dart';
 import 'componentes/selector_emoticonos.dart';
@@ -68,12 +72,31 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   String _seccionOpciones = 'apariencia';
   int _aperturasOpciones = 0;
   late final _sincronizacion = GestorSincronizacion(c);
+  late final _calendario = GestorCalendario(c);
   ControladorBoveda get c => widget.controller;
   bool get _concentracionActiva =>
       _sinDistracciones &&
       _modulo == 'notas' &&
       !c.mapaVisible &&
       c.notaSeleccionada != null;
+
+  /// Desde las notas, el botón Atrás sale; desde lo demás, vuelve a ellas.
+  bool get _enInicio =>
+      !c.cargada ||
+      (_modulo == 'notas' && !c.mapaVisible && !_concentracionActiva);
+
+  void _retroceder() {
+    final estructura = _estructura.currentState;
+    if (estructura?.isDrawerOpen ?? false) {
+      estructura!.closeDrawer();
+    } else if (_concentracionActiva) {
+      _alternarConcentracion();
+    } else if (_modulo != 'notas') {
+      setState(() => _modulo = 'notas');
+    } else if (c.mapaVisible) {
+      c.mostrarMapa(false);
+    }
+  }
 
   @override
   void initState() {
@@ -85,6 +108,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       _anchoBoveda = ancho.toDouble().clamp(240, 480);
     }
     _sincronizacion.prepararCuenta();
+    _calendario.prepararCuenta();
     _sincronizacion.alAvisar = (mensaje) {
       if (mounted) mostrarAviso(context, mensaje);
     };
@@ -96,6 +120,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   @override
   void dispose() {
     _sincronizacion.dispose();
+    _calendario.dispose();
     WidgetsBinding.instance.removeObserver(this);
     // Al abrir otra bóveda, la pantalla nueva ya ha puesto el suyo.
     if (VentanaEscritorio.instancia.antesDeCerrar == _guardarAntesDeCerrar) {
@@ -133,7 +158,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: _enInicio,
+    onPopInvokedWithResult: (salida, _) {
+      if (!salida) _retroceder();
+    },
+    child: _pantalla(context),
+  );
+
+  Widget _pantalla(BuildContext context) {
     if (!c.cargada) {
       return Scaffold(
         appBar: VentanaEscritorio.instancia.activa
@@ -433,6 +466,24 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           _modulo == 'tareas',
           () => _cambiarModulo('tareas'),
         ),
+        if (c.casillasHabilitadas) ...[
+          SizedBox(height: 12),
+          _botonLateral(
+            Icons.fact_check_outlined,
+            t('Casillas'),
+            _modulo == 'casillas',
+            () => _cambiarModulo('casillas'),
+          ),
+        ],
+        if (c.calendarioHabilitado) ...[
+          SizedBox(height: 12),
+          _botonLateral(
+            Icons.calendar_month_outlined,
+            t('Calendario'),
+            _modulo == 'calendario',
+            () => _cambiarModulo('calendario'),
+          ),
+        ],
         Spacer(),
         _botonLateral(
           Icons.help_outline_rounded,
@@ -777,9 +828,11 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 PopupMenuButton<String>(
                   tooltip: t('Módulos'),
                   icon: Icon(Icons.apps_rounded, size: 22),
-                  initialValue: _modulo,
+                  initialValue: _modulosDisponibles.containsKey(_modulo)
+                      ? _modulo
+                      : 'notas',
                   onSelected: _cambiarModulo,
-                  itemBuilder: (_) => _nombresModulos.entries
+                  itemBuilder: (_) => _modulosDisponibles.entries
                       .map(
                         (entrada) => PopupMenuItem(
                           value: entrada.key,
@@ -851,8 +904,26 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   static const _nombresModulos = {
     'notas': 'Notas',
     'tareas': 'Tareas',
+    'casillas': 'Casillas',
+    'calendario': 'Calendario',
     'opciones': 'Opciones',
   };
+
+  Map<String, String> get _modulosDisponibles => {
+    for (final entrada in _nombresModulos.entries)
+      if ((entrada.key != 'casillas' || c.casillasHabilitadas) &&
+          (entrada.key != 'calendario' || c.calendarioHabilitado))
+        entrada.key: entrada.value,
+  };
+
+  void _abrirEnPosicion(String notaId, int offset) {
+    _cambiarModulo('notas');
+    c.seleccionarNota(notaId);
+    c.cambiarModoEditor(ModoEditor.editar);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _editor.currentState?.irAEncabezado(offset);
+    });
+  }
 
   void _cambiarModulo(String modulo) {
     _estructura.currentState?.closeDrawer();
@@ -934,10 +1005,20 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
 
   Widget _panelModulo() => switch (_modulo) {
     'tareas' => PanelTareas(controlador: c),
+    'casillas' when c.casillasHabilitadas => PanelCasillas(
+      controlador: c,
+      alAbrirNota: _abrirEnPosicion,
+    ),
+    'calendario' when c.calendarioHabilitado => PanelCalendario(
+      controlador: c,
+      gestor: _calendario,
+      alAbrirAjustes: () => _abrirOpciones('calendario'),
+    ),
     'opciones' => PanelOpciones(
       key: ValueKey('opciones-$_aperturasOpciones'),
       controlador: c,
       sincronizacion: _sincronizacion,
+      calendario: _calendario,
       ubicacion: widget.ubicacion,
       alAbrirBoveda: widget.alAbrirBoveda,
       seccionInicial: _seccionOpciones,
@@ -1299,7 +1380,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     try {
       // Resolver por identificador recoge el contenido más reciente del editor.
       final notas = ids.map(c.notaPorId).whereType<Nota>().toList();
-      final archivo = await PluginExportacion().exportar(
+      final archivo = await RegistroPlugins.exportacion.exportar(
         notas,
         formato,
         adjuntos: c.adjuntos,

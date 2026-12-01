@@ -11,6 +11,9 @@ import 'package:xml/xml.dart';
 import '../dominio/nota.dart';
 import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
+import 'plugin_notekat.dart';
+
+export 'plugin_notekat.dart';
 
 enum FormatoExportacion { markdown, html, pdf, ods }
 
@@ -21,19 +24,25 @@ class ArchivoExportado {
   final Uint8List bytes;
 }
 
-abstract interface class PluginNotekat {
-  String get identificador;
-  String get nombre;
-  String get descripcion;
-}
+class PluginExportacion extends PluginNotekat {
+  const PluginExportacion();
 
-class PluginExportacion implements PluginNotekat {
   @override
   String get identificador => 'exportacion';
   @override
   String get nombre => 'Exportación de notas';
   @override
   String get descripcion => 'Exporta tus notas a Markdown, HTML, PDF y ODS.';
+  @override
+  String get ayudaActivacion =>
+      'Haz clic derecho sobre una nota y elige «Exportar a…». En móvil, mantén pulsada la nota o usa su botón de opciones.';
+  @override
+  bool get tieneAjustes => true;
+  @override
+  String get tituloAjustes => 'Exportación';
+  @override
+  bool estaHabilitado(Map<String, dynamic> preferencias) =>
+      preferencias[clavePreferencia] as bool? ?? true;
 
   Future<ArchivoExportado> exportar(
     List<Nota> notas,

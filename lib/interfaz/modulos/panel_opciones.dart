@@ -8,12 +8,16 @@ import 'package:flutter/material.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../datos/ubicacion_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
+import '../../plugins/registro_plugins.dart';
 import 'panel_plugins.dart';
+import 'panel_ajustes_calendario.dart';
+import 'panel_ajustes_casillas.dart';
 import 'panel_exportacion.dart';
 import 'panel_ubicacion.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
 import '../tema_aplicacion.dart';
+import '../../sincronizacion/gestor_calendario.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 
 class PanelOpciones extends StatefulWidget {
@@ -22,6 +26,7 @@ class PanelOpciones extends StatefulWidget {
     required this.controlador,
     required this.alAbrirNotas,
     required this.sincronizacion,
+    required this.calendario,
     this.seccionInicial = 'apariencia',
     this.ubicacion,
     this.alAbrirBoveda,
@@ -29,6 +34,7 @@ class PanelOpciones extends StatefulWidget {
   final ControladorBoveda controlador;
   final VoidCallback alAbrirNotas;
   final GestorSincronizacion sincronizacion;
+  final GestorCalendario calendario;
   final String seccionInicial;
   final UbicacionBoveda? ubicacion;
   final Future<void> Function(String ruta)? alAbrirBoveda;
@@ -149,17 +155,17 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     'plugins': (Icons.extension_outlined, 'Plugins'),
     'exportacion': (Icons.file_download_outlined, 'Exportación'),
     'sincronizacion': (Icons.sync_rounded, 'Sincronización'),
+    'casillas': (Icons.fact_check_outlined, 'Casillas'),
+    'calendario': (Icons.calendar_month_outlined, 'Calendario'),
     'acerca': (Icons.info_outline_rounded, 'Acerca de'),
   };
 
   /// Los menús de los plugins aparecen al activarlos.
-  Iterable<String> get _visibles => _secciones.keys.where(
-    (clave) => switch (clave) {
-      'exportacion' => widget.controlador.exportacionHabilitada,
-      'sincronizacion' => _sincronizacion,
-      _ => true,
-    },
-  );
+  Iterable<String> get _visibles => _secciones.keys.where((clave) {
+    final plugin = RegistroPlugins.porId(clave);
+    return plugin == null ||
+        widget.controlador.pluginHabilitado(plugin.identificador);
+  });
 
   bool get _sincronizacion => widget.controlador.sincronizacionHabilitada;
 
@@ -167,16 +173,14 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, limites) {
       final compacto = limites.maxWidth < 700;
-      final contenido = switch (_seccion) {
+      final seccion = _visibles.contains(_seccion) ? _seccion : 'apariencia';
+      final contenido = switch (seccion) {
         'idiomas' => _idiomas(),
         'boveda' => _boveda(),
         'plugins' => _pagina([
           PanelPlugins(
             controlador: widget.controlador,
-            alConfigurarSincronizacion: () =>
-                setState(() => _seccion = 'sincronizacion'),
-            alConfigurarExportacion: () =>
-                setState(() => _seccion = 'exportacion'),
+            alConfigurar: (id) => setState(() => _seccion = id),
           ),
         ]),
         'acerca' => const PanelAcerca(),
@@ -186,6 +190,12 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         'sincronizacion' when _sincronizacion => PanelSincronizacion(
           gestor: widget.sincronizacion,
         ),
+        'casillas' when widget.controlador.casillasHabilitadas => _pagina([
+          PanelAjustesCasillas(controlador: widget.controlador),
+        ]),
+        'calendario' when widget.controlador.calendarioHabilitado => _pagina([
+          PanelAjustesCalendario(gestor: widget.calendario),
+        ]),
         _ => _apariencia(),
       };
       if (compacto) {
@@ -195,10 +205,10 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
               padding: const EdgeInsets.all(16),
               // Se recrea si la sección cambia desde otro sitio.
               child: KeyedSubtree(
-                key: ValueKey(_seccion),
+                key: ValueKey(seccion),
                 child: DropdownButtonFormField<String>(
                   key: const Key('seccion-opciones'),
-                  initialValue: _seccion,
+                  initialValue: seccion,
                   isExpanded: true,
                   decoration: InputDecoration(labelText: t('Opciones')),
                   items: [

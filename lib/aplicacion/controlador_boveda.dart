@@ -10,8 +10,10 @@ import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
+import '../dominio/evento_calendario.dart';
 import '../dominio/tarea.dart';
 import '../dominio/version_nota.dart';
+import '../plugins/registro_plugins.dart';
 
 enum FiltroNotas { todas, favoritas, papelera }
 
@@ -48,21 +50,36 @@ class ControladorBoveda extends ChangeNotifier {
   final Set<String> _idsMarcadas = {};
   String? _idAnclaSeleccion;
   final List<Tarea> _tareas = [];
+  final List<EventoCalendario> _eventos = [];
   final Map<String, dynamic> _preferencias = {};
   List<Tarea> get tareas => List.unmodifiable(
     _tareas.where((tarea) => tarea.espacio == _espacioActivo),
   );
+  List<EventoCalendario> get todosLosEventos => List.unmodifiable(_eventos);
+  List<EventoCalendario> get eventos => List.unmodifiable(
+    _eventos.where(
+      (evento) => !evento.eliminado && evento.espacio == _espacioActivo,
+    ),
+  );
   Map<String, dynamic> get preferencias => Map.unmodifiable(_preferencias);
+
+  bool pluginHabilitado(String identificador) =>
+      RegistroPlugins.habilitado(identificador, _preferencias);
+
   bool get exportacionHabilitada =>
-      _preferencias['plugin_exportacion'] as bool? ?? true;
+      RegistroPlugins.exportacion.estaHabilitado(_preferencias);
 
   bool get numerosLinea => _preferencias['numeros_linea'] as bool? ?? false;
 
   /// Desactivada de fábrica; quien ya la usaba la conserva.
   bool get sincronizacionHabilitada =>
-      _preferencias['plugin_sincronizacion'] as bool? ??
-      (_preferencias['ultima_sincronizacion'] != null ||
-          _preferencias['tipo_sincronizacion'] != null);
+      RegistroPlugins.sincronizacion.estaHabilitado(_preferencias);
+
+  bool get casillasHabilitadas =>
+      RegistroPlugins.casillas.estaHabilitado(_preferencias);
+
+  bool get calendarioHabilitado =>
+      RegistroPlugins.calendario.estaHabilitado(_preferencias);
   OrdenNotas get ordenNotas =>
       OrdenNotas.values
           .where((orden) => orden.name == _preferencias['orden_notas'])
@@ -134,12 +151,13 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
-  void anadirTarea(String titulo, {String? padre}) {
+  void anadirTarea(String titulo, {String? padre, DateTime? vencimiento}) {
     if (titulo.trim().isEmpty) return;
     final nueva = Tarea(
       id: const Uuid().v4(),
       titulo: titulo.trim(),
       espacio: padre == null ? _espacioActivo : Espacio.idPrincipal,
+      vencimiento: vencimiento,
     );
     if (padre == null) {
       _tareas.add(nueva);
@@ -158,6 +176,80 @@ class ControladorBoveda extends ChangeNotifier {
   void editarTarea(String id, String titulo) {
     if (titulo.trim().isEmpty) return;
     _transformarTarea(id, (tarea) => tarea.copiar(titulo: titulo.trim()));
+    _cambio();
+  }
+
+  void programarTarea(String id, DateTime? vencimiento) {
+    _transformarTarea(
+      id,
+      (tarea) => tarea.copiar(
+        vencimiento: vencimiento,
+        quitarVencimiento: vencimiento == null,
+      ),
+    );
+    _cambio();
+  }
+
+  EventoCalendario crearEvento({
+    required String titulo,
+    required DateTime inicio,
+    required DateTime fin,
+    String descripcion = '',
+    bool todoElDia = false,
+  }) {
+    final ahora = _reloj();
+    final evento = EventoCalendario(
+      id: const Uuid().v4(),
+      titulo: titulo.trim().isEmpty ? 'Sin título' : titulo.trim(),
+      descripcion: descripcion.trim(),
+      inicio: inicio,
+      fin: fin.isBefore(inicio) ? inicio : fin,
+      todoElDia: todoElDia,
+      espacio: _espacioActivo,
+      modificadoEl: ahora,
+    );
+    _eventos.add(evento);
+    _cambio();
+    return evento;
+  }
+
+  void actualizarEvento(
+    String id, {
+    required String titulo,
+    required DateTime inicio,
+    required DateTime fin,
+    String descripcion = '',
+    bool todoElDia = false,
+  }) {
+    final indice = _eventos.indexWhere((e) => e.id == id);
+    if (indice < 0) return;
+    _eventos[indice] = _eventos[indice].copiar(
+      titulo: titulo.trim().isEmpty ? 'Sin título' : titulo.trim(),
+      descripcion: descripcion.trim(),
+      inicio: inicio,
+      fin: fin.isBefore(inicio) ? inicio : fin,
+      todoElDia: todoElDia,
+      modificadoEl: _reloj(),
+    );
+    _cambio();
+  }
+
+  void eliminarEvento(String id) {
+    final indice = _eventos.indexWhere((e) => e.id == id);
+    if (indice < 0) return;
+    final actual = _eventos[indice];
+    if (actual.googleId == null) {
+      _eventos.removeAt(indice);
+    } else {
+      _eventos[indice] = actual.copiar(eliminado: true, modificadoEl: _reloj());
+    }
+    _cambio();
+  }
+
+  void aplicarSincronizacionCalendario(List<EventoCalendario> eventos) {
+    _eventos
+      ..clear()
+      ..addAll(eventos);
     _cambio();
   }
 
@@ -265,10 +357,15 @@ class ControladorBoveda extends ChangeNotifier {
       _olvidar(purgadas.keys.toSet());
     }
     _aplicarEspacios(carpetas, espacios ?? this.espacios);
-    // Las tareas son locales: no desaparecen si otro dispositivo elimina su espacio.
+    // Las tareas y eventos son locales: no desaparecen si otro dispositivo elimina su espacio.
     for (var i = 0; i < _tareas.length; i++) {
       if (!_nombresEspacios.containsKey(_tareas[i].espacio)) {
         _tareas[i] = _tareas[i].copiar(espacio: Espacio.idPrincipal);
+      }
+    }
+    for (var i = 0; i < _eventos.length; i++) {
+      if (!_nombresEspacios.containsKey(_eventos[i].espacio)) {
+        _eventos[i] = _eventos[i].copiar(espacio: Espacio.idPrincipal);
       }
     }
     if (!_nombresEspacios.containsKey(_espacioActivo)) {
@@ -490,8 +587,25 @@ class ControladorBoveda extends ChangeNotifier {
           _tareas[i] = _tareas[i].copiar(espacio: Espacio.idPrincipal);
         }
       }
+      for (var i = 0; i < _eventos.length; i++) {
+        if (_eventos[i].espacio == id) {
+          _eventos[i] = _eventos[i].copiar(espacio: Espacio.idPrincipal);
+        }
+      }
     } else {
       _tareas.removeWhere((tarea) => tarea.espacio == id);
+      for (var i = _eventos.length - 1; i >= 0; i--) {
+        if (_eventos[i].espacio != id) continue;
+        if (_eventos[i].googleId == null) {
+          _eventos.removeAt(i);
+        } else {
+          _eventos[i] = _eventos[i].copiar(
+            espacio: Espacio.idPrincipal,
+            eliminado: true,
+            modificadoEl: ahora,
+          );
+        }
+      }
     }
     _nombresEspacios.remove(id);
     _iconosEspacios.remove(id);
@@ -703,6 +817,7 @@ class ControladorBoveda extends ChangeNotifier {
     idSeleccionada: _idSeleccionada,
     modoOscuro: modoOscuro,
     tareas: List.of(_tareas),
+    eventos: List.of(_eventos),
     preferencias: Map.of(_preferencias),
   );
 
@@ -731,6 +846,9 @@ class ControladorBoveda extends ChangeNotifier {
       _tareas
         ..clear()
         ..addAll(boveda.tareas);
+      _eventos
+        ..clear()
+        ..addAll(boveda.eventos);
       _preferencias
         ..clear()
         ..addAll(boveda.preferencias);

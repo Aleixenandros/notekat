@@ -2,6 +2,7 @@ import 'nota.dart';
 import 'tarea.dart';
 import 'adjunto.dart';
 import 'espacio.dart';
+import 'evento_calendario.dart';
 import 'version_nota.dart';
 
 class Boveda {
@@ -11,6 +12,7 @@ class Boveda {
     this.idSeleccionada,
     this.modoOscuro = false,
     this.tareas = const [],
+    this.eventos = const [],
     this.preferencias = const {},
     this.adjuntos = const [],
     this.historial = const {},
@@ -36,6 +38,7 @@ class Boveda {
   final String? idSeleccionada;
   final bool modoOscuro;
   final List<Tarea> tareas;
+  final List<EventoCalendario> eventos;
   final Map<String, dynamic> preferencias;
   final List<Adjunto> adjuntos;
 
@@ -65,6 +68,8 @@ class Boveda {
     'selectedId': idSeleccionada,
     'darkMode': modoOscuro,
     'tareas': tareas.map((tarea) => tarea.aJson()).toList(),
+    if (eventos.isNotEmpty)
+      'eventos': eventos.map((evento) => evento.aJson()).toList(),
     'preferencias': preferencias,
     if (incluirHistorial && historial.isNotEmpty)
       'history': {
@@ -113,6 +118,13 @@ class Boveda {
     final tareas = (json['tareas'] as List? ?? [])
         .map((dato) => Tarea.desdeJson(Map<String, dynamic>.from(dato as Map)))
         .toList();
+    final eventos = (json['eventos'] as List? ?? [])
+        .map(
+          (dato) => EventoCalendario.desdeJson(
+            Map<String, dynamic>.from(dato as Map),
+          ),
+        )
+        .toList();
     final espacios = <String, Espacio>{};
     for (final dato in json['spaces'] as List? ?? []) {
       final espacio = Espacio.desdeJson(Map<String, dynamic>.from(dato as Map));
@@ -122,6 +134,7 @@ class Boveda {
     for (final id in {
       ...notas.map((nota) => nota.espacio),
       ...tareas.map((tarea) => tarea.espacio),
+      ...eventos.map((evento) => evento.espacio),
     }) {
       if (id == Espacio.idPrincipal || espacios.containsKey(id)) continue;
       Espacio.validarId(id);
@@ -145,6 +158,7 @@ class Boveda {
       idSeleccionada: json['selectedId'] as String?,
       modoOscuro: json['darkMode'] as bool? ?? false,
       tareas: tareas,
+      eventos: eventos,
       preferencias: Map<String, dynamic>.from(
         json['preferencias'] as Map? ?? {},
       ),

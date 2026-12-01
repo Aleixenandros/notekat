@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -13,6 +14,26 @@ val propiedadesFirma = Properties()
 val archivoFirma = rootProject.file("key.properties")
 if (archivoFirma.exists()) {
     FileInputStream(archivoFirma).use { propiedadesFirma.load(it) }
+}
+
+// Un paquete para Google Play sin los identificadores de Google deja Drive
+// desactivado y solo se nota en el móvil.
+if (archivoFirma.exists() &&
+    gradle.startParameter.taskNames.any { it.contains("bundleRelease", true) }
+) {
+    val definiciones = (project.findProperty("dart-defines") as String? ?: "")
+        .split(",")
+        .filter { it.isNotEmpty() }
+        .map { String(Base64.getDecoder().decode(it)) }
+    if (definiciones.none {
+            it.startsWith("NOTEKAT_GOOGLE_WEB_ID=") && it.substringAfter("=").isNotBlank()
+        }
+    ) {
+        throw GradleException(
+            "Falta NOTEKAT_GOOGLE_WEB_ID. Usa: flutter build appbundle --release " +
+                "--dart-define-from-file=configuracion/google_drive.json"
+        )
+    }
 }
 
 android {

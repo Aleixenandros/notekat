@@ -159,15 +159,44 @@ class _EstadoPanelTareas extends State<PanelTareas> {
                 widget.controlador.completarTarea(tarea.id, valor ?? false),
           ),
           Expanded(
-            child: Text(
-              tarea.titulo,
-              style: TextStyle(
-                fontSize: 14,
-                color: tarea.completada ? TemaAplicacion.tenue(context) : null,
-                decoration: tarea.completada
-                    ? TextDecoration.lineThrough
-                    : null,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tarea.titulo,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: tarea.completada
+                        ? TemaAplicacion.tenue(context)
+                        : null,
+                    decoration: tarea.completada
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
+                ),
+                if (tarea.vencimiento != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      MaterialLocalizations.of(context)
+                          .formatMediumDate(tarea.vencimiento!.toLocal()),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color:
+                            !tarea.completada &&
+                                tarea.vencimiento!.toLocal().isBefore(
+                                  DateTime(
+                                    DateTime.now().year,
+                                    DateTime.now().month,
+                                    DateTime.now().day,
+                                  ),
+                                )
+                            ? Theme.of(context).colorScheme.error
+                            : TemaAplicacion.tenue(context),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           PopupMenuButton<String>(
@@ -176,6 +205,22 @@ class _EstadoPanelTareas extends State<PanelTareas> {
             onSelected: (accion) async {
               if (accion == 'anadir') {
                 await _anadir(padre: tarea.id);
+                return;
+              }
+              if (accion == 'fecha') {
+                final elegida = await showDatePicker(
+                  context: context,
+                  initialDate: tarea.vencimiento?.toLocal() ?? DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                );
+                if (elegida != null && mounted) {
+                  widget.controlador.programarTarea(tarea.id, elegida);
+                }
+                return;
+              }
+              if (accion == 'quitar_fecha') {
+                widget.controlador.programarTarea(tarea.id, null);
                 return;
               }
               if (accion == 'editar') {
@@ -215,6 +260,15 @@ class _EstadoPanelTareas extends State<PanelTareas> {
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'anadir', child: Text(t('Nueva subtarea'))),
+              PopupMenuItem(
+                value: 'fecha',
+                child: Text(t('Fecha de vencimiento')),
+              ),
+              if (tarea.vencimiento != null)
+                PopupMenuItem(
+                  value: 'quitar_fecha',
+                  child: Text(t('Quitar fecha')),
+                ),
               PopupMenuItem(value: 'editar', child: Text(t('Editar tarea'))),
               PopupMenuItem(
                 value: 'eliminar',

@@ -572,18 +572,32 @@ class EstadoEditorNota extends State<EditorNota> {
 
   void irAEncabezado(int offset) {
     widget.controller.cambiarModoEditor(ModoEditor.editar);
-    _texto.selection = TextSelection.collapsed(
-      offset: offset.clamp(0, _texto.text.length),
-    );
+    final posicion = offset.clamp(0, _texto.text.length);
+    _texto.selection = TextSelection.collapsed(offset: posicion);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _foco.requestFocus();
-      if (_desplazamientoEditor.hasClients) {
+      var desplazado = false;
+      void visitar(Element elemento) {
+        if (desplazado) return;
+        if (elemento is StatefulElement &&
+            elemento.state is EditableTextState) {
+          (elemento.state as EditableTextState).bringIntoView(
+            TextPosition(offset: posicion.clamp(0, _texto.text.length)),
+          );
+          desplazado = true;
+        } else {
+          elemento.visitChildElements(visitar);
+        }
+      }
+
+      _campoEdicion.currentContext?.visitChildElements(visitar);
+      if (!desplazado && _desplazamientoEditor.hasClients) {
         final fraction =
-            offset / (_texto.text.isEmpty ? 1 : _texto.text.length);
+            posicion / (_texto.text.isEmpty ? 1 : _texto.text.length);
         _desplazamientoEditor.animateTo(
           _desplazamientoEditor.position.maxScrollExtent * fraction,
-          duration: Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
         );
       }
