@@ -485,4 +485,11 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Mostrar tareas con fecha">Datierte Aufgaben anzeigen</texto>
   <texto clave="Incluye en cada día las tareas que tengan fecha de vencimiento.">Zeigt an jedem Tag Aufgaben mit Fälligkeitsdatum an.</texto>
   <texto clave="Empezar la semana en lunes">Woche am Montag beginnen</texto>
+  <texto clave="Colores del editor">Editorfarben</texto>
+  <texto clave="Vivo">Lebhaft</texto>
+  <texto clave="Según el tema">Wie das Design</texto>
+  <texto clave="Atardecer">Abendrot</texto>
+  <texto clave="Musgo">Moos</texto>
+  <texto clave="Sobrio">Dezent</texto>
+  <texto clave="Sin color">Ohne Farbe</texto>
 </idioma>

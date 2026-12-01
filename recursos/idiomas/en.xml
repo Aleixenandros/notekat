@@ -485,4 +485,11 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Mostrar tareas con fecha">Show dated tasks</texto>
   <texto clave="Incluye en cada día las tareas que tengan fecha de vencimiento.">Includes tasks with a due date on each day.</texto>
   <texto clave="Empezar la semana en lunes">Start week on Monday</texto>
+  <texto clave="Colores del editor">Editor colors</texto>
+  <texto clave="Vivo">Vivid</texto>
+  <texto clave="Según el tema">Match theme</texto>
+  <texto clave="Atardecer">Sunset</texto>
+  <texto clave="Musgo">Moss</texto>
+  <texto clave="Sobrio">Muted</texto>
+  <texto clave="Sin color">No color</texto>
 </idioma>

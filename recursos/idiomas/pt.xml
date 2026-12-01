@@ -485,4 +485,11 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Mostrar tareas con fecha">Mostrar tarefas com data</texto>
   <texto clave="Incluye en cada día las tareas que tengan fecha de vencimiento.">Inclui em cada dia as tarefas com data limite.</texto>
   <texto clave="Empezar la semana en lunes">Começar a semana na segunda-feira</texto>
+  <texto clave="Colores del editor">Cores do editor</texto>
+  <texto clave="Vivo">Vivo</texto>
+  <texto clave="Según el tema">Conforme o tema</texto>
+  <texto clave="Atardecer">Entardecer</texto>
+  <texto clave="Musgo">Musgo</texto>
+  <texto clave="Sobrio">Sóbrio</texto>
+  <texto clave="Sin color">Sem cor</texto>
 </idioma>

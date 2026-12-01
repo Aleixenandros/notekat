@@ -51,6 +51,10 @@ El icono se cambia desde el selector de espacios y se sincroniza.
 
 En Linux y en Windows instalado, **Opciones → Almacenamiento → Carpeta de cada espacio** permite guardar las notas, los adjuntos y el historial de un espacio en su propia carpeta; las tareas, las preferencias y los nombres siguen en la bóveda. Es un ajuste de cada equipo. Al elegir una carpeta las notas se mueven a ella; al volver con los demás, su copia se conserva. Una carpeta con otra bóveda no se abre como espacio: sus archivos se apartan en una subcarpeta. Si la carpeta no está disponible, el espacio y la sincronización se bloquean hasta que vuelva.
 
+## Colores del editor
+
+Al editar, los encabezados, listas, código, enlaces, etiquetas, citas, negrita, cursiva y tachado se distinguen por su color o trazo. **Opciones → Apariencia → Colores del editor** permite elegir entre Vivo, Según el tema, Atardecer, Musgo, Sobrio o Sin color, con una muestra. Se adaptan al modo claro y oscuro y no dependen del tema de la aplicación, salvo Según el tema y Sobrio. Las notas de más de 200 000 caracteres se muestran sin color.
+
 ## Números de línea
 
 El botón **#** de la barra del editor, o **Opciones → Apariencia**, muestra en el margen izquierdo el número de cada línea. Una línea que ocupa varios renglones lleva un solo número.

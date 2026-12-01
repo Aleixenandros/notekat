@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## [0.3.3] — 2026-12-01
+
+- El editor colorea el Markdown mientras escribes. **Opciones → Apariencia → Colores del editor** ofrece seis esquemas, uno de ellos sin color.
+
 ## [0.3.2] — 2026-12-01
 
 - Plugin **Calendario**, opcional: vista mensual de eventos y de tareas con fecha de vencimiento, con sincronización con Google Calendar.

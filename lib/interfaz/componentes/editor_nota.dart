@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../edicion/controlador_texto_nota.dart';
 import '../edicion/operaciones_markdown.dart';
 import '../edicion/historial_edicion.dart';
+import '../edicion/resaltado_markdown.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1090,7 +1091,14 @@ class EstadoEditorNota extends State<EditorNota> {
   );
 
   /// El título se desplaza con el texto, como en la lectura.
-  Widget _panelEdicion(BuildContext context, bool estrecho) => LayoutBuilder(
+  Widget _panelEdicion(BuildContext context, bool estrecho) {
+    _texto.esquema = EsquemaEditor.valido(
+      widget.controller.preferencias['colores_editor'],
+    );
+    return _edicion(context, estrecho);
+  }
+
+  Widget _edicion(BuildContext context, bool estrecho) => LayoutBuilder(
     key: _campoEdicion,
     builder: (context, limites) => SingleChildScrollView(
       controller: _desplazamientoEditor,

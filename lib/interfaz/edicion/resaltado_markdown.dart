@@ -1,0 +1,335 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../tema_aplicacion.dart';
+
+/// Partes del Markdown que se distinguen al editar.
+enum ParteMarkdown {
+  encabezado,
+  marca,
+  negrita,
+  cursiva,
+  tachado,
+  codigo,
+  enlace,
+  etiqueta,
+  cita,
+  separador,
+}
+
+typedef TramoMarkdown = ({int inicio, int fin, ParteMarkdown parte});
+
+/// Colores del editor, independientes del tema de la aplicación.
+class EsquemaEditor {
+  const EsquemaEditor(this.nombre, [this._claro, this._oscuro]);
+  final String nombre;
+  final _Colores? _claro;
+  final _Colores? _oscuro;
+
+  static const predeterminado = 'vivo';
+
+  static const todos = {
+    'vivo': EsquemaEditor(
+      'Vivo',
+      (
+        encabezado: 0xFF0F7B73,
+        marca: 0xFFC2410C,
+        codigo: 0xFF4C51BF,
+        enlace: 0xFF1D5FB8,
+        etiqueta: 0xFFA21CAF,
+        cita: 0xFF566579,
+      ),
+      (
+        encabezado: 0xFF5FD0C5,
+        marca: 0xFFFF9E64,
+        codigo: 0xFFA5ABFF,
+        enlace: 0xFF7DB7FF,
+        etiqueta: 0xFFE59BF0,
+        cita: 0xFF9FB0C4,
+      ),
+    ),
+    'tema': EsquemaEditor('Según el tema'),
+    'atardecer': EsquemaEditor(
+      'Atardecer',
+      (
+        encabezado: 0xFFB4235A,
+        marca: 0xFFA84A06,
+        codigo: 0xFF7A3FB5,
+        enlace: 0xFF0B6A85,
+        etiqueta: 0xFFBE185D,
+        cita: 0xFF75574D,
+      ),
+      (
+        encabezado: 0xFFFF8FA8,
+        marca: 0xFFFFC27A,
+        codigo: 0xFFC9A6FF,
+        enlace: 0xFF7FD3E8,
+        etiqueta: 0xFFFF9CCB,
+        cita: 0xFFC9B3A8,
+      ),
+    ),
+    'musgo': EsquemaEditor(
+      'Musgo',
+      (
+        encabezado: 0xFF2F6B3A,
+        marca: 0xFF8A5200,
+        codigo: 0xFF356371,
+        enlace: 0xFF1B657F,
+        etiqueta: 0xFF735700,
+        cita: 0xFF586455,
+      ),
+      (
+        encabezado: 0xFF8FD39B,
+        marca: 0xFFE8B86B,
+        codigo: 0xFF8CC7D6,
+        enlace: 0xFF78C6E6,
+        etiqueta: 0xFFD9C46A,
+        cita: 0xFFA9B8A5,
+      ),
+    ),
+    'sobrio': EsquemaEditor('Sobrio'),
+    'ninguno': EsquemaEditor('Sin color'),
+  };
+
+  static String valido(Object? clave) =>
+      clave is String && todos.containsKey(clave) ? clave : predeterminado;
+
+  /// Estilos de [clave] para el tema actual. Solo cambian color y trazo, nunca
+  /// el tamaño: los números de línea y el cursor no se mueven.
+  static Map<ParteMarkdown, TextStyle> estilos(
+    BuildContext context,
+    String clave,
+  ) {
+    if (clave == 'ninguno') return const {};
+    final tema = Theme.of(context);
+    final esquema = tema.colorScheme;
+    final propio = tema.brightness == Brightness.dark
+        ? todos[clave]?._oscuro
+        : todos[clave]?._claro;
+    final tenue = TemaAplicacion.tenue(context);
+    final sobrio = clave == 'sobrio';
+    Color elegir(int? valor, Color tematico) => valor != null
+        ? Color(valor)
+        : sobrio
+        ? tenue
+        : tematico;
+    final encabezado = propio != null
+        ? Color(propio.encabezado)
+        : sobrio
+        ? esquema.onSurface
+        : esquema.primary;
+    return {
+      ParteMarkdown.encabezado: TextStyle(
+        color: encabezado,
+        fontWeight: FontWeight.w700,
+      ),
+      ParteMarkdown.marca: TextStyle(
+        color: elegir(propio?.marca, esquema.tertiary),
+        fontWeight: FontWeight.w700,
+      ),
+      ParteMarkdown.negrita: const TextStyle(fontWeight: FontWeight.w700),
+      ParteMarkdown.cursiva: const TextStyle(fontStyle: FontStyle.italic),
+      ParteMarkdown.tachado: TextStyle(
+        color: tenue,
+        decoration: TextDecoration.lineThrough,
+      ),
+      ParteMarkdown.codigo: TextStyle(
+        color: elegir(propio?.codigo, esquema.secondary),
+      ),
+      ParteMarkdown.enlace: TextStyle(
+        color: elegir(propio?.enlace, esquema.primary),
+      ),
+      ParteMarkdown.etiqueta: TextStyle(
+        color: elegir(propio?.etiqueta, esquema.tertiary),
+      ),
+      ParteMarkdown.cita: TextStyle(
+        color: elegir(propio?.cita, tenue),
+        fontStyle: FontStyle.italic,
+      ),
+      ParteMarkdown.separador: TextStyle(
+        color: sobrio ? tenue : encabezado,
+        fontWeight: FontWeight.w700,
+      ),
+    };
+  }
+}
+
+typedef _Colores = ({
+  int encabezado,
+  int marca,
+  int codigo,
+  int enlace,
+  int etiqueta,
+  int cita,
+});
+
+abstract final class ResaltadoMarkdown {
+  /// Con textos enormes se prefiere escribir sin esperas.
+  static const limite = 200000;
+  static const _limiteLinea = 4000;
+
+  static final _valla = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+  static final _encabezado = RegExp(r'^ {0,3}#{1,6}(?:[ \t]|$)');
+  static final _separador = RegExp(
+    r'^ {0,3}(?:-[ \t]*){3,}$|^ {0,3}(?:\*[ \t]*){3,}$|^ {0,3}(?:_[ \t]*){3,}$',
+  );
+  static final _cita = RegExp(r'^ {0,3}>');
+  static final _lista = RegExp(
+    r'^[ \t>]*((?:[-+*]|\d{1,9}[.)])(?:[ \t]+\[[ xX]\])?)(?=[ \t]|$)',
+  );
+  static final _escape = RegExp(r'\\[!-/:-@\[-`{-~]');
+  static final _codigo = RegExp(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)');
+  static final _interno = RegExp(r'\[\[[^\]\n]+\]\]');
+  static final _enlace = RegExp(
+    r'!?\[[^\[\]\n]*\]\([^()\s]*(?:\s"[^"\n]*")?\)',
+  );
+  static final _url = RegExp(r'(?:https?://|mailto:)[^\s<>)\]]+');
+  static final _etiqueta = RegExp(r'(?<=^|\s)#[\p{L}\p{N}_/-]+', unicode: true);
+  static final _tachado = RegExp(r'~~(?=\S)[^~]+?(?<=\S)~~');
+  static final _negrita = RegExp(
+    r'\*\*(?=\S)(?:(?!\*\*).)+?(?<=\S)\*\*|(?<!\w)__(?=\S)(?:(?!__).)+?(?<=\S)__(?!\w)',
+  );
+  static final _cursiva = RegExp(
+    r'(?<!\*)\*(?=[^\s*])[^*]+?(?<=\S)\*(?!\*)|(?<![\w_])_(?=[^\s_])[^_]+?(?<=\S)_(?![\w_])',
+  );
+
+  static List<TramoMarkdown> analizar(String texto) {
+    final tramos = <TramoMarkdown>[];
+    if (texto.length > limite) return tramos;
+    String? valla;
+    var inicio = 0;
+    for (final linea in texto.split('\n')) {
+      final fin = inicio + linea.length;
+      void anadir(int desde, int hasta, ParteMarkdown parte) {
+        if (hasta > desde) {
+          tramos.add((
+            inicio: inicio + desde,
+            fin: inicio + hasta,
+            parte: parte,
+          ));
+        }
+      }
+
+      final marcaValla = _valla.firstMatch(linea)?[1];
+      if (valla != null) {
+        anadir(0, linea.length, ParteMarkdown.codigo);
+        if (marcaValla != null &&
+            marcaValla[0] == valla[0] &&
+            marcaValla.length >= valla.length &&
+            linea.trim().replaceAll(valla[0], '').isEmpty) {
+          valla = null;
+        }
+      } else if (marcaValla != null) {
+        valla = marcaValla;
+        anadir(0, linea.length, ParteMarkdown.codigo);
+      } else if (linea.isNotEmpty && linea.length <= _limiteLinea) {
+        _linea(linea, anadir);
+      }
+      inicio = fin + 1;
+    }
+    return tramos;
+  }
+
+  static void _linea(
+    String linea,
+    void Function(int, int, ParteMarkdown) anadir,
+  ) {
+    if (_separador.hasMatch(linea)) {
+      anadir(0, linea.length, ParteMarkdown.separador);
+      return;
+    }
+    if (_encabezado.hasMatch(linea)) {
+      anadir(0, linea.length, ParteMarkdown.encabezado);
+    } else {
+      if (_cita.hasMatch(linea)) {
+        anadir(0, linea.length, ParteMarkdown.cita);
+      }
+    }
+    // Lo ya reconocido se tapa, con la misma longitud, para no interpretarlo
+    // otra vez: un guion bajo dentro de una dirección no abre una cursiva.
+    var resto = linea;
+    void tapar(int desde, int hasta) =>
+        resto = resto.replaceRange(desde, hasta, '\u0001' * (hasta - desde));
+
+    final lista = _lista.firstMatch(linea);
+    if (lista != null) {
+      final desde = lista.end - lista[1]!.length;
+      anadir(desde, lista.end, ParteMarkdown.marca);
+      tapar(desde, lista.end);
+    }
+    void buscar(RegExp patron, ParteMarkdown? parte, {bool tapa = true}) {
+      for (final m in patron.allMatches(resto).toList()) {
+        if (parte != null) anadir(m.start, m.end, parte);
+        if (tapa) tapar(m.start, m.end);
+      }
+    }
+
+    buscar(_codigo, ParteMarkdown.codigo);
+    buscar(_escape, null);
+    buscar(_interno, ParteMarkdown.enlace);
+    buscar(_enlace, ParteMarkdown.enlace);
+    buscar(_url, ParteMarkdown.enlace);
+    buscar(_etiqueta, ParteMarkdown.etiqueta, tapa: false);
+    buscar(_tachado, ParteMarkdown.tachado, tapa: false);
+    for (final m in _negrita.allMatches(resto).toList()) {
+      anadir(m.start, m.end, ParteMarkdown.negrita);
+      // Solo los signos: dentro puede haber una cursiva.
+      tapar(m.start, m.start + 2);
+      tapar(m.end - 2, m.end);
+    }
+    buscar(_cursiva, ParteMarkdown.cursiva, tapa: false);
+  }
+
+  /// Reparte el texto en fragmentos contiguos; los estilos que se solapan se
+  /// combinan en el orden de la lista.
+  static List<TextSpan> fragmentos(
+    String texto,
+    List<({int inicio, int fin, TextStyle estilo})> tramos,
+  ) {
+    final abren = <int, List<int>>{};
+    final cierran = <int, List<int>>{};
+    for (var i = 0; i < tramos.length; i++) {
+      (abren[tramos[i].inicio] ??= []).add(i);
+      (cierran[tramos[i].fin] ??= []).add(i);
+    }
+    final cortes = {...abren.keys, ...cierran.keys, texto.length}.toList()
+      ..sort();
+    final activos = <int>{};
+    final resultado = <TextSpan>[];
+    var anterior = 0;
+    for (final corte in cortes) {
+      if (corte > anterior) {
+        TextStyle? estilo;
+        for (final i in activos.toList()..sort()) {
+          estilo = estilo?.merge(tramos[i].estilo) ?? tramos[i].estilo;
+        }
+        resultado.add(
+          TextSpan(text: texto.substring(anterior, corte), style: estilo),
+        );
+        anterior = corte;
+      }
+      activos
+        ..removeAll(cierran[corte] ?? const [])
+        ..addAll(abren[corte] ?? const []);
+    }
+    return resultado;
+  }
+
+  /// Muestra estática, como la de Opciones.
+  static TextSpan muestra(
+    BuildContext context,
+    String texto,
+    String esquema, {
+    TextStyle? estilo,
+  }) {
+    final estilos = EsquemaEditor.estilos(context, esquema);
+    return TextSpan(
+      style: estilo,
+      children: fragmentos(texto, [
+        for (final tramo in analizar(texto))
+          if (estilos[tramo.parte] case final propio?)
+            (inicio: tramo.inicio, fin: tramo.fin, estilo: propio),
+      ]),
+    );
+  }
+}

@@ -1,10 +1,7 @@
 ## Novedades
 
-- **Calendario**, opcional: eventos y tareas con fecha, con sincronización con Google Calendar.
-- **Casillas**, opcional: reúne las casillas de tus notas y salta a su línea.
-- En el móvil, el botón Atrás vuelve a las notas antes de salir.
-
-Los dos plugins se activan en **Opciones → Plugins**.
+- El editor colorea el Markdown mientras escribes: encabezados, listas, código, enlaces, etiquetas, citas, negrita, cursiva y tachado.
+- Seis esquemas, uno de ellos sin color, en **Opciones → Apariencia → Colores del editor**.
 
 Si vienes de la 0.2.8 o anterior, lee antes [los avisos de la 0.3.0](https://github.com/Aleixenandros/notekat/releases/tag/v0.3.0): no recoge las notas anteriores.
 

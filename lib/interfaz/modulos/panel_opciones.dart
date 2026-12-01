@@ -16,6 +16,7 @@ import 'panel_exportacion.dart';
 import 'panel_ubicacion.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
+import '../edicion/resaltado_markdown.dart';
 import '../tema_aplicacion.dart';
 import '../../sincronizacion/gestor_calendario.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
@@ -401,6 +402,47 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     ),
   );
 
+  static const _ejemploEditor =
+      '## Notekat\n'
+      '* **Markdown**: `código`, *cursiva* y ~~tachado~~\n'
+      '- [ ] [[Bienvenido a Notekat]] #ideas\n'
+      '> https://aleixenandros.github.io/notekat\n'
+      '---';
+
+  String get _esquemaEditor =>
+      EsquemaEditor.valido(widget.controlador.preferencias['colores_editor']);
+
+  Widget _muestraEsquema(String clave, String nombre) {
+    final c = widget.controlador;
+    final estilos = EsquemaEditor.estilos(context, clave);
+    final cuerpo = Theme.of(context).colorScheme.onSurface;
+    return _opcion(
+      key: ValueKey('colores-editor-$clave'),
+      nombre: nombre,
+      elegida: _esquemaEditor == clave,
+      alElegir: () => c.configurar('colores_editor', clave),
+      muestra: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final parte in const [
+            ParteMarkdown.encabezado,
+            ParteMarkdown.marca,
+            ParteMarkdown.codigo,
+          ])
+            Container(
+              width: 9,
+              height: 9,
+              margin: const EdgeInsetsDirectional.only(end: 3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: estilos[parte]?.color ?? cuerpo,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _opcionListado(bool arbol, IconData icono, String nombre) {
     final c = widget.controlador;
     final elegida = c.listadoEnArbol == arbol;
@@ -511,6 +553,43 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         value: c.numerosLinea,
         onChanged: (valor) => c.configurar('numeros_linea', valor),
+      ),
+      const SizedBox(height: 18),
+      _apartado('Colores del editor'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entrada in EsquemaEditor.todos.entries)
+            _muestraEsquema(entrada.key, entrada.value.nombre),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border.all(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: ExcludeSemantics(
+          child: Text.rich(
+            ResaltadoMarkdown.muestra(
+              context,
+              _ejemploEditor,
+              _esquemaEditor,
+              estilo: TextStyle(
+                fontFamily: 'JetBrainsMono',
+                fontSize: 13,
+                height: 1.75,
+                letterSpacing: 0,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            key: const Key('ejemplo-editor'),
+          ),
+        ),
       ),
     ]);
   }

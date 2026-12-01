@@ -485,4 +485,11 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Mostrar tareas con fecha">Afficher les tâches datées</texto>
   <texto clave="Incluye en cada día las tareas que tengan fecha de vencimiento.">Inclut chaque jour les tâches ayant une date d'échéance.</texto>
   <texto clave="Empezar la semana en lunes">Commencer la semaine le lundi</texto>
+  <texto clave="Colores del editor">Couleurs de l’éditeur</texto>
+  <texto clave="Vivo">Vif</texto>
+  <texto clave="Según el tema">Selon le thème</texto>
+  <texto clave="Atardecer">Crépuscule</texto>
+  <texto clave="Musgo">Mousse</texto>
+  <texto clave="Sobrio">Sobre</texto>
+  <texto clave="Sin color">Sans couleur</texto>
 </idioma>

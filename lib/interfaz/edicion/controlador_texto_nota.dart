@@ -1,9 +1,14 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
-/// Búsqueda literal y resaltado sin modificar el Markdown ni su composición IME.
+import 'resaltado_markdown.dart';
+
+/// Búsqueda literal y colores sin modificar el Markdown ni su composición IME.
 class ControladorTextoNota extends TextEditingController {
   ControladorTextoNota({super.text});
+  String esquema = EsquemaEditor.predeterminado;
+  String? _textoResaltado;
+  List<TramoMarkdown> _tramos = const [];
   String _consulta = '';
   bool _distinguirMayusculas = false;
   String? _textoAnalizado;
@@ -39,35 +44,41 @@ class ControladorTextoNota extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    if ((withComposing &&
-            value.composing.isValid &&
-            !value.composing.isCollapsed) ||
-        coincidencias.isEmpty) {
-      return super.buildTextSpan(
-        context: context,
-        style: style,
-        withComposing: withComposing,
-      );
+    final estilos = EsquemaEditor.estilos(context, esquema);
+    if (estilos.isNotEmpty && _textoResaltado != text) {
+      _textoResaltado = text;
+      _tramos = ResaltadoMarkdown.analizar(text);
     }
     final resaltado = TextStyle(
       backgroundColor: Theme.of(context).colorScheme.primary
           .withValues(alpha: .25),
     );
-    final fragmentos = <TextSpan>[];
-    var inicio = 0;
-    for (final coincidencia in coincidencias) {
-      fragmentos.add(
-        TextSpan(text: text.substring(inicio, coincidencia.start)),
-      );
-      fragmentos.add(
-        TextSpan(
-          text: text.substring(coincidencia.start, coincidencia.end),
-          style: resaltado,
-        ),
-      );
-      inicio = coincidencia.end;
-    }
-    fragmentos.add(TextSpan(text: text.substring(inicio)));
-    return TextSpan(style: style, children: fragmentos);
+    final composicion =
+        withComposing &&
+            value.isComposingRangeValid &&
+            !value.composing.isCollapsed
+        ? value.composing
+        : null;
+    return TextSpan(
+      style: style,
+      children: ResaltadoMarkdown.fragmentos(text, [
+        if (estilos.isNotEmpty)
+          for (final tramo in _tramos)
+            if (estilos[tramo.parte] case final propio?)
+              (inicio: tramo.inicio, fin: tramo.fin, estilo: propio),
+        for (final coincidencia in coincidencias)
+          (
+            inicio: coincidencia.start,
+            fin: coincidencia.end,
+            estilo: resaltado,
+          ),
+        if (composicion != null)
+          (
+            inicio: composicion.start,
+            fin: composicion.end,
+            estilo: const TextStyle(decoration: TextDecoration.underline),
+          ),
+      ]),
+    );
   }
 }

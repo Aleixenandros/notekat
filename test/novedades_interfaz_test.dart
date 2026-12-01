@@ -246,6 +246,8 @@ void main() {
       final texto = p.widget<TextField>(campo).controller!;
 
       Future<void> elegir(String formato) async {
+        // La selección asignada llega al campo en el siguiente fotograma.
+        await p.pump();
         // Sobre lo seleccionado: en macOS, fuera se elige otra palabra.
         final zona = p
             .state<EditableTextState>(
