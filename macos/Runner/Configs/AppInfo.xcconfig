@@ -8,7 +8,7 @@
 PRODUCT_NAME = notekat
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = app.glosala.glosala
+PRODUCT_BUNDLE_IDENTIFIER = io.github.aleixenandros.notekat
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 app.glosala. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Aleixenandros. All rights reserved.

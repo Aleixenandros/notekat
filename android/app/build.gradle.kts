@@ -16,7 +16,7 @@ if (archivoFirma.exists()) {
 }
 
 android {
-    namespace = "app.glosala.glosala"
+    namespace = "io.github.aleixenandros.notekat"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -26,8 +26,7 @@ android {
     }
 
     defaultConfig {
-        // Identificador de Google Play (permanente). El espacio de nombres del
-        // código conserva app.glosala.glosala.
+        // Identificador de Google Play (permanente).
         applicationId = "io.github.aleixenandros.notekat"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

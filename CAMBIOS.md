@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [0.3.0] — 2026-12-01
+
+- **Cambia la carpeta de las notas y el nombre del archivo sincronizado: la aplicación abre una bóveda nueva y no recoge las notas anteriores.** No se borran, pero en Android, iOS, macOS y la web solo se recuperan exportándolas **antes de actualizar**. En Linux y Windows, apunta la carpeta que muestra **Opciones → Almacenamiento** y ábrela desde ahí después; los espacios con carpeta propia deben volver antes a guardarse con los demás. Actualiza todos los dispositivos para que vuelvan a sincronizar; hay que volver a conectar el destino.
+
+- Un solo Intro pasa a la línea siguiente en la lectura, y también al exportar a HTML y PDF.
+- En Dividir, el editor y la lectura empiezan a la misma altura.
+- La papelera es un icono más, junto a Buscar, Todas las notas y Favoritas.
+- El menú del botón derecho sobre el texto ofrece negrita, cursiva, tachado, código, enlace, encabezado, listas, tarea y cita; en el móvil, la barra de selección. Tachado está también en la barra de formato.
+
 ## [0.2.8] — 2026-12-01
 
 - Cada espacio puede guardar sus notas, adjuntos e historial en su propia carpeta, en Linux y en Windows instalado; de fábrica siguen todos en la bóveda. Si la carpeta no está disponible, ese espacio y la sincronización se bloquean hasta que vuelva, y lo demás se sigue guardando.
@@ -58,9 +67,6 @@
 - Interfaz revisada: la tipografía Inter se aplica en toda la aplicación, con tamaños y jerarquía más legibles y una vista de lectura a medida fija; cada tema de color tiñe también paneles y fondos.
 - Apertura rápida de notas navegable con el teclado, ayuda de atajos en forma de tabla, selector visual de temas, estados vacíos explicativos, y menús, diálogos y avisos con un mismo estilo. Las acciones de cada fila aparecen al pasar el ratón.
 - Iconos propios de Notekat en las seis plataformas, instaladores, portable y Acerca de; variantes de apariencia, iconos adaptativos Android y recursos PWA.
-- Glosala pasa a llamarse Notekat: interfaz, ejemplos, cinco idiomas, código Flutter, ejecutables, instaladores y CI.
-- Se conservan las notas, los adjuntos, las preferencias, los identificadores de instalación y el protocolo de sincronización de las versiones anteriores.
-- Los instaladores Linux sustituyen al paquete Glosala; Windows mantiene la identidad de actualización y reabre su bóveda anterior.
 
 ## [0.2.1] — 2026-11-18
 

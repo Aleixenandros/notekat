@@ -44,7 +44,7 @@ Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android
 
 </div>
 
-> Antes se llamaba Glosala: la versión 0.2.2 cambió el nombre conservando los datos. Los iconos del gato están descritos en [su documentación](documentacion/iconos.md).
+> Los iconos del gato están descritos en [su documentación](documentacion/iconos.md).
 
 ## Ejecutar
 
@@ -74,7 +74,7 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Espacios:** proyectos independientes con sus propias notas, carpetas, etiquetas, tareas, papelera e icono y, si se quiere, su propia carpeta en disco. [Cómo funcionan](documentacion/editor.md#espacios).
 - **Sincronización:** plugin opcional que se activa en **Opciones → Plugins**, mediante WebDAV, Google Drive (en compilaciones con credenciales) o una carpeta de escritorio/NAS montada. Automática y configurable, o manual. Comparación de versiones y copias de conflicto, sin descartar silenciosamente contenido.
 - **Lista de notas:** árbol de carpetas plegables con sus notas debajo; las búsquedas, favoritas, etiquetas y la papelera se muestran como lista. En **Opciones → Apariencia** se puede volver a carpetas y notas separadas.
-- **Espacio de trabajo:** columna de notas ocultable y redimensionable arrastrando su borde derecho; doble clic en el separador restablece el ancho. La columna de detalles se oculta desde su botón de cierre o desde la cabecera. Se recuerdan el ancho y la visibilidad de ambas columnas. Carpetas y etiquetas son plegables, con Papelera debajo. Opciones organiza apariencia, idiomas, bóveda, plugins, exportación, sincronización y acerca de en secciones independientes. Buscar, Todas las notas y Favoritas son iconos en una línea. Se pueden soltar archivos Markdown en la columna para importarlos. En escritorio se recuerda el tamaño de la ventana.
+- **Espacio de trabajo:** columna de notas ocultable y redimensionable arrastrando su borde derecho; doble clic en el separador restablece el ancho. La columna de detalles se oculta desde su botón de cierre o desde la cabecera. Se recuerdan el ancho y la visibilidad de ambas columnas. Carpetas y etiquetas son plegables. Opciones organiza apariencia, idiomas, bóveda, plugins, exportación, sincronización y acerca de en secciones independientes. Buscar, Todas las notas, Favoritas y Papelera son iconos en una línea. Se pueden soltar archivos Markdown en la columna para importarlos. En escritorio se recuerda el tamaño de la ventana.
 - **Ventana de escritorio:** pestañas, nueva nota y controles de minimizar, maximizar/restaurar y cerrar comparten una sola cabecera. Arrastra el nombre de la aplicación o los espacios libres de la cabecera para moverla; haz doble clic allí para maximizar. Los bordes permiten cambiar su tamaño. El cierre espera al guardado y se cancela si falla.
 - **Sin distracciones:** botón de enfoque en la cabecera o **Ctrl/Cmd+Mayús+F**. Centra la nota y oculta navegación, columnas, pestañas y herramientas. **Esc** o **Salir** recuperan la disposición anterior; se conservan la selección, el historial y el guardado automático.
 - **Menús contextuales:** botón derecho, pulsación larga o botón de opciones en cada nota y carpeta. Las carpetas se pueden renombrar o eliminar conservando sus notas en la raíz.
@@ -126,11 +126,11 @@ Los workflows se inspiran en la separación entre validación y compilación de 
 | iOS | ZIP de la aplicación sin firmar; no instalable directamente |
 | Web | ZIP de los archivos estáticos y motor local |
 
-Las etiquetas `v*` repiten las verificaciones y publican automáticamente una GitHub Release con artefactos y SHA-256 en cuanto todos los paquetes están subidos. La etiqueta debe coincidir con `pubspec.yaml` y `CAMBIOS.md`. No se publican versiones automáticamente ni se suben aplicaciones a tiendas. Consulta [distribución](documentacion/notas_distribucion.md).
+Las etiquetas `v*` repiten las verificaciones y publican automáticamente una GitHub Release con artefactos y SHA-256 en cuanto todos los paquetes están subidos. La etiqueta debe coincidir con `pubspec.yaml` y `CAMBIOS.md`. No se publican versiones automáticamente ni se suben aplicaciones a tiendas. Consulta [cómo se instala](documentacion/instalacion.md).
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.2.8-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.3.0-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 

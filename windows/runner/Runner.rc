@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "app.glosala" "\0"
+            VALUE "CompanyName", "Aleixenandros" "\0"
             VALUE "FileDescription", "Notekat" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "Notekat" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 app.glosala. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Aleixenandros. All rights reserved." "\0"
             VALUE "OriginalFilename", "notekat.exe" "\0"
             VALUE "ProductName", "Notekat" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

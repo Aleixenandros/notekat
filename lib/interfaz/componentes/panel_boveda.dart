@@ -142,6 +142,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     final theme = Theme.of(context);
     final visibles = c.notasVisibles;
     final marcadas = c.notasMarcadas;
+    final eliminadas = c.notas.where((n) => n.eliminada).length;
     final seleccionando = _modoSeleccion || marcadas.isNotEmpty;
     if (_buscador.text != c.busqueda) {
       _buscador.value = TextEditingValue(
@@ -193,6 +194,15 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   () => c.cambiarFiltro(FiltroNotas.favoritas),
                   key: const Key('filtro-favoritas'),
                   cantidad: c.notasActivas.where((n) => n.favorita).length,
+                ),
+                const SizedBox(width: 4),
+                _filtro(
+                  Icons.delete_outline_rounded,
+                  t('Papelera'),
+                  c.filtro == FiltroNotas.papelera,
+                  () => c.cambiarFiltro(FiltroNotas.papelera),
+                  key: const Key('filtro-papelera'),
+                  cantidad: eliminadas == 0 ? null : eliminadas,
                 ),
               ],
             ),
@@ -455,22 +465,14 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         ],
       ),
     );
-    // La papelera y la sincronización no se desplazan con el resto.
+    // La sincronización no se desplaza con el resto.
     final pie = ColoredBox(
       color: TemaAplicacion.sidebar(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _navegacion(
-            context,
-            Icons.delete_outline_rounded,
-            t('Papelera'),
-            c.filtro == FiltroNotas.papelera,
-            () => c.cambiarFiltro(FiltroNotas.papelera),
-            count: c.notas.where((n) => n.eliminada).length,
-          ),
-          Divider(),
+          const Divider(),
           PieSincronizacion(
             gestor: widget.sincronizacion,
             alAbrir: widget.alAbrirOpciones,
@@ -952,7 +954,6 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     String label,
     bool selected,
     VoidCallback onTap, {
-    int? count,
     bool compacto = false,
     Widget? adicional,
   }) {
@@ -987,15 +988,6 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   ),
                 ),
                 ?adicional,
-                if (count != null)
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFeatures: TemaAplicacion.cifrasTabulares,
-                      color: selected ? primary : TemaAplicacion.tenue(context),
-                    ),
-                  ),
               ],
             ),
           ),

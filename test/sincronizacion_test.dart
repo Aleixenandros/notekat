@@ -103,7 +103,7 @@ void main() {
     String? contenido;
     var version = 0;
     servidor.listen((peticion) async {
-      expect(peticion.uri.path, '/boveda/glosala-boveda.json');
+      expect(peticion.uri.path, '/boveda/notekat-boveda.json');
       expect(
         peticion.headers.value('authorization'),
         'Basic ${base64Encode(utf8.encode('ana:secreto'))}',
@@ -189,7 +189,7 @@ void main() {
       );
       expect(
         jsonDecode(
-          await File('${carpeta.path}/glosala-boveda.json').readAsString(),
+          await File('${carpeta.path}/notekat-boveda.json').readAsString(),
         )['preferencias'],
         isEmpty,
       );

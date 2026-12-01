@@ -145,12 +145,25 @@ class PluginExportacion implements PluginNotekat {
     extensionSet: md.ExtensionSet.gitHubFlavored,
     inlineSyntaxes: [SintaxisEnlaceInterno()],
     encodeHtml: false,
-  ).parseLines(contenido.split('\n'));
+  ).parseLines(const LineSplitter().convert(contenido));
+
+  /// Texto sin formato que conserva los saltos de línea.
+  String _texto(md.Node nodo) => nodo is! md.Element
+      ? nodo.textContent
+      : nodo.tag == 'br'
+      ? '\n'
+      : (nodo.children ?? const <md.Node>[]).map(_texto).join();
 
   String _escapar(String texto) => const HtmlEscape().convert(texto);
 
-  String _htmlSeguro(List<md.Node> nodos) => nodos.map((nodo) {
-    if (nodo is md.Text) return _escapar(nodo.text);
+  /// Fuera del código, cada salto de línea se ve como en la lectura.
+  String _htmlSeguro(List<md.Node> nodos, {bool codigo = false}) => nodos.map((
+    nodo,
+  ) {
+    if (nodo is md.Text) {
+      final texto = _escapar(nodo.text);
+      return codigo ? texto : texto.replaceAll('\n', '<br>');
+    }
     if (nodo is! md.Element) return '';
     const permitidas = {
       'p',
@@ -202,7 +215,7 @@ class PluginExportacion implements PluginNotekat {
         atributos = ' href="${_escapar(enlace)}" rel="noopener noreferrer"';
       }
     }
-    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [])}</${nodo.tag}>';
+    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], codigo: codigo || nodo.tag == 'pre')}</${nodo.tag}>';
   }).join();
 
   bool _rutaAdjunto(String ruta) =>
@@ -336,7 +349,7 @@ class PluginExportacion implements PluginNotekat {
     final resultado = <pdf.Widget>[];
     for (final nodo in nodos) {
       if (nodo is! md.Element) {
-        resultado.add(pdf.Paragraph(text: nodo.textContent));
+        resultado.add(pdf.Paragraph(text: _texto(nodo)));
         continue;
       }
       if (RegExp(r'^h[1-6]$').hasMatch(nodo.tag)) {
@@ -352,7 +365,7 @@ class PluginExportacion implements PluginNotekat {
           resultado.add(
             pdf.Paragraph(
               text:
-                  '${nodo.tag == 'ol' ? '${++numero}.' : '•'} ${hijo.textContent}',
+                  '${nodo.tag == 'ol' ? '${++numero}.' : '•'} ${_texto(hijo)}',
             ),
           );
         }
@@ -392,7 +405,7 @@ class PluginExportacion implements PluginNotekat {
       } else {
         resultado.add(
           pdf.Paragraph(
-            text: nodo.textContent,
+            text: _texto(nodo),
             style: const pdf.TextStyle(fontSize: 11, lineSpacing: 4),
           ),
         );

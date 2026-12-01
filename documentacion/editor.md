@@ -25,7 +25,9 @@ La búsqueda es literal: puntos, corchetes y otros símbolos no se interpretan c
 
 ## Formato y deshacer
 
-La barra de formato aplica listas, listas numeradas, tareas, citas y encabezados a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores.
+La barra de formato aplica listas, listas numeradas, tareas, citas y encabezados a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
+
+Un solo Intro pasa a la línea siguiente en la lectura y en lo exportado; una línea en blanco separa párrafos.
 
 Los botones **Deshacer/Rehacer** trabajan con la nota abierta. Con el foco en el editor, **Ctrl/Cmd+Z** deshace y **Ctrl/Cmd+Mayús+Z** rehace; también se admite **Ctrl+Y**. Se agrupan las pulsaciones cercanas, mientras que una operación de formato o reemplazo queda separada. El historial conserva hasta 100 pasos durante la edición; se reinicia al cambiar de nota o recibir cambios externos. Para recuperar una nota de otra sesión, usa el [historial de versiones](#historial-de-versiones).
 

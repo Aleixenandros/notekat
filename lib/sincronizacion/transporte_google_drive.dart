@@ -37,8 +37,7 @@ class TransporteGoogleDrive implements TransporteSincronizacion {
              ),
            );
 
-  /// El protocolo conserva el nombre de Glosala, como WebDAV y las carpetas.
-  static const nombreArchivo = 'glosala-boveda.json';
+  static const nombreArchivo = 'notekat-boveda.json';
 
   final Future<String> Function({bool renovar}) _token;
   final Dio _cliente;

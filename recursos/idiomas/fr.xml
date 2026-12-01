@@ -435,4 +435,7 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Cada espacio puede guardar sus notas en su propia carpeta; si no, están con los demás en la bóveda. Las tareas y las preferencias siempre están en la bóveda.">Chaque espace peut garder ses notes dans son propre dossier ; sinon, elles sont avec les autres dans le coffre. Les tâches et préférences sont toujours dans le coffre.</texto>
   <texto clave="Crea otro espacio para elegir su carpeta.">Créez un autre espace pour choisir son dossier.</texto>
   <texto clave="Con los demás">Avec les autres</texto>
+  <texto clave="Negrita">Gras</texto>
+  <texto clave="Cursiva">Italique</texto>
+  <texto clave="Tachado">Barré</texto>
 </idioma>

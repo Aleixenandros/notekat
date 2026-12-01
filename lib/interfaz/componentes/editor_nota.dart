@@ -212,6 +212,114 @@ class EstadoEditorNota extends State<EditorNota> {
     );
   }
 
+  /// Formatos que ofrece el menú del texto, en dos grupos: los que rodean la
+  /// selección y los que actúan sobre líneas enteras.
+  List<List<(IconData, String, VoidCallback)>> get _formatos => [
+    [
+      (Icons.format_bold, 'Negrita', () => format('**', '**', 'texto')),
+      (Icons.format_italic, 'Cursiva', () => format('*', '*', 'texto')),
+      (Icons.strikethrough_s, 'Tachado', () => format('~~', '~~', 'texto')),
+      (Icons.code, 'Código', () => format('`', '`', 'código')),
+      (
+        Icons.link,
+        'Enlazar una nota',
+        () => format('[[', ']]', 'Título de la nota'),
+      ),
+    ],
+    [
+      (
+        Icons.title,
+        'Encabezado',
+        () => _formatearLineas(FormatoLinea.encabezado, 'Encabezado'),
+      ),
+      (
+        Icons.format_list_bulleted,
+        'Lista',
+        () => _formatearLineas(FormatoLinea.lista, 'Elemento'),
+      ),
+      (
+        Icons.format_list_numbered,
+        'Lista numerada',
+        () => _formatearLineas(FormatoLinea.listaNumerada, 'Elemento'),
+      ),
+      (
+        Icons.check_box_outlined,
+        'Tarea',
+        () => _formatearLineas(FormatoLinea.tarea, 'Tarea'),
+      ),
+      (
+        Icons.format_quote,
+        'Cita',
+        () => _formatearLineas(FormatoLinea.cita, 'Una idea para recordar'),
+      ),
+    ],
+  ];
+
+  Widget _menuTexto(BuildContext context, EditableTextState campo) {
+    final basicas = campo.contextMenuButtonItems;
+    if (widget.nota.eliminada) {
+      return AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: campo.contextMenuAnchors,
+        buttonItems: basicas,
+      );
+    }
+    void elegir(VoidCallback accion) {
+      campo.hideToolbar();
+      accion();
+    }
+
+    // La misma plataforma con la que Flutter elige la barra.
+    final plataforma = Theme.of(context).platform;
+    if (plataforma == TargetPlatform.android ||
+        plataforma == TargetPlatform.iOS) {
+      // La barra táctil ya reparte en páginas lo que no cabe.
+      return AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: campo.contextMenuAnchors,
+        buttonItems: [
+          ...basicas,
+          for (final (_, etiqueta, accion) in _formatos.expand((g) => g))
+            ContextMenuButtonItem(
+              label: t(etiqueta),
+              onPressed: () => elegir(accion),
+            ),
+        ],
+      );
+    }
+    return AdaptiveTextSelectionToolbar(
+      anchors: campo.contextMenuAnchors,
+      children: [
+        Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final grupo in _formatos)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final (icono, etiqueta, accion) in grupo)
+                      IconButton(
+                        key: ValueKey('menu-$etiqueta'),
+                        tooltip: t(etiqueta),
+                        icon: Icon(icono, size: 18),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 38,
+                          height: 36,
+                        ),
+                        onPressed: () => elegir(accion),
+                      ),
+                  ],
+                ),
+              const Divider(height: 9),
+            ],
+          ),
+        ),
+        ...AdaptiveTextSelectionToolbar.getAdaptiveButtons(context, basicas),
+      ],
+    );
+  }
+
   void _aplicar(TextEditingValue valor, {bool enfocar = true}) {
     if (widget.nota.eliminada) return;
     if (widget.controller.modoEditor == ModoEditor.leer) {
@@ -649,6 +757,13 @@ class EstadoEditorNota extends State<EditorNota> {
                             '*',
                             'texto',
                           ),
+                          _botonFormato(
+                            Icons.strikethrough_s,
+                            'Tachado',
+                            '~~',
+                            '~~',
+                            'texto',
+                          ),
                           _botonLineas(
                             Icons.title,
                             'Encabezado',
@@ -728,10 +843,18 @@ class EstadoEditorNota extends State<EditorNota> {
                 Expanded(
                   child: mode == ModoEditor.dividir
                       ? Row(
+                          // Las dos mitades empiezan a la misma altura.
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(child: _panelEdicion(context, true)),
                             VerticalDivider(width: 1),
-                            Expanded(child: _vistaPrevia(context, true)),
+                            Expanded(
+                              child: _vistaPrevia(
+                                context,
+                                true,
+                                dividida: true,
+                              ),
+                            ),
                           ],
                         )
                       : mode == ModoEditor.leer
@@ -1021,6 +1144,7 @@ class EstadoEditorNota extends State<EditorNota> {
                         readOnly: widget.nota.eliminada,
                         controller: _texto,
                         focusNode: _foco,
+                        contextMenuBuilder: _menuTexto,
                         // Ocupa lo que se ve para poder pulsar en cualquier parte.
                         minLines:
                             ((limites.maxHeight - 130) /
@@ -1063,7 +1187,13 @@ class EstadoEditorNota extends State<EditorNota> {
     ),
   );
 
-  Widget _vistaPrevia(BuildContext context, bool compacto) {
+  Widget _vistaPrevia(
+    BuildContext context,
+    bool compacto, {
+    bool dividida = false,
+  }) {
+    // Junto al editor, sin la fecha, el texto queda a la altura del suyo.
+    final conDatos = !widget.sinDistracciones && !dividida;
     final theme = Theme.of(context);
     final color = theme.colorScheme;
     return SingleChildScrollView(
@@ -1081,8 +1211,8 @@ class EstadoEditorNota extends State<EditorNota> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _titulo(context),
-              if (!widget.sinDistracciones) SizedBox(height: 8),
-              if (!widget.sinDistracciones)
+              if (conDatos) SizedBox(height: 8),
+              if (conDatos)
                 Text(
                   '${_fecha(widget.nota.modificadaEl)}  ·  ${t('{cantidad} palabras', {'cantidad': widget.nota.numeroPalabras})}',
                   style: TextStyle(
@@ -1090,7 +1220,7 @@ class EstadoEditorNota extends State<EditorNota> {
                     color: TemaAplicacion.tenue(context),
                   ),
                 ),
-              SizedBox(height: 28),
+              SizedBox(height: dividida ? 20 : 28),
               if (widget.nota.contenido.trim().isEmpty)
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 50),
@@ -1111,6 +1241,8 @@ class EstadoEditorNota extends State<EditorNota> {
                   return MarkdownBody(
                     data: widget.nota.contenido,
                     selectable: true,
+                    // Un Intro basta para pasar a la línea siguiente.
+                    softLineBreak: true,
                     extensionSet: md.ExtensionSet.gitHubFlavored,
                     blockSyntaxes: Casillas.sintaxis,
                     builders: {
@@ -1310,7 +1442,7 @@ class EstadoEditorNota extends State<EditorNota> {
       }
       return;
     }
-    if (href.startsWith('notekat:') || href.startsWith('glosala:')) {
+    if (href.startsWith('notekat:')) {
       widget.controller.abrirEnlaceInterno(
         Uri.decodeComponent(href.substring(8)),
       );

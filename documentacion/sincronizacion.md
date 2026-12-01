@@ -28,7 +28,7 @@ El acceso recordado se guarda en el almacén seguro del sistema (Secret Service 
 2. Abre **Opciones → Sincronización → WebDAV** e introduce la URL de esa carpeta, el usuario y una contraseña de aplicación.
 3. Pulsa **Sincronizar ahora** en cada dispositivo. Después se sincroniza sola.
 
-Notekat lee y escribe `glosala-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña se guarda solo en el [almacén seguro](#sincronización-automática), si lo permites; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
+Notekat lee y escribe `notekat-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña se guarda solo en el [almacén seguro](#sincronización-automática), si lo permites; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
 
 El documento incluye notas, carpetas, espacios y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](editor.md#adjuntos).
 
@@ -52,7 +52,7 @@ En un mismo proyecto de Google Cloud, con la API de Google Drive activada y la p
 | --- | --- |
 | Aplicación de escritorio | Variable `NOTEKAT_GOOGLE_ESCRITORIO_ID` y secreto `NOTEKAT_GOOGLE_ESCRITORIO_SECRETO` |
 | Aplicación web, con el origen donde se sirva Notekat | Variable `NOTEKAT_GOOGLE_WEB_ID`, que también usa Android |
-| iOS (`app.glosala.glosala`) | Variable `NOTEKAT_GOOGLE_IOS_ID` |
+| iOS (`io.github.aleixenandros.notekat`) | Variable `NOTEKAT_GOOGLE_IOS_ID` |
 | Android (`io.github.aleixenandros.notekat`), uno por cada huella SHA-1 de firma | Solo en Google Cloud |
 
 El secreto de escritorio se incluye en los ejecutables de escritorio: Google no lo considera confidencial en aplicaciones instaladas y la autorización se protege con PKCE.

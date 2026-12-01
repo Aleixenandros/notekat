@@ -171,7 +171,8 @@ void main() {
     await abrir(probador, 'uno');
     await elegir(probador, 'Mover a la papelera');
     expect(controlador.notaPorId('uno')!.eliminada, isTrue);
-    await elegir(probador, 'Papelera');
+    await probador.tap(find.byKey(const Key('filtro-papelera')));
+    await probador.pumpAndSettle();
     await abrir(probador, 'uno');
     expect(find.text('Renombrar'), findsNothing);
     await elegir(probador, 'Restaurar');

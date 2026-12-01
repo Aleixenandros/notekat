@@ -180,7 +180,7 @@ void main() {
       final zona = Offset.zero & tamano;
       for (final pie in [
         find.byKey(const Key('pie-sincronizacion')),
-        find.text('Papelera'),
+        find.byKey(const Key('filtro-papelera')),
       ]) {
         final rect = p.getRect(pie);
         expect(zona.contains(rect.topLeft), isTrue, reason: '$tamano');

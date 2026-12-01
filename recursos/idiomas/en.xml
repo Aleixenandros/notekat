@@ -435,4 +435,7 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Cada espacio puede guardar sus notas en su propia carpeta; si no, están con los demás en la bóveda. Las tareas y las preferencias siempre están en la bóveda.">Each space can keep its notes in its own folder; otherwise they are with the others in the vault. Tasks and preferences are always in the vault.</texto>
   <texto clave="Crea otro espacio para elegir su carpeta.">Create another space to choose its folder.</texto>
   <texto clave="Con los demás">With the others</texto>
+  <texto clave="Negrita">Bold</texto>
+  <texto clave="Cursiva">Italic</texto>
+  <texto clave="Tachado">Strikethrough</texto>
 </idioma>

@@ -2,7 +2,7 @@ name: notekat
 description: "Un espacio local para tus notas Markdown y tus ideas conectadas."
 publish_to: 'none'
 
-version: 0.2.8+10
+version: 0.3.0+11
 
 environment:
   sdk: ^3.14.0

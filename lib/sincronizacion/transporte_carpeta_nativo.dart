@@ -12,8 +12,7 @@ TransporteSincronizacion crearTransporteCarpeta(String ruta) =>
 class TransporteCarpeta implements TransporteSincronizacion {
   TransporteCarpeta(this.ruta);
   final String ruta;
-  // El protocolo conserva sus nombres para compartir bóvedas con Glosala.
-  File get _archivo => File(p.join(ruta, 'glosala-boveda.json'));
+  File get _archivo => File(p.join(ruta, 'notekat-boveda.json'));
 
   @override
   Future<DocumentoRemoto> leer() async {
@@ -35,7 +34,7 @@ class TransporteCarpeta implements TransporteSincronizacion {
 
   @override
   Future<String?> escribir(String contenido, String? versionAnterior) async {
-    final bloqueo = await File(p.join(ruta, '.glosala-bloqueo'))
+    final bloqueo = await File(p.join(ruta, '.notekat-bloqueo'))
         .open(mode: FileMode.append);
     var bloqueado = false;
     try {

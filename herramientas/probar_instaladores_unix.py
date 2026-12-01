@@ -16,7 +16,7 @@ if sys.argv[1] == 'linux':
     ejecutar('sudo', 'apt-get', 'install', '-y', paquete)
     assert Path('/usr/bin/notekat').is_file()
     assert Path('/opt/notekat/lib/libflutter_linux_gtk.so').is_file()
-    ejecutar('desktop-file-validate', '/usr/share/applications/app.glosala.glosala.desktop')
+    ejecutar('desktop-file-validate', '/usr/share/applications/io.github.aleixenandros.notekat.desktop')
     resultado = subprocess.run(['timeout', '8s', 'xvfb-run', '-a', '/usr/bin/notekat'],
                                env={**os.environ, 'LIBGL_ALWAYS_SOFTWARE': '1',
                                     'XDG_DATA_HOME': str(RAIZ / 'build/instaladores/datos-prueba')})

@@ -14,77 +14,12 @@ void main() {
     await directorio.delete(recursive: true);
   });
 
-  test('Notekat reabre la bóveda instalada de Glosala en Windows', () async {
-    final anterior = Directory(
-      '${directorio.path}/app.glosala/Glosala/Glosala/vault',
-    );
-    final nota = Nota(
-      id: 'antes-del-cambio',
-      titulo: 'Mi nota de Glosala',
-      contenido: 'Conservar el texto del usuario, incluido [[Glosala]].',
-      creadaEl: DateTime(2026),
-      modificadaEl: DateTime(2026),
-    );
-    await RepositorioBovedaNativo(anterior)
-        .guardar(Boveda(notas: [nota], preferencias: {'idioma': 'de'}));
-    final elegida = await directorioBovedaInstalada(
-      Directory('${directorio.path}/app.glosala/Notekat'),
-      esWindows: true,
-    );
-    final cargada = await RepositorioBovedaNativo(elegida).cargar();
-    expect(elegida.path, anterior.path);
-    expect(cargada!.notas.single.aJson(), nota.aJson());
-    expect(cargada.preferencias['idioma'], 'de');
+  test('La bóveda instalada está en la carpeta de la aplicación', () {
     expect(
-      await Directory('${directorio.path}/app.glosala/Notekat').exists(),
-      isFalse,
+      directorioBovedaInstalada(directorio).path,
+      '${directorio.path}/vault',
     );
   });
-
-  test('Conserva el soporte nativo y la ruta histórica de Linux', () async {
-    final soporte = Directory('${directorio.path}/app.glosala.glosala');
-    final actual = Directory('${soporte.path}/Glosala/vault');
-    expect(
-      (await directorioBovedaInstalada(soporte, esWindows: false)).path,
-      actual.path,
-    );
-    final anterior = await Directory('${directorio.path}/glosala/Glosala/vault')
-        .create(recursive: true);
-    expect(
-      (await directorioBovedaInstalada(
-        soporte,
-        esWindows: false,
-        esLinux: true,
-      )).path,
-      anterior.path,
-    );
-    await actual.create(recursive: true);
-    expect(
-      (await directorioBovedaInstalada(
-        soporte,
-        esWindows: false,
-        esLinux: true,
-      )).path,
-      actual.path,
-    );
-  });
-
-  test(
-    'El marcador portable anterior conserva datos junto al ejecutable',
-    () async {
-      await File('${directorio.path}/glosala.portable')
-          .writeAsString('Glosala portable');
-      final elegida = await directorioBovedaPortable(
-        directorio,
-        esWindows: true,
-      );
-      expect(elegida!.path, '${directorio.path}/datos/boveda');
-      expect(
-        await directorioBovedaPortable(directorio, esWindows: false),
-        isNull,
-      );
-    },
-  );
 
   test('Solo el marcador de Windows activa la bóveda portable', () async {
     expect(await directorioBovedaPortable(directorio, esWindows: true), isNull);

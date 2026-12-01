@@ -6,12 +6,12 @@ $msi = (Resolve-Path "distribucion/notekat-$version-windows-x64.msi").Path
 $exe = (Resolve-Path "distribucion/notekat-$version-windows-x64-setup.exe").Path
 $registros = Join-Path (Get-Location) 'build/instaladores/registros'
 New-Item -ItemType Directory -Force $registros | Out-Null
-$testigo = Join-Path $env:APPDATA 'app.glosala/Glosala/Glosala/vault/prueba-instalador.txt'
+$testigo = Join-Path $env:APPDATA 'Aleixenandros/Notekat/vault/prueba-instalador.txt'
 New-Item -ItemType Directory -Force (Split-Path $testigo) | Out-Null
 Set-Content $testigo 'Conservar las notas del usuario'
-# La aplicación debe abrir la bóveda histórica, además de dejar sus archivos intactos.
+# La aplicación debe abrir la bóveda existente, además de dejar sus archivos intactos.
 $bovedaAnterior = Join-Path (Split-Path $testigo) 'workspace.json'
-@{version=1; preferencias=@{prueba_cambio_nombre='Conservar la bóveda de Glosala'}} |
+@{version=1; preferencias=@{prueba_instalador='Conservar la bóveda'}} |
     ConvertTo-Json -Depth 5 | Set-Content $bovedaAnterior -Encoding utf8
 
 function Ejecutar-Instalador($programa, $argumentos) {
@@ -52,11 +52,9 @@ function Comprobar-Instalacion {
     if (-not (Test-Path $acceso)) { throw 'Falta el acceso del menú Inicio' }
     Abrir-Aplicacion (Join-Path $carpeta 'notekat.exe')
     $datosAnteriores = Get-Content $bovedaAnterior -Raw | ConvertFrom-Json -AsHashtable
-    if ($datosAnteriores.preferencias['prueba_cambio_nombre'] -ne 'Conservar la bóveda de Glosala') {
-        throw 'No se han conservado las preferencias de Glosala'
+    if ($datosAnteriores.preferencias['prueba_instalador'] -ne 'Conservar la bóveda') {
+        throw 'No se han conservado las preferencias'
     }
-    $bovedaDuplicada = Join-Path $env:APPDATA 'app.glosala/Notekat/Notekat/vault/workspace.json'
-    if (Test-Path $bovedaDuplicada) { throw 'Se ha creado una bóveda distinta al cambiar de nombre' }
 }
 
 function Comprobar-Desinstalacion {

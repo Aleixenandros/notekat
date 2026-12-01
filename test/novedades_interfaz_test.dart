@@ -2,9 +2,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
@@ -173,6 +176,9 @@ void main() {
       c.cambiarIconoEspacio(c.espacioActivo, 'trabajo');
       c.cambiarEspacio(Espacio.idPrincipal);
       await captura('numeros');
+      c.cambiarModoEditor(ModoEditor.dividir);
+      await captura('dividir');
+      c.cambiarModoEditor(ModoEditor.editar);
       await p.tap(find.byKey(const Key('alternar-buscador')));
       await captura('buscador');
       await p.tap(find.byKey(const Key('alternar-buscador')));
@@ -192,6 +198,124 @@ void main() {
       await captura('exportacion');
     }
   });
+
+  testWidgets('Dividir alinea las dos mitades y respeta cada Intro', (p) async {
+    final c = await preparar(p);
+    final nota = c.crearNota(titulo: 'Acceso');
+    c.cambiarModoEditor(ModoEditor.dividir);
+    await p.pumpAndSettle();
+    await p.enterText(
+      find.byKey(const Key('markdown-editor')),
+      'URL: https://ejemplo.es/panel\nUsuario: ana@ejemplo.es\nEquipo: norte\n',
+    );
+    await p.pumpAndSettle();
+    final lectura = find.byType(MarkdownBody);
+    final titulos = find.byWidgetPredicate(
+      (w) => w is Text && w.data == nota.titulo && w.style?.fontSize == 30,
+    );
+    expect(titulos, findsNWidgets(2));
+    expect(p.getTopLeft(titulos.at(0)).dy, p.getTopLeft(titulos.at(1)).dy);
+    expect(
+      p.getTopLeft(lectura).dy,
+      closeTo(p.getTopLeft(find.byKey(const Key('markdown-editor'))).dy, 1),
+    );
+    final texto = p
+        .widgetList<SelectableText>(
+          find.descendant(of: lectura, matching: find.byType(SelectableText)),
+        )
+        .map((t) => t.data ?? t.textSpan!.toPlainText())
+        .join('|');
+    expect(
+      texto.trim(),
+      'URL: https://ejemplo.es/panel\nUsuario: ana@ejemplo.es\nEquipo: norte',
+    );
+    expect(p.takeException(), isNull);
+  });
+
+  testWidgets(
+    'El menú del texto aplica formatos a la selección',
+    (p) async {
+      final c = await preparar(p);
+      final nota = c.crearNota(titulo: 'Formato');
+      c.cambiarModoEditor(ModoEditor.editar);
+      await p.pumpAndSettle();
+      final campo = find.byKey(const Key('markdown-editor'));
+      await p.enterText(campo, 'una idea\notra');
+      await p.pumpAndSettle();
+      final texto = p.widget<TextField>(campo).controller!;
+
+      Future<void> elegir(String formato) async {
+        // Sobre lo seleccionado: en macOS, fuera se elige otra palabra.
+        final zona = p
+            .state<EditableTextState>(
+              find.descendant(of: campo, matching: find.byType(EditableText)),
+            )
+            .renderEditable;
+        final caja = zona.getBoxesForSelection(texto.selection).first.toRect();
+        await p.tapAt(
+          zona.localToGlobal(caja.center),
+          buttons: kSecondaryButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await p.pumpAndSettle();
+        expect(find.text('Copiar'), findsOneWidget);
+        final salida = Platform.environment['NOTEKAT_CAPTURAS'];
+        if (salida != null) {
+          final borde = p.renderObject<RenderRepaintBoundary>(
+            find.byType(RepaintBoundary).first,
+          );
+          await p.runAsync(() async {
+            final imagen = await borde.toImage();
+            final datos = await imagen.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            File('$salida/menu_${defaultTargetPlatform.name}.png')
+                .writeAsBytesSync(datos!.buffer.asUint8List());
+          });
+        }
+        await p.tap(find.byKey(ValueKey('menu-$formato')));
+        await p.pumpAndSettle();
+        expect(find.byKey(ValueKey('menu-$formato')), findsNothing);
+      }
+
+      texto.selection = const TextSelection(baseOffset: 4, extentOffset: 8);
+      await elegir('Tachado');
+      expect(texto.text, 'una ~~idea~~\notra');
+      expect(texto.selection.textInside(texto.text), 'idea');
+      await elegir('Tachado');
+      expect(texto.text, 'una idea\notra');
+      await elegir('Negrita');
+      expect(texto.text, 'una **idea**\notra');
+      texto.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: texto.text.length,
+      );
+      await elegir('Lista');
+      expect(texto.text, '- una **idea**\n- otra');
+      expect(c.notaPorId(nota.id)!.contenido, texto.text);
+
+      // En la papelera solo se puede copiar.
+      c.enviarPapelera(nota.id);
+      c.cambiarFiltro(FiltroNotas.papelera);
+      c.seleccionarNota(nota.id);
+      await p.pumpAndSettle();
+      if (campo.evaluate().isNotEmpty) {
+        await p.tapAt(
+          p.getTopLeft(campo) + const Offset(20, 12),
+          buttons: kSecondaryButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await p.pumpAndSettle();
+        expect(find.byKey(const ValueKey('menu-Negrita')), findsNothing);
+      }
+      expect(p.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets('El icono del espacio se elige desde su selector', (p) async {
     final c = await preparar(p, tamano: const Size(390, 844));

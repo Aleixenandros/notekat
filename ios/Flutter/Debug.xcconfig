@@ -1,4 +1,4 @@
 #include "Generated.xcconfig"
 // Esquema de retorno de Google; Google.xcconfig no se versiona.
-NOTEKAT_GOOGLE_IOS_ESQUEMA=app.glosala.glosala
+NOTEKAT_GOOGLE_IOS_ESQUEMA=io.github.aleixenandros.notekat
 #include? "Google.xcconfig"

@@ -435,4 +435,7 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Cada espacio puede guardar sus notas en su propia carpeta; si no, están con los demás en la bóveda. Las tareas y las preferencias siempre están en la bóveda.">Cada espaço pode guardar as suas notas na sua própria pasta; caso contrário, ficam com os outros no cofre. As tarefas e preferências ficam sempre no cofre.</texto>
   <texto clave="Crea otro espacio para elegir su carpeta.">Cria outro espaço para escolher a sua pasta.</texto>
   <texto clave="Con los demás">Com os outros</texto>
+  <texto clave="Negrita">Negrito</texto>
+  <texto clave="Cursiva">Itálico</texto>
+  <texto clave="Tachado">Rasurado</texto>
 </idioma>

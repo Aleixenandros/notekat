@@ -1,4 +1,4 @@
-package app.glosala.glosala
+package io.github.aleixenandros.notekat
 
 import io.flutter.embedding.android.FlutterActivity
 

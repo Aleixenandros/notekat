@@ -22,11 +22,7 @@ Future<RepositorioBoveda> crearAlmacenamiento(
   final portable = await _portable();
   if (portable != null) return RepositorioBovedaNativo(portable);
   final soporte = await getApplicationSupportDirectory();
-  final instalada = await directorioBovedaInstalada(
-    soporte,
-    esWindows: Platform.isWindows,
-    esLinux: Platform.isLinux,
-  );
+  final instalada = directorioBovedaInstalada(soporte);
   if (!Platform.isLinux && !Platform.isWindows) {
     return RepositorioBovedaNativo(instalada);
   }
@@ -42,48 +38,18 @@ Future<RepositorioBoveda> crearAlmacenamiento(
 Future<Directory?> _portable() => directorioBovedaPortable(
   Directory(p.dirname(Platform.resolvedExecutable)),
   esWindows: Platform.isWindows,
-  raizPortable:
-      Platform.environment['NOTEKAT_PORTABLE_DIR'] ??
-      Platform.environment['GLOSALA_PORTABLE_DIR'],
+  raizPortable: Platform.environment['NOTEKAT_PORTABLE_DIR'],
 );
 
 /// Ajustes de este equipo, que no forman parte de la bóveda.
 Future<Directory> directorioAjustesEquipo() async {
   final portable = await _portable();
   if (portable != null) return portable.parent;
-  return Directory(
-    p.join(
-      _baseInstalada(
-        await getApplicationSupportDirectory(),
-        esWindows: Platform.isWindows,
-      ),
-      'Glosala',
-    ),
-  );
+  return getApplicationSupportDirectory();
 }
 
-String _baseInstalada(Directory soporte, {required bool esWindows}) =>
-    esWindows ? p.join(p.dirname(soporte.path), 'Glosala') : soporte.path;
-
-/// El nombre comercial cambia, pero la ubicación de los datos permanece estable.
-/// Windows deriva el soporte de CompanyName/ProductName; los demás sistemas
-/// conservan el identificador de aplicación. No se mueven ni duplican bóvedas.
-Future<Directory> directorioBovedaInstalada(
-  Directory soporte, {
-  required bool esWindows,
-  bool esLinux = false,
-}) async {
-  final base = _baseInstalada(soporte, esWindows: esWindows);
-  final boveda = Directory(p.join(base, 'Glosala', 'vault'));
-  if (esLinux && !await boveda.exists()) {
-    // path_provider también admitía el nombre del ejecutable antes del ID GTK.
-    final anterior = Directory(
-      p.join(p.dirname(soporte.path), 'glosala', 'Glosala', 'vault'),
-    );
-    if (await anterior.exists()) return anterior;
-  }
-  return boveda;
-}
+Directory directorioBovedaInstalada(Directory soporte) =>
+    Directory(p.join(soporte.path, 'vault'));
 
 /// El lanzador portable incluye este marcador y transmite su ubicación original;
 /// los instaladores no lo distribuyen. Los datos no van al temporal de extracción.
@@ -95,9 +61,7 @@ Future<Directory?> directorioBovedaPortable(
   String? raizPortable,
 }) async {
   if (!esWindows) return null;
-  final marcadorActual = File(p.join(aplicacion.path, 'notekat.portable'));
-  final marcadorAnterior = File(p.join(aplicacion.path, 'glosala.portable'));
-  if (!await marcadorActual.exists() && !await marcadorAnterior.exists()) {
+  if (!await File(p.join(aplicacion.path, 'notekat.portable')).exists()) {
     return null;
   }
   final raiz = raizPortable == null || raizPortable.isEmpty

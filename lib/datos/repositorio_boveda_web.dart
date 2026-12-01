@@ -13,10 +13,9 @@ Future<RepositorioBoveda> crearAlmacenamiento(
   void Function(UbicacionBoveda?) alConocerUbicacion,
 ) async {
   alConocerUbicacion(null);
-  // Mantener el nombre histórico permite reabrir las notas de Glosala.
   // Nunca sustituir silenciosamente el almacenamiento persistente por memoria.
   final baseDatos = await idbFactoryWeb.open(
-    'glosala',
+    'notekat',
     version: 3,
     onUpgradeNeeded: (event) {
       if (event.oldVersion < 1) event.database.createObjectStore('workspace');

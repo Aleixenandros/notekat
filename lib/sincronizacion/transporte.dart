@@ -52,7 +52,7 @@ class TransporteWebDav implements TransporteSincronizacion {
       );
     }
     _direccion =
-        '${direccion.trim().replaceFirst(RegExp(r'/+$'), '')}/glosala-boveda.json';
+        '${direccion.trim().replaceFirst(RegExp(r'/+$'), '')}/notekat-boveda.json';
     if (usuario.isNotEmpty || contrasena.isNotEmpty) {
       _cabeceras['Authorization'] =
           'Basic ${base64Encode(utf8.encode('$usuario:$contrasena'))}';

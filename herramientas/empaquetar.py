@@ -61,7 +61,7 @@ def linux(origen, numero):
     lanzador.parent.mkdir(parents=True)
     lanzador.write_text('#!/bin/sh\nexec /opt/notekat/notekat "$@"\n')
     lanzador.chmod(0o755)
-    escritorio = raiz / 'usr/share/applications/app.glosala.glosala.desktop'
+    escritorio = raiz / 'usr/share/applications/io.github.aleixenandros.notekat.desktop'
     escritorio.parent.mkdir(parents=True)
     shutil.copy2(RAIZ / 'configuracion/instaladores/notekat.desktop', escritorio)
     # Todos los tamaños y el SVG del escritorio; independientes del icono PWA.
@@ -96,7 +96,6 @@ def linux(origen, numero):
     tamano = sum(a.stat().st_size for a in raiz.rglob('*') if a.is_file()) // 1024 + 1
     (control / 'control').write_text(
         f'Package: notekat\nVersion: {numero}\nArchitecture: amd64\n'
-        'Replaces: glosala\nConflicts: glosala\n'
         'Section: utils\nPriority: optional\n'
         'Maintainer: Aleixenandros <Aleixenandros@users.noreply.github.com>\n'
         f'Installed-Size: {tamano}\nDepends: {dependencias}, libmpv2\n'
@@ -120,14 +119,13 @@ def linux(origen, numero):
         f'%global __requires_exclude {patron}\n'
         '%global __provides_exclude_from ^/opt/notekat/.*$\n'
         f'Name: notekat\nVersion: {numero}\nRelease: 1\n'
-        f'Obsoletes: glosala < {numero}\nProvides: glosala = {numero}\n'
         'Summary: Notas Markdown e ideas conectadas\nLicense: Proprietary\n'
         'URL: https://github.com/Aleixenandros/notekat\nBuildArch: x86_64\n'
         'Requires: libmpv.so.2()(64bit)\nRequires: libsecret-1.so.0()(64bit)\n'
         '\n%description\nEditor local con tareas, adjuntos y sincronizacion WebDAV.\n'
         f'\n%install\nmkdir -p "%{{buildroot}}"\ncp -a "{raiz}/." "%{{buildroot}}/"\n'
         '\n%files\n%defattr(-,root,root,-)\n/opt/notekat\n/usr/bin/notekat\n'
-        '/usr/share/applications/app.glosala.glosala.desktop\n'
+        '/usr/share/applications/io.github.aleixenandros.notekat.desktop\n'
         '/usr/share/icons/hicolor/*/apps/notekat.*\n')
     ejecutar('rpmbuild', '-bb', '--define', f'_topdir {trabajo / "rpm"}', especificacion)
     paquetes = list((trabajo / 'rpm/RPMS').rglob('*.rpm'))
@@ -245,7 +243,7 @@ def macos(origen, numero):
         componente['BundleIsRelocatable'] = False
     componentes.write_bytes(plistlib.dumps(datos))
     ejecutar('pkgbuild', '--root', raiz, '--component-plist', componentes,
-             '--identifier', 'app.glosala.glosala', '--version', numero,
+             '--identifier', 'io.github.aleixenandros.notekat', '--version', numero,
              '--install-location', '/', SALIDA / f'notekat-{numero}-macos.pkg')
     ejecutar('ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', origen,
              SALIDA / 'notekat-macos-sin-notarizar.zip')

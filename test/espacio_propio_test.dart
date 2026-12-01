@@ -208,7 +208,7 @@ void main() {
         .sincronizar(cual, TransporteCarpeta(ruta('remoto')), 'remoto');
     await sincronizar(otra);
     // Un cliente anterior devuelve la copia sin iconos.
-    final archivo = File(ruta('remoto/glosala-boveda.json'));
+    final archivo = File(ruta('remoto/notekat-boveda.json'));
     final datos = jsonDecode(await archivo.readAsString()) as Map;
     expect((datos['spaces'] as List).map((e) => e['icon']), [
       'casa',

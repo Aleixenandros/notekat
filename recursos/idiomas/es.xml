@@ -435,4 +435,7 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Cada espacio puede guardar sus notas en su propia carpeta; si no, están con los demás en la bóveda. Las tareas y las preferencias siempre están en la bóveda.">Cada espacio puede guardar sus notas en su propia carpeta; si no, están con los demás en la bóveda. Las tareas y las preferencias siempre están en la bóveda.</texto>
   <texto clave="Crea otro espacio para elegir su carpeta.">Crea otro espacio para elegir su carpeta.</texto>
   <texto clave="Con los demás">Con los demás</texto>
+  <texto clave="Negrita">Negrita</texto>
+  <texto clave="Cursiva">Cursiva</texto>
+  <texto clave="Tachado">Tachado</texto>
 </idioma>

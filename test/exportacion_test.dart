@@ -144,6 +144,19 @@ void main() {
     await File('build/pruebas/notas.pdf').writeAsBytes(archivo.bytes);
   });
 
+  test('HTML conserva los saltos de línea fuera del código', () async {
+    final html = utf8.decode(
+      (await plugin.exportar([
+        nota.copiar(
+          contenido: 'uno\r\ndos\n\n- tres\n  cuatro\n\n```\nx\ny\n```',
+        ),
+      ], FormatoExportacion.html)).bytes,
+    );
+    expect(html, contains('<p>uno<br>dos</p>'));
+    expect(html, contains('<li>tres<br>cuatro</li>'));
+    expect(html, contains('<code>x\ny'));
+  });
+
   test('PDF admite emoticonos en el título y el texto', () async {
     final archivo = await plugin.exportar([
       nota.copiar(titulo: '🚀 Viaje', contenido: '# 😀 Hola\n\n- ✅ listo ❤️'),

@@ -435,4 +435,7 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Cada espacio puede guardar sus notas en su propia carpeta; si no, están con los demás en la bóveda. Las tareas y las preferencias siempre están en la bóveda.">Jeder Bereich kann seine Notizen in einem eigenen Ordner speichern, sonst liegen sie mit den anderen im Tresor. Aufgaben und Einstellungen liegen immer im Tresor.</texto>
   <texto clave="Crea otro espacio para elegir su carpeta.">Erstelle einen weiteren Bereich, um seinen Ordner zu wählen.</texto>
   <texto clave="Con los demás">Bei den anderen</texto>
+  <texto clave="Negrita">Fett</texto>
+  <texto clave="Cursiva">Kursiv</texto>
+  <texto clave="Tachado">Durchgestrichen</texto>
 </idioma>
