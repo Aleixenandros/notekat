@@ -58,6 +58,7 @@ class Nota {
   }
 
   String get extracto => contenido
+      .replaceAll(RegExp(r'</?u>|==', caseSensitive: false), '')
       .replaceAll(RegExp(r'[#*_>`\[\]]'), '')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();

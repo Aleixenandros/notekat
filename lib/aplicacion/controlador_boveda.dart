@@ -7,6 +7,7 @@ import '../datos/repositorio_boveda.dart';
 import '../datos/ubicacion_boveda.dart';
 import '../datos/notas_bienvenida.dart';
 import '../dominio/nota.dart';
+import '../dominio/ruta_carpeta.dart';
 import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
@@ -22,6 +23,9 @@ enum EstadoGuardado { guardado, guardando, error }
 enum ModoEditor { editar, dividir, leer }
 
 enum OrdenNotas { modificadas, creadas, tituloAscendente, tituloDescendente }
+
+/// Fila del árbol: una carpeta, con el total de sus notas, o una nota.
+typedef EntradaArbol = ({String? carpeta, Nota? nota, int nivel, int cantidad});
 
 class ControladorBoveda extends ChangeNotifier {
   ControladorBoveda(this._repositorio, {DateTime Function()? reloj})
@@ -131,20 +135,58 @@ class ControladorBoveda extends ChangeNotifier {
     );
   }
 
-  /// Notas en el orden en que aparecen en pantalla. En el árbol van
-  /// agrupadas por carpeta y se omiten las de las carpetas plegadas, de modo
-  /// que la selección por rango coincide con lo que se ve.
-  List<Nota> get notasListadas {
-    final visibles = notasVisibles;
-    if (!arbolVisible) return visibles;
+  /// Despliega una carpeta y las que la contienen.
+  void desplegarCarpeta(String carpeta) {
     final plegadas = carpetasPlegadas;
-    return [
-      for (final nombre in carpetas)
-        if (!plegadas.contains(nombre))
-          ...visibles.where((nota) => nota.carpeta == nombre),
-      ...visibles.where((nota) => nota.carpeta.isEmpty),
-    ];
+    final ruta = {...RutaCarpeta.antecesoras(carpeta), carpeta};
+    if (!plegadas.any(ruta.contains)) return;
+    configurar(
+      _clavePlegadas,
+      plegadas.where((c) => !ruta.contains(c)).toList()..sort(),
+    );
   }
+
+  /// Filas del árbol: en cada carpeta, primero sus subcarpetas y después sus
+  /// notas. Lo que hay en una carpeta plegada se omite.
+  List<EntradaArbol> get arbol {
+    final porCarpeta = <String, List<Nota>>{};
+    for (final nota in notasVisibles) {
+      (porCarpeta[nota.carpeta] ??= []).add(nota);
+    }
+    final hijas = <String, List<String>>{};
+    final totales = <String, int>{};
+    for (final carpeta in carpetas) {
+      (hijas[RutaCarpeta.padre(carpeta)] ??= []).add(carpeta);
+      final propias = porCarpeta[carpeta]?.length ?? 0;
+      for (final ruta in [...RutaCarpeta.antecesoras(carpeta), carpeta]) {
+        totales[ruta] = (totales[ruta] ?? 0) + propias;
+      }
+    }
+    final plegadas = carpetasPlegadas;
+    final filas = <EntradaArbol>[];
+    void recorrer(String padre, int nivel) {
+      for (final carpeta in hijas[padre] ?? const <String>[]) {
+        filas.add((
+          carpeta: carpeta,
+          nota: null,
+          nivel: nivel,
+          cantidad: totales[carpeta] ?? 0,
+        ));
+        if (!plegadas.contains(carpeta)) recorrer(carpeta, nivel + 1);
+      }
+      for (final nota in porCarpeta[padre] ?? const <Nota>[]) {
+        filas.add((carpeta: null, nota: nota, nivel: nivel, cantidad: 0));
+      }
+    }
+
+    recorrer('', 0);
+    return filas;
+  }
+
+  /// Notas en el orden en que aparecen en pantalla, de modo que la selección
+  /// por rango coincide con lo que se ve.
+  List<Nota> get notasListadas =>
+      arbolVisible ? [for (final fila in arbol) ?fila.nota] : notasVisibles;
 
   void configurar(String clave, dynamic valor) {
     _preferencias[clave] = valor;
@@ -458,10 +500,32 @@ class ControladorBoveda extends ChangeNotifier {
   List<Nota> get notasActivas =>
       notas.where((nota) => !nota.eliminada).toList();
   List<String> get carpetas => carpetasDe(_espacioActivo);
-  List<String> carpetasDe(String espacio) => {
-    ...?_carpetasEspacios[espacio],
-    ..._notas.where((n) => n.espacio == espacio).map((n) => n.carpeta),
-  }.where((carpeta) => carpeta.isNotEmpty).toList()..sort();
+
+  /// Todas las carpetas, incluidas las que solo existen por sus subcarpetas,
+  /// con cada una delante de su contenido.
+  List<String> carpetasDe(String espacio) {
+    final todas = {
+      ...?_carpetasEspacios[espacio],
+      ..._notas.where((n) => n.espacio == espacio).map((n) => n.carpeta),
+    }.where((carpeta) => carpeta.isNotEmpty).toSet();
+    return {
+      for (final carpeta in todas) ...[
+        ...RutaCarpeta.antecesoras(carpeta),
+        carpeta,
+      ],
+    }.toList()..sort(_compararCarpetas);
+  }
+
+  int _compararCarpetas(String a, String b) {
+    final (unas, otras) = (RutaCarpeta.partes(a), RutaCarpeta.partes(b));
+    for (var i = 0; i < unas.length && i < otras.length; i++) {
+      final orden = _claveTitulo(unas[i]).compareTo(_claveTitulo(otras[i]));
+      if (orden != 0) return orden;
+      final exacto = unas[i].compareTo(otras[i]);
+      if (exacto != 0) return exacto;
+    }
+    return unas.length.compareTo(otras.length);
+  }
 
   /// El principal, siempre el primero, y los demás por orden de creación.
   List<Espacio> get espacios => [
@@ -729,7 +793,9 @@ class ControladorBoveda extends ChangeNotifier {
     final visibles = notas.where((nota) {
       if (nota.eliminada != (filtro == FiltroNotas.papelera)) return false;
       if (filtro == FiltroNotas.favoritas && !nota.favorita) return false;
-      if (carpeta != null && nota.carpeta != carpeta) return false;
+      if (carpeta != null && !RutaCarpeta.contiene(carpeta!, nota.carpeta)) {
+        return false;
+      }
       if (tag != null && !nota.etiquetas.contains(tag)) return false;
       final textoBuscable = '${nota.titulo}\n${nota.contenido}'.toLowerCase();
       return palabras.every(textoBuscable.contains);
@@ -1081,15 +1147,37 @@ class ControladorBoveda extends ChangeNotifier {
     return null;
   }
 
-  String? anadirCarpeta(String value) {
-    final name = value.trim();
+  bool _existeCarpeta(String ruta, {String? salvo}) => carpetas.any(
+    (actual) => actual != salvo && actual.toLowerCase() == ruta.toLowerCase(),
+  );
+
+  /// El nombre puede ser una ruta: «Trabajo/Clientes» crea las dos carpetas.
+  String? anadirCarpeta(String value, {String dentroDe = ''}) {
+    final name = RutaCarpeta.normalizar(value);
     if (name.isEmpty) return 'Escribe un nombre para la carpeta.';
-    if (carpetas.any((f) => f.toLowerCase() == name.toLowerCase())) {
-      return 'Esa carpeta ya existe.';
+    var ruta = dentroDe;
+    final nuevas = <String>[];
+    for (final parte in RutaCarpeta.partes(name)) {
+      ruta = RutaCarpeta.unir(ruta, parte);
+      // Se reutiliza la que ya existe, aunque cambien las mayúsculas.
+      final existente = carpetas
+          .where((c) => c.toLowerCase() == ruta.toLowerCase())
+          .firstOrNull;
+      if (existente == null) {
+        nuevas.add(ruta);
+      } else {
+        ruta = existente;
+      }
     }
-    _carpetas.add(name);
+    if (nuevas.isEmpty) return 'Esa carpeta ya existe.';
+    _carpetas.addAll(nuevas);
+    for (final nueva in nuevas) {
+      for (final antecesora in RutaCarpeta.antecesoras(nueva)) {
+        desplegarCarpeta(antecesora);
+      }
+    }
     // En el árbol la carpeta nueva ya se ve; filtrar por ella lo ocultaría.
-    cambiarFiltro(FiltroNotas.todas, enCarpeta: listadoEnArbol ? null : name);
+    cambiarFiltro(FiltroNotas.todas, enCarpeta: listadoEnArbol ? null : ruta);
     _cambio();
     return null;
   }
@@ -1109,42 +1197,92 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  /// Cambia el nombre; la carpeta sigue dentro de la misma.
   String? renombrarCarpeta(String origen, String nombre) {
-    final destino = nombre.trim();
+    final nuevo = nombre.trim();
     if (!carpetas.contains(origen)) return 'No se ha encontrado la carpeta.';
-    if (destino.isEmpty) return 'Escribe un nombre para la carpeta.';
-    if (carpetas.any(
-      (actual) =>
-          actual != origen && actual.toLowerCase() == destino.toLowerCase(),
-    )) {
-      return 'Esa carpeta ya existe.';
+    if (nuevo.isEmpty) return 'Escribe un nombre para la carpeta.';
+    if (nuevo.contains(RutaCarpeta.separador)) {
+      return 'El nombre no puede contener «/».';
     }
+    final destino = RutaCarpeta.unir(RutaCarpeta.padre(origen), nuevo);
+    if (_existeCarpeta(destino, salvo: origen)) return 'Esa carpeta ya existe.';
     if (origen == destino) return null;
-    _carpetas.remove(origen);
-    _carpetas.add(destino);
-    _trasladarContenidoCarpeta(origen, destino);
-    if (carpeta == origen) carpeta = destino;
-    _cambio();
+    _recolocarCarpeta(origen, destino);
     return null;
   }
 
-  /// Elimina la agrupación y conserva todas las notas, incluidas las eliminadas.
+  /// Lleva una carpeta, con todo su contenido, dentro de otra o a la raíz.
+  String? moverCarpeta(String origen, String destino) {
+    if (!carpetas.contains(origen) ||
+        (destino.isNotEmpty && !carpetas.contains(destino))) {
+      return 'No se ha encontrado la carpeta.';
+    }
+    if (RutaCarpeta.contiene(origen, destino)) {
+      return 'Una carpeta no se puede mover dentro de sí misma.';
+    }
+    if (!RutaCarpeta.esRuta(origen) ||
+        (destino.isNotEmpty && !RutaCarpeta.esRuta(destino))) {
+      return 'El nombre no puede contener «/».';
+    }
+    final ruta = RutaCarpeta.unir(destino, RutaCarpeta.nombre(origen));
+    if (ruta == origen) return null;
+    if (_existeCarpeta(ruta)) return 'Esa carpeta ya existe.';
+    _recolocarCarpeta(origen, ruta);
+    if (destino.isNotEmpty) desplegarCarpeta(destino);
+    return null;
+  }
+
+  /// Elimina la agrupación y conserva todo lo demás: sus notas, incluidas las
+  /// eliminadas, y sus subcarpetas pasan a la carpeta que la contenía.
   void eliminarCarpeta(String nombre) {
     if (!carpetas.contains(nombre)) return;
-    _carpetas.remove(nombre);
-    _trasladarContenidoCarpeta(nombre, '');
-    if (carpeta == nombre) carpeta = null;
+    _recolocarCarpeta(nombre, RutaCarpeta.padre(nombre));
+  }
+
+  /// Cambia el principio de la ruta en carpetas, notas, plegadas y filtro.
+  void _recolocarCarpeta(String origen, String destino) {
+    String mover(String ruta) => !RutaCarpeta.contiene(origen, ruta)
+        ? ruta
+        : ruta == origen
+        ? destino
+        : RutaCarpeta.unir(destino, ruta.substring(origen.length + 1));
+    // Al mover lo último que contenía, la de fuera no debe desaparecer.
+    final antecesoras = RutaCarpeta.antecesoras(origen);
+    final nuevas = {
+      ...antecesoras,
+      for (final ruta in {..._carpetas, origen}) mover(ruta),
+    }..remove('');
+    final plegadas = carpetasPlegadas.map(mover).toSet()..remove('');
+    _carpetas
+      ..clear()
+      ..addAll(nuevas);
+    final ahora = DateTime.now();
+    for (var i = 0; i < _notas.length; i++) {
+      final nota = _notas[i];
+      if (nota.espacio != _espacioActivo) continue;
+      final ruta = mover(nota.carpeta);
+      if (ruta != nota.carpeta) {
+        _notas[i] = nota.copiar(carpeta: ruta, modificadaEl: ahora);
+      }
+    }
+    // Al eliminar una carpeta plegada no se pliega la que la contenía.
+    if (destino == RutaCarpeta.padre(origen) &&
+        !carpetasPlegadas.contains(destino)) {
+      plegadas.remove(destino);
+    }
+    _preferencias[_clavePlegadas] = plegadas.toList()..sort();
+    if (carpeta != null) {
+      final ruta = mover(carpeta!);
+      carpeta = ruta.isEmpty ? null : ruta;
+    }
     _cambio();
   }
 
-  void _trasladarContenidoCarpeta(String origen, String destino) {
-    final ahora = DateTime.now();
-    for (var i = 0; i < _notas.length; i++) {
-      if (_notas[i].carpeta == origen && _notas[i].espacio == _espacioActivo) {
-        _notas[i] = _notas[i].copiar(carpeta: destino, modificadaEl: ahora);
-      }
-    }
-  }
+  /// Notas activas de una carpeta y de sus subcarpetas.
+  List<Nota> notasDeCarpeta(String carpeta) => notasActivas
+      .where((nota) => RutaCarpeta.contiene(carpeta, nota.carpeta))
+      .toList();
 
   void alternarFavorita(String id) {
     final nota = notaPorId(id);

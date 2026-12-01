@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [0.4.0] — 2026-12-01
+
+- Subcarpetas: **Nueva subcarpeta** y **Mover carpeta** en el menú de cada carpeta. En escritorio, las notas y las carpetas se arrastran. Al eliminar una carpeta, sus notas y subcarpetas pasan a la que la contenía. Una carpeta existente llamada «A/B» pasa a ser «B» dentro de «A».
+- Títulos T1 a T6, subrayado, resaltado, sangría y quitar formato en la barra y en el menú del botón derecho.
+- **Insertar**: tabla, bloque de código, línea divisoria, imagen o archivo, fecha y hora. Enlace web con su diálogo, y las notas se enlazan eligiéndolas de una lista.
+- Intro continúa listas y citas. Atajos para títulos, formatos, mover y duplicar líneas, en **Ayuda y atajos**.
+- Las carpetas soltadas sobre la columna se importan con sus subcarpetas; una carpeta se puede exportar entera.
+- El aviso de la papelera se cierra solo, como los demás que tienen un botón.
+
 ## [0.3.3] — 2026-12-01
 
 - El editor colorea el Markdown mientras escribes. **Opciones → Apariencia → Colores del editor** ofrece seis esquemas, uno de ellos sin color.

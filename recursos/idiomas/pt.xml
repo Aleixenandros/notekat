@@ -222,6 +222,17 @@ No editor:
 Ctrl / Cmd + F: procurar na nota
 Ctrl + H ou Cmd + Alt + F: procurar e substituir
 F3 / Shift + F3: ocorrência seguinte / anterior
+Ctrl / Cmd + 1 … 6: título 1 a 6
+Ctrl / Cmd + 0: texto normal
+Ctrl / Cmd + U: sublinhado
+Ctrl / Cmd + E: código
+Ctrl / Cmd + K: ligação web
+Ctrl / Cmd + Shift + K: ligar uma nota
+Ctrl / Cmd + Shift + X: rasurado
+Ctrl / Cmd + Shift + H: realce
+Ctrl / Cmd + Shift + D: duplicar a linha
+Alt + ↑ / Alt + ↓: mover a linha
+Tab / Shift + Tab: aumentar / diminuir o avanço
 As listas e citações aplicam-se a todas as linhas selecionadas.
 Ordene ou duplique notas na lista. Adicione os novos exemplos com humor em Opções.
 
@@ -356,7 +367,6 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Principal">Principal</texto>
   <texto clave="Puedes pasar las notas, carpetas y tareas de «{espacio}» a «{principal}», o eliminar también el contenido: las notas irán a la papelera de «{principal}» y las tareas se borrarán.">Pode mover as notas, pastas e tarefas de «{espacio}» para «{principal}» ou eliminar também o conteúdo: as notas irão para a lixeira de «{principal}» e as tarefas serão apagadas.</texto>
   <texto clave="Renombrar espacio">Renomear espaço</texto>
-  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.">A pasta «{carpeta}» será eliminada. As suas notas serão mantidas, sem pasta.</texto>
   <texto clave="Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.">«{titulo}» e o seu histórico serão eliminados. Não é possível desfazer e, se sincronizar, também desaparecerá dos seus outros dispositivos.</texto>
   <texto clave="Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.">{cantidad} notas e o seu histórico serão eliminados. Não é possível desfazer e, se sincronizar, também desaparecerão dos seus outros dispositivos.</texto>
   <texto clave="Sin carpeta">Sem pasta</texto>
@@ -492,4 +502,40 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Musgo">Musgo</texto>
   <texto clave="Sobrio">Sóbrio</texto>
   <texto clave="Sin color">Sem cor</texto>
+  <texto clave="Nueva subcarpeta">Nova subpasta</texto>
+  <texto clave="Mover carpeta">Mover pasta</texto>
+  <texto clave="Raíz">Raiz</texto>
+  <texto clave="El nombre no puede contener «/».">O nome não pode conter «/».</texto>
+  <texto clave="Una carpeta no se puede mover dentro de sí misma.">Uma pasta não pode ser movida para dentro de si própria.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">A pasta «{carpeta}» será eliminada. As suas notas e subpastas serão mantidas fora dela.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">A pasta «{carpeta}» será eliminada. As suas notas e subpastas passarão para «{destino}».</texto>
+  <texto clave="Copiar enlace">Copiar ligação</texto>
+  <texto clave="Enlace copiado.">Ligação copiada.</texto>
+  <texto clave="Subrayado">Sublinhado</texto>
+  <texto clave="Resaltado">Realce</texto>
+  <texto clave="Quitar formato">Limpar formatação</texto>
+  <texto clave="Reducir sangría">Diminuir avanço</texto>
+  <texto clave="Aumentar sangría">Aumentar avanço</texto>
+  <texto clave="Enlace web">Ligação web</texto>
+  <texto clave="Dirección">Endereço</texto>
+  <texto clave="Texto del enlace">Texto da ligação</texto>
+  <texto clave="Escribe una dirección válida.">Escreva um endereço válido.</texto>
+  <texto clave="Insertar">Inserir</texto>
+  <texto clave="Tabla">Tabela</texto>
+  <texto clave="Columna">Coluna</texto>
+  <texto clave="Columnas">Colunas</texto>
+  <texto clave="Filas">Linhas</texto>
+  <texto clave="Bloque de código">Bloco de código</texto>
+  <texto clave="Línea divisoria">Linha divisória</texto>
+  <texto clave="Imagen o archivo">Imagem ou ficheiro</texto>
+  <texto clave="Fecha de hoy">Data de hoje</texto>
+  <texto clave="Hora actual">Hora atual</texto>
+  <texto clave="Texto normal">Texto normal</texto>
+  <texto clave="Mayús">Shift</texto>
+  <texto clave="Título 1">Título 1</texto>
+  <texto clave="Título 2">Título 2</texto>
+  <texto clave="Título 3">Título 3</texto>
+  <texto clave="Título 4">Título 4</texto>
+  <texto clave="Título 5">Título 5</texto>
+  <texto clave="Título 6">Título 6</texto>
 </idioma>

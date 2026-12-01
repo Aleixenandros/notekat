@@ -504,6 +504,12 @@ abstract final class TemaAplicacion {
   static Color tenue(BuildContext context) => _colores(context).tenue;
   static Color exito(BuildContext context) => _colores(context).exito;
 
+  /// Fondo del texto marcado con `==`.
+  static Color resaltado(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF6B5410)
+      : const Color(0xFFFFE89A);
+
   /// Rótulo de los grupos de un panel: «CARPETAS», «EN ESTA NOTA»…
   static TextStyle etiquetaSeccion(BuildContext context) => TextStyle(
     fontSize: 10.5,

@@ -115,6 +115,9 @@ void mostrarAviso(
         width: ancho >= 600 ? 460 : null,
         content: Text(texto),
         action: accion,
+        // Con un botón, Flutter lo dejaría hasta cerrarlo a mano.
+        persist: false,
+        duration: Duration(seconds: accion == null ? 4 : 6),
       ),
     );
 }

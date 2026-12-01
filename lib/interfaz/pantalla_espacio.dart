@@ -34,6 +34,7 @@ import 'modulos/panel_tareas.dart';
 import 'modulos/panel_opciones.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
+import '../dominio/ruta_carpeta.dart';
 import '../plugins/ajustes_exportacion.dart';
 import '../plugins/plugin_exportacion.dart';
 import '../plugins/registro_plugins.dart';
@@ -282,6 +283,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               accionesNotas: _accionesNotas,
               accionesCarpeta: _accionesCarpeta,
               accionesColumna: _accionesColumna(),
+              alMoverCarpeta: _moverCarpeta,
               alVaciarPapelera: _vaciarPapelera,
               sincronizacion: _sincronizacion,
               alAbrirOpciones: _abrirOpciones,
@@ -895,9 +897,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   void _crearNota({String? enCarpeta}) {
     _cambiarModulo('notas');
     _estructura.currentState?.closeDrawer();
-    if (enCarpeta != null && c.carpetasPlegadas.contains(enCarpeta)) {
-      c.alternarCarpeta(enCarpeta);
-    }
+    if (enCarpeta != null) c.desplegarCarpeta(enCarpeta);
     c.crearNota(enCarpeta: enCarpeta);
   }
 
@@ -1027,12 +1027,74 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _ => _estadoVacio(context),
   };
 
-  Future<void> _crearCarpeta() => _dialogoNombre(
-    'Nueva carpeta',
+  Future<void> _crearCarpeta({String dentroDe = ''}) => _dialogoNombre(
+    dentroDe.isEmpty ? 'Nueva carpeta' : 'Nueva subcarpeta',
     '',
     'Nombre de la carpeta',
-    c.anadirCarpeta,
+    (nombre) => c.anadirCarpeta(nombre, dentroDe: dentroDe),
   );
+
+  void _moverCarpeta(String carpeta, String destino) {
+    final error = c.moverCarpeta(carpeta, destino);
+    if (error != null) _mensaje(t(error));
+  }
+
+  /// Ruta elegida, vacía para la raíz, o nula si se cancela.
+  Future<String?> _elegirCarpeta(
+    String titulo, {
+    required String raiz,
+    bool Function(String carpeta)? admite,
+  }) => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(t(titulo)),
+      children: [
+        for (final carpeta in ['', ...c.carpetas])
+          if (admite == null || admite(carpeta))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, carpeta),
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  carpeta.isEmpty
+                      ? 0
+                      : 18.0 * RutaCarpeta.nivel(carpeta).clamp(0, 6),
+                  8,
+                  0,
+                  8,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      carpeta.isEmpty
+                          ? Icons.home_outlined
+                          : Icons.folder_outlined,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        carpeta.isEmpty ? t(raiz) : RutaCarpeta.nombre(carpeta),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    ),
+  );
+
+  Future<void> _elegirDestinoCarpeta(String carpeta) async {
+    final destino = await _elegirCarpeta(
+      'Mover carpeta',
+      raiz: 'Raíz',
+      admite: (otra) =>
+          !RutaCarpeta.contiene(carpeta, otra) &&
+          otra != RutaCarpeta.padre(carpeta) &&
+          RutaCarpeta.esRuta(otra),
+    );
+    if (destino != null) _moverCarpeta(carpeta, destino);
+  }
 
   Future<void> _renombrarNota(Nota nota) async {
     await _dialogoNombre(
@@ -1099,21 +1161,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   Future<void> _moverNotas(List<Nota> notas) async {
-    final destino = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(t('Mover a carpeta')),
-        children: [
-          for (final carpeta in ['', ...c.carpetas])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, carpeta),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text(carpeta.isEmpty ? t('Sin carpeta') : carpeta),
-              ),
-            ),
-        ],
-      ),
+    final destino = await _elegirCarpeta(
+      'Mover a carpeta',
+      raiz: 'Sin carpeta',
     );
     if (destino != null) c.moverNotas(notas.map((nota) => nota.id), destino);
   }
@@ -1252,6 +1302,17 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           },
           child: Text(t('Duplicar')),
         ),
+        if (notas.length == 1)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.link, size: 18),
+            onPressed: () {
+              Clipboard.setData(
+                ClipboardData(text: '[[${notas.single.titulo}]]'),
+              );
+              _mensaje(t('Enlace copiado.'));
+            },
+            child: Text(t('Copiar enlace')),
+          ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.drive_file_move_outline, size: 18),
           onPressed: () => _moverNotas(notas),
@@ -1283,24 +1344,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           ),
         ),
       ],
-      if (c.exportacionHabilitada)
-        SubmenuButton(
-          leadingIcon: const Icon(Icons.file_download_outlined, size: 18),
-          menuChildren: [
-            for (final formato in FormatoExportacion.values)
-              MenuItemButton(
-                onPressed: _operacionArchivo
-                    ? null
-                    : () => _exportarNotas(ids, formato),
-                child: Text(
-                  formato == FormatoExportacion.markdown
-                      ? (notas.length > 1 ? 'Markdown (ZIP)' : 'Markdown')
-                      : formato.name.toUpperCase(),
-                ),
-              ),
-          ],
-          child: Text(t('Exportar a…')),
-        ),
+      if (c.exportacionHabilitada) _menuExportar(ids),
       const Divider(),
       MenuItemButton(
         leadingIcon: Icon(
@@ -1320,19 +1364,52 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     ];
   }
 
+  Widget _menuExportar(List<String> ids) => SubmenuButton(
+    leadingIcon: const Icon(Icons.file_download_outlined, size: 18),
+    menuChildren: [
+      for (final formato in FormatoExportacion.values)
+        MenuItemButton(
+          onPressed: _operacionArchivo
+              ? null
+              : () => _exportarNotas(ids, formato),
+          child: Text(
+            formato == FormatoExportacion.markdown
+                ? (ids.length > 1 ? 'Markdown (ZIP)' : 'Markdown')
+                : formato.name.toUpperCase(),
+          ),
+        ),
+    ],
+    child: Text(t('Exportar a…')),
+  );
+
   List<Widget> _accionesCarpeta(String carpeta) => [
     MenuItemButton(
       leadingIcon: const Icon(Icons.note_add_outlined, size: 18),
       onPressed: () => _crearNota(enCarpeta: carpeta),
       child: Text(t('Nueva nota')),
     ),
+    if (RutaCarpeta.esRuta(carpeta))
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.create_new_folder_outlined, size: 18),
+        onPressed: () => _crearCarpeta(dentroDe: carpeta),
+        child: Text(t('Nueva subcarpeta')),
+      ),
     ..._accionesCrear(),
     const Divider(),
+    if (c.exportacionHabilitada)
+      if (c.notasDeCarpeta(carpeta) case final notas when notas.isNotEmpty)
+        _menuExportar(notas.map((nota) => nota.id).toList()),
+    if (RutaCarpeta.esRuta(carpeta))
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.drive_file_move_outline, size: 18),
+        onPressed: () => _elegirDestinoCarpeta(carpeta),
+        child: Text(t('Mover carpeta')),
+      ),
     MenuItemButton(
       leadingIcon: const Icon(Icons.edit_outlined, size: 18),
       onPressed: () => _dialogoNombre(
         'Renombrar carpeta',
-        carpeta,
+        RutaCarpeta.nombre(carpeta),
         'Nombre de la carpeta',
         (nombre) => c.renombrarCarpeta(carpeta, nombre),
       ),
@@ -1351,10 +1428,18 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       builder: (contexto) => AlertDialog(
         title: Text(t('Eliminar carpeta')),
         content: Text(
-          t(
-            'Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.',
-            {'carpeta': carpeta},
-          ),
+          RutaCarpeta.padre(carpeta).isEmpty
+              ? t(
+                  'Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.',
+                  {'carpeta': RutaCarpeta.nombre(carpeta)},
+                )
+              : t(
+                  'Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».',
+                  {
+                    'carpeta': RutaCarpeta.nombre(carpeta),
+                    'destino': RutaCarpeta.legible(RutaCarpeta.padre(carpeta)),
+                  },
+                ),
         ),
         actions: [
           TextButton(
@@ -1409,7 +1494,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         dialogTitle: 'Importar notas Markdown',
       );
       await _importar([
-        for (final file in files) (nombre: file.name, leer: file.readAsBytes),
+        for (final file in files)
+          (nombre: file.name, carpeta: '', leer: file.readAsBytes),
       ]);
     } catch (error) {
       _mensaje('${t('No se han podido importar las notas.')} $error');
@@ -1438,19 +1524,24 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
 
   Future<void> _importar(List<ArchivoSoltado> archivos) async {
     // Leer todos los archivos antes de modificar la bóveda evita importaciones parciales.
-    final importadas = <({String titulo, String contenido})>[];
+    final importadas = <({String titulo, String carpeta, String contenido})>[];
     for (final archivo in archivos) {
       final contenido = utf8
           .decode(await archivo.leer())
           .replaceFirst(RegExp('^\uFEFF'), '');
       importadas.add((
         titulo: p.basenameWithoutExtension(archivo.nombre),
+        carpeta: archivo.carpeta,
         contenido: contenido,
       ));
     }
     if (!mounted) return;
     for (final nota in importadas) {
-      c.crearNota(titulo: nota.titulo, contenido: nota.contenido);
+      c.crearNota(
+        titulo: nota.titulo,
+        contenido: nota.contenido,
+        enCarpeta: nota.carpeta.isEmpty ? null : nota.carpeta,
+      );
     }
     if (importadas.isNotEmpty) {
       _mensaje(

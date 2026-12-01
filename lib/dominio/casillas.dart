@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:markdown/markdown.dart' as md;
 
-import 'nota.dart';
+import 'formatos_markdown.dart';
 
 /// Casillas `- [ ]` de una nota en el orden en que el renderizador las crea:
 /// las anidadas, antes que la que las contiene.
@@ -15,7 +15,7 @@ abstract final class Casillas {
   static List<bool> estados(String contenido) {
     final documento = md.Document(
       blockSyntaxes: sintaxis,
-      inlineSyntaxes: [SintaxisEnlaceInterno()],
+      inlineSyntaxes: FormatosMarkdown.enLinea,
       extensionSet: md.ExtensionSet.gitHubFlavored,
       encodeHtml: false,
     );

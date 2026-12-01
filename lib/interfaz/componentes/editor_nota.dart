@@ -16,7 +16,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/casillas.dart';
+import '../../dominio/formatos_markdown.dart';
 import '../../dominio/nota.dart';
+import '../../dominio/ruta_carpeta.dart';
+import 'apertura_rapida.dart';
+import 'dialogos_insercion.dart';
 import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
 import 'numeros_linea.dart';
@@ -26,6 +30,8 @@ import 'dialogo_adjuntos.dart';
 import 'visor_adjunto.dart';
 import 'elementos_comunes.dart';
 import '../tema_aplicacion.dart';
+
+typedef _AccionFormato = (IconData icono, String etiqueta, VoidCallback accion);
 
 class EditorNota extends StatefulWidget {
   const EditorNota({
@@ -207,54 +213,217 @@ class EstadoEditorNota extends State<EditorNota> {
     );
   }
 
-  void _formatearLineas(FormatoLinea formato, String relleno) {
+  void _formatearLineas(
+    FormatoLinea formato,
+    String relleno, {
+    int nivel = 2,
+  }) => _aplicar(
+    OperacionesMarkdown.formatearLineas(
+      _texto.value,
+      formato,
+      t(relleno),
+      nivel: nivel,
+    ),
+  );
+
+  void _encabezado(int nivel) => nivel == 0
+      ? _aplicar(OperacionesMarkdown.textoNormal(_texto.value))
+      : _formatearLineas(FormatoLinea.encabezado, 'Encabezado', nivel: nivel);
+
+  void _moverLineas(bool arriba) {
+    final valor = OperacionesMarkdown.moverLineas(_texto.value, arriba: arriba);
+    if (valor != null) _aplicar(valor);
+  }
+
+  String get _seleccionado {
+    final seleccion = _texto.selection;
+    return seleccion.isValid ? seleccion.textInside(_texto.text) : '';
+  }
+
+  Future<void> _insertarEnlace() async {
+    final id = widget.nota.id;
+    final elegido = _seleccionado.replaceAll('\n', ' ').trim();
+    final esDireccion = RegExp(r'^https?://\S+$').hasMatch(elegido);
+    final enlace = await showDialog<({String texto, String direccion})>(
+      context: context,
+      builder: (_) => DialogoEnlace(
+        texto: esDireccion ? '' : elegido,
+        direccion: esDireccion ? elegido : '',
+      ),
+    );
+    if (enlace == null || !mounted || widget.nota.id != id) return;
     _aplicar(
-      OperacionesMarkdown.formatearLineas(_texto.value, formato, t(relleno)),
+      OperacionesMarkdown.insertar(
+        _texto.value,
+        OperacionesMarkdown.enlace(enlace.texto, enlace.direccion),
+      ),
     );
   }
 
-  /// Formatos que ofrece el menú del texto, en dos grupos: los que rodean la
-  /// selección y los que actúan sobre líneas enteras.
-  List<List<(IconData, String, VoidCallback)>> get _formatos => [
-    [
-      (Icons.format_bold, 'Negrita', () => format('**', '**', 'texto')),
-      (Icons.format_italic, 'Cursiva', () => format('*', '*', 'texto')),
-      (Icons.strikethrough_s, 'Tachado', () => format('~~', '~~', 'texto')),
-      (Icons.code, 'Código', () => format('`', '`', 'código')),
-      (
-        Icons.link,
-        'Enlazar una nota',
-        () => format('[[', ']]', 'Título de la nota'),
+  /// Con texto seleccionado enlaza ese título; si no, ofrece las notas.
+  Future<void> _enlazarNota() async {
+    final id = widget.nota.id;
+    final otras = widget.controller.notasActivas
+        .where((nota) => nota.id != id)
+        .toList();
+    if (_seleccionado.isNotEmpty || otras.isEmpty) {
+      format('[[', ']]', 'Título de la nota');
+      return;
+    }
+    final elegida = await showDialog<String>(
+      context: context,
+      builder: (_) => AperturaRapida(notas: otras),
+    );
+    if (elegida == null || !mounted || widget.nota.id != id) return;
+    final titulo = widget.controller.notaPorId(elegida)?.titulo;
+    if (titulo == null) return;
+    _aplicar(OperacionesMarkdown.insertar(_texto.value, '[[$titulo]]'));
+  }
+
+  Future<void> _insertarTabla() async {
+    final id = widget.nota.id;
+    final tamano = await showDialog<({int columnas, int filas})>(
+      context: context,
+      builder: (_) => const DialogoTabla(),
+    );
+    if (tamano == null || !mounted || widget.nota.id != id) return;
+    final titulo = t('Columna');
+    _aplicar(
+      OperacionesMarkdown.insertarBloque(
+        _texto.value,
+        OperacionesMarkdown.tabla(tamano.columnas, tamano.filas, titulo),
+        // El primer título queda seleccionado para escribir encima.
+        elegir: TextRange(start: 2, end: 4 + titulo.length),
       ),
-    ],
-    [
-      (
-        Icons.title,
-        'Encabezado',
-        () => _formatearLineas(FormatoLinea.encabezado, 'Encabezado'),
+    );
+  }
+
+  void _insertarSeparador() =>
+      _aplicar(OperacionesMarkdown.insertarBloque(_texto.value, '---'));
+
+  void _bloqueCodigo() =>
+      _aplicar(OperacionesMarkdown.bloqueCodigo(_texto.value, t('código')));
+
+  void _insertarFecha({bool hora = false}) {
+    final textos = MaterialLocalizations.of(context);
+    final ahora = DateTime.now();
+    _aplicar(
+      OperacionesMarkdown.insertar(
+        _texto.value,
+        hora
+            ? textos.formatTimeOfDay(
+                TimeOfDay.fromDateTime(ahora),
+                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
+                  context,
+                ),
+              )
+            : textos.formatFullDate(ahora),
       ),
-      (
-        Icons.format_list_bulleted,
-        'Lista',
-        () => _formatearLineas(FormatoLinea.lista, 'Elemento'),
-      ),
-      (
-        Icons.format_list_numbered,
-        'Lista numerada',
-        () => _formatearLineas(FormatoLinea.listaNumerada, 'Elemento'),
-      ),
-      (
-        Icons.check_box_outlined,
-        'Tarea',
-        () => _formatearLineas(FormatoLinea.tarea, 'Tarea'),
-      ),
-      (
-        Icons.format_quote,
-        'Cita',
-        () => _formatearLineas(FormatoLinea.cita, 'Una idea para recordar'),
-      ),
-    ],
+    );
+  }
+
+  /// Formatos que rodean la selección.
+  List<_AccionFormato> get _formatosTexto => [
+    (Icons.format_bold, 'Negrita', () => format('**', '**', 'texto')),
+    (Icons.format_italic, 'Cursiva', () => format('*', '*', 'texto')),
+    (
+      Icons.format_underlined,
+      'Subrayado',
+      () => format('<u>', '</u>', 'texto'),
+    ),
+    (Icons.strikethrough_s, 'Tachado', () => format('~~', '~~', 'texto')),
+    (Icons.border_color, 'Resaltado', () => format('==', '==', 'texto')),
+    (Icons.code, 'Código', () => format('`', '`', 'código')),
   ];
+
+  /// Formatos que actúan sobre líneas enteras.
+  List<_AccionFormato> get _formatosLinea => [
+    (
+      Icons.format_list_bulleted,
+      'Lista',
+      () => _formatearLineas(FormatoLinea.lista, 'Elemento'),
+    ),
+    (
+      Icons.format_list_numbered,
+      'Lista numerada',
+      () => _formatearLineas(FormatoLinea.listaNumerada, 'Elemento'),
+    ),
+    (
+      Icons.check_box_outlined,
+      'Tarea',
+      () => _formatearLineas(FormatoLinea.tarea, 'Tarea'),
+    ),
+    (
+      Icons.format_quote,
+      'Cita',
+      () => _formatearLineas(FormatoLinea.cita, 'Una idea para recordar'),
+    ),
+    (
+      Icons.format_indent_decrease,
+      'Reducir sangría',
+      () => _aplicar(OperacionesMarkdown.quitarSangria(_texto.value)),
+    ),
+    (
+      Icons.format_indent_increase,
+      'Aumentar sangría',
+      () => _aplicar(OperacionesMarkdown.sangrar(_texto.value)),
+    ),
+  ];
+
+  List<_AccionFormato> get _inserciones => [
+    (Icons.description_outlined, 'Enlazar una nota', _enlazarNota),
+    (Icons.link, 'Enlace web', _insertarEnlace),
+    (Icons.table_chart_outlined, 'Tabla', _insertarTabla),
+    (Icons.data_object, 'Bloque de código', _bloqueCodigo),
+    (Icons.horizontal_rule, 'Línea divisoria', _insertarSeparador),
+    (Icons.attach_file, 'Imagen o archivo', abrirAdjuntos),
+  ];
+
+  static const _niveles = [1, 2, 3, 4, 5, 6];
+
+  Map<ShortcutActivator, VoidCallback> get _atajos {
+    // En macOS, Control mueve el cursor dentro del texto.
+    final apple = Theme.of(context).platform == TargetPlatform.macOS;
+    SingleActivator con(LogicalKeyboardKey tecla, {bool mayus = false}) =>
+        SingleActivator(tecla, control: !apple, meta: apple, shift: mayus);
+    return {
+      for (final (nivel, tecla) in const [
+        (0, LogicalKeyboardKey.digit0),
+        (1, LogicalKeyboardKey.digit1),
+        (2, LogicalKeyboardKey.digit2),
+        (3, LogicalKeyboardKey.digit3),
+        (4, LogicalKeyboardKey.digit4),
+        (5, LogicalKeyboardKey.digit5),
+        (6, LogicalKeyboardKey.digit6),
+      ])
+        con(tecla): () => _encabezado(nivel),
+      con(LogicalKeyboardKey.keyU): () => format('<u>', '</u>', 'texto'),
+      con(LogicalKeyboardKey.keyE): () => format('`', '`', 'código'),
+      con(LogicalKeyboardKey.keyK): _insertarEnlace,
+      con(LogicalKeyboardKey.keyK, mayus: true): _enlazarNota,
+      con(LogicalKeyboardKey.keyX, mayus: true): () =>
+          format('~~', '~~', 'texto'),
+      con(LogicalKeyboardKey.keyH, mayus: true): () =>
+          format('==', '==', 'texto'),
+      con(LogicalKeyboardKey.keyD, mayus: true): () =>
+          _aplicar(OperacionesMarkdown.duplicarLineas(_texto.value)),
+      const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
+          _moverLineas(true),
+      const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
+          _moverLineas(false),
+      const SingleActivator(LogicalKeyboardKey.tab): () =>
+          _aplicar(OperacionesMarkdown.tabular(_texto.value)),
+      const SingleActivator(LogicalKeyboardKey.tab, shift: true): () {
+        final valor = OperacionesMarkdown.quitarSangria(_texto.value);
+        // Sin sangría que quitar, el teclado puede salir del editor.
+        if (valor.text == _texto.text) {
+          _foco.previousFocus();
+        } else {
+          _aplicar(valor);
+        }
+      },
+    };
+  }
 
   Widget _menuTexto(BuildContext context, EditableTextState campo) {
     final basicas = campo.contextMenuButtonItems;
@@ -278,7 +447,13 @@ class EstadoEditorNota extends State<EditorNota> {
         anchors: campo.contextMenuAnchors,
         buttonItems: [
           ...basicas,
-          for (final (_, etiqueta, accion) in _formatos.expand((g) => g))
+          for (final (_, etiqueta, accion) in [
+            ..._formatosTexto,
+            for (final nivel in _niveles.take(3))
+              (null, 'Título $nivel', () => _encabezado(nivel)),
+            ..._formatosLinea,
+            ..._inserciones,
+          ])
             ContextMenuButtonItem(
               label: t(etiqueta),
               onPressed: () => elegir(accion),
@@ -294,19 +469,36 @@ class EstadoEditorNota extends State<EditorNota> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final grupo in _formatos)
+              for (final grupo in <List<(IconData?, String, VoidCallback)>>[
+                [
+                  for (final nivel in _niveles)
+                    (null, 'Título $nivel', () => _encabezado(nivel)),
+                ],
+                _formatosTexto,
+                _formatosLinea,
+                _inserciones,
+              ])
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    for (final (icono, etiqueta, accion) in grupo)
+                    for (final (indice, (icono, etiqueta, accion))
+                        in grupo.indexed)
                       IconButton(
                         key: ValueKey('menu-$etiqueta'),
                         tooltip: t(etiqueta),
-                        icon: Icon(icono, size: 18),
+                        icon: icono == null
+                            ? Text(
+                                'T${indice + 1}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              )
+                            : Icon(icono, size: 18),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints.tightFor(
-                          width: 38,
-                          height: 36,
+                          width: 34,
+                          height: 34,
                         ),
                         onPressed: () => elegir(accion),
                       ),
@@ -654,7 +846,7 @@ class EstadoEditorNota extends State<EditorNota> {
                                             orElse: () => c.espacios.first,
                                           ),
                                         )
-                                      : nota.carpeta,
+                                      : RutaCarpeta.legible(nota.carpeta),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -730,131 +922,7 @@ class EstadoEditorNota extends State<EditorNota> {
                 if (!widget.sinDistracciones &&
                     mode != ModoEditor.leer &&
                     !nota.eliminada)
-                  SizedBox(
-                    height: 43,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.symmetric(horizontal: 18),
-                      child: Row(
-                        children: [
-                          ValueListenableBuilder<UndoHistoryValue>(
-                            valueListenable: _historial,
-                            builder: (context, valor, _) => Row(
-                              children: [
-                                IconButton(
-                                  tooltip: t('Deshacer'),
-                                  icon: const Icon(Icons.undo, size: 18),
-                                  onPressed: valor.canUndo
-                                      ? _restaurarEdicion
-                                      : null,
-                                ),
-                                IconButton(
-                                  tooltip: t('Rehacer'),
-                                  icon: const Icon(Icons.redo, size: 18),
-                                  onPressed: valor.canRedo
-                                      ? () => _restaurarEdicion(rehacer: true)
-                                      : null,
-                                ),
-                              ],
-                            ),
-                          ),
-                          _botonFormato(
-                            Icons.format_bold,
-                            'Negrita (Ctrl/Cmd+B)',
-                            '**',
-                            '**',
-                            'texto',
-                          ),
-                          _botonFormato(
-                            Icons.format_italic,
-                            'Cursiva (Ctrl/Cmd+I)',
-                            '*',
-                            '*',
-                            'texto',
-                          ),
-                          _botonFormato(
-                            Icons.strikethrough_s,
-                            'Tachado',
-                            '~~',
-                            '~~',
-                            'texto',
-                          ),
-                          _botonLineas(
-                            Icons.title,
-                            'Encabezado',
-                            FormatoLinea.encabezado,
-                            'Encabezado',
-                          ),
-                          SizedBox(
-                            height: 18,
-                            child: VerticalDivider(width: 20),
-                          ),
-                          _botonLineas(
-                            Icons.format_list_bulleted,
-                            'Lista',
-                            FormatoLinea.lista,
-                            'Elemento',
-                          ),
-                          _botonLineas(
-                            Icons.format_list_numbered,
-                            'Lista numerada',
-                            FormatoLinea.listaNumerada,
-                            'Elemento',
-                          ),
-                          _botonLineas(
-                            Icons.check_box_outlined,
-                            'Tarea',
-                            FormatoLinea.tarea,
-                            'Tarea',
-                          ),
-                          _botonLineas(
-                            Icons.format_quote,
-                            'Cita',
-                            FormatoLinea.cita,
-                            'Una idea para recordar',
-                          ),
-                          _botonFormato(
-                            Icons.code,
-                            'Código',
-                            '`',
-                            '`',
-                            'código',
-                          ),
-                          _botonFormato(
-                            Icons.link,
-                            'Enlazar una nota',
-                            '[[',
-                            ']]',
-                            'Título de la nota',
-                          ),
-                          IconButton(
-                            tooltip: t('Insertar emoticono'),
-                            icon: const Icon(
-                              Icons.emoji_emotions_outlined,
-                              size: 18,
-                            ),
-                            onPressed: _insertarEmoticono,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          IconButton(
-                            key: const Key('alternar-numeros'),
-                            tooltip: t('Números de línea'),
-                            isSelected: c.numerosLinea,
-                            icon: Icon(
-                              Icons.tag,
-                              size: 18,
-                              color: c.numerosLinea
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
-                            onPressed: () =>
-                                c.configurar('numeros_linea', !c.numerosLinea),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _barraFormato(context, compacto),
                 Expanded(
                   child: mode == ModoEditor.dividir
                       ? Row(
@@ -908,7 +976,7 @@ class EstadoEditorNota extends State<EditorNota> {
                 ? 520.0
                 : widget.sinDistracciones
                 ? 180.0
-                : 320.0;
+                : (compacto ? 320.0 : 360.0);
             return CallbackShortcuts(
               bindings: {
                 if (_buscarVisible)
@@ -977,29 +1045,228 @@ class EstadoEditorNota extends State<EditorNota> {
     );
   }
 
-  Widget _botonFormato(
-    IconData icon,
-    String tooltip,
-    String before,
-    String after,
-    String placeholder,
-  ) => IconButton(
-    tooltip: t(tooltip),
-    icon: Icon(icon, size: 18),
-    onPressed: () => format(before, after, placeholder),
-    visualDensity: VisualDensity.compact,
+  /// En pantallas anchas ocupa las líneas que necesite, para que todo quede a
+  /// la vista; en las estrechas se desplaza con el dedo.
+  Widget _barraFormato(BuildContext context, bool compacto) {
+    final c = widget.controller;
+    final densidad = compacto ? VisualDensity.compact : null;
+    Widget boton(_AccionFormato accion, {String? atajo}) => IconButton(
+      tooltip: atajo == null ? t(accion.$2) : '${t(accion.$2)} ($atajo)',
+      icon: Icon(accion.$1, size: 18),
+      onPressed: accion.$3,
+      visualDensity: densidad,
+    );
+    const separador = SizedBox(height: 18, child: VerticalDivider(width: 11));
+    final mayus = t('Mayús');
+    final atajos = {
+      'Subrayado': 'Ctrl/Cmd+U',
+      'Tachado': 'Ctrl/Cmd+$mayus+X',
+      'Resaltado': 'Ctrl/Cmd+$mayus+H',
+      'Código': 'Ctrl/Cmd+E',
+    };
+    final botones = <Widget>[
+      ValueListenableBuilder<UndoHistoryValue>(
+        valueListenable: _historial,
+        builder: (context, valor, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: t('Deshacer'),
+              icon: const Icon(Icons.undo, size: 18),
+              visualDensity: densidad,
+              onPressed: valor.canUndo ? _restaurarEdicion : null,
+            ),
+            IconButton(
+              tooltip: t('Rehacer'),
+              icon: const Icon(Icons.redo, size: 18),
+              visualDensity: densidad,
+              onPressed: valor.canRedo
+                  ? () => _restaurarEdicion(rehacer: true)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+      separador,
+      _menuEncabezados(context),
+      for (final accion in _formatosTexto)
+        switch (accion.$2) {
+          // Sus nombres ya llevan el atajo.
+          'Negrita' => boton((accion.$1, 'Negrita (Ctrl/Cmd+B)', accion.$3)),
+          'Cursiva' => boton((accion.$1, 'Cursiva (Ctrl/Cmd+I)', accion.$3)),
+          _ => boton(accion, atajo: atajos[accion.$2]),
+        },
+      boton((
+        Icons.format_clear,
+        'Quitar formato',
+        () => _aplicar(OperacionesMarkdown.quitarFormato(_texto.value)),
+      )),
+      separador,
+      for (final accion in _formatosLinea) boton(accion),
+      separador,
+      boton(_inserciones.first),
+      boton(_inserciones[1], atajo: 'Ctrl/Cmd+K'),
+      IconButton(
+        tooltip: t('Insertar emoticono'),
+        icon: const Icon(Icons.emoji_emotions_outlined, size: 18),
+        onPressed: _insertarEmoticono,
+        visualDensity: densidad,
+      ),
+      _menuInsertar(densidad),
+      separador,
+      IconButton(
+        key: const Key('alternar-numeros'),
+        tooltip: t('Números de línea'),
+        isSelected: c.numerosLinea,
+        icon: Icon(
+          Icons.tag,
+          size: 18,
+          color: c.numerosLinea ? Theme.of(context).colorScheme.primary : null,
+        ),
+        onPressed: () => c.configurar('numeros_linea', !c.numerosLinea),
+        visualDensity: densidad,
+      ),
+    ];
+    if (!compacto) {
+      return IconButtonTheme(
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(36, 36),
+            maximumSize: const Size(36, 36),
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ).merge(IconButtonTheme.of(context).style),
+        ),
+        child: Padding(
+          key: const Key('barra-formato'),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: botones,
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      key: const Key('barra-formato'),
+      height: 43,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(children: botones),
+      ),
+    );
+  }
+
+  /// Muestra el nivel de la línea del cursor.
+  Widget _menuEncabezados(BuildContext context) => MenuAnchor(
+    consumeOutsideTap: true,
+    menuChildren: [
+      for (final nivel in [..._niveles, 0])
+        MenuItemButton(
+          key: ValueKey('encabezado-$nivel'),
+          onPressed: () => _encabezado(nivel),
+          leadingIcon: SizedBox(
+            width: 24,
+            child: nivel == 0
+                ? const Icon(Icons.notes, size: 18)
+                : Text(
+                    'T$nivel',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+          ),
+          trailingIcon: Text(
+            'Ctrl/Cmd+$nivel',
+            style: TextStyle(
+              fontSize: 11,
+              color: TemaAplicacion.tenue(context),
+            ),
+          ),
+          child: Text(
+            t(nivel == 0 ? 'Texto normal' : 'Título $nivel'),
+            style: nivel == 0
+                ? null
+                : TextStyle(
+                    fontSize: const [
+                      20.0,
+                      18.0,
+                      16.0,
+                      15.0,
+                      14.0,
+                      13.0,
+                    ][nivel - 1],
+                    fontWeight: FontWeight.w600,
+                  ),
+          ),
+        ),
+    ],
+    builder: (context, menu, _) => ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _texto,
+      builder: (context, valor, _) {
+        final nivel = OperacionesMarkdown.nivelEncabezado(valor);
+        final color = nivel == 0
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : Theme.of(context).colorScheme.primary;
+        return Tooltip(
+          message: t('Encabezado'),
+          child: TextButton(
+            key: const Key('menu-encabezados'),
+            style: TextButton.styleFrom(
+              foregroundColor: color,
+              minimumSize: const Size(48, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (nivel == 0)
+                  const Icon(Icons.title, size: 18)
+                else
+                  Text(
+                    'T$nivel',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                const Icon(Icons.arrow_drop_down, size: 18),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
   );
 
-  Widget _botonLineas(
-    IconData icono,
-    String etiqueta,
-    FormatoLinea formato,
-    String relleno,
-  ) => IconButton(
-    tooltip: t(etiqueta),
-    icon: Icon(icono, size: 18),
-    onPressed: () => _formatearLineas(formato, relleno),
-    visualDensity: VisualDensity.compact,
+  Widget _menuInsertar(VisualDensity? densidad) => MenuAnchor(
+    consumeOutsideTap: true,
+    menuChildren: [
+      for (final (icono, etiqueta, accion) in [
+        ..._inserciones.skip(2),
+        (Icons.today_outlined, 'Fecha de hoy', () => _insertarFecha()),
+        (
+          Icons.schedule_outlined,
+          'Hora actual',
+          () => _insertarFecha(hora: true),
+        ),
+      ])
+        MenuItemButton(
+          key: ValueKey('insertar-$etiqueta'),
+          leadingIcon: Icon(icono, size: 18),
+          onPressed: accion,
+          child: Text(t(etiqueta)),
+        ),
+    ],
+    builder: (context, menu, _) => IconButton(
+      key: const Key('menu-insertar'),
+      tooltip: t('Insertar'),
+      icon: const Icon(Icons.add_box_outlined, size: 18),
+      visualDensity: densidad,
+      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+    ),
   );
 
   Widget _titulo(BuildContext context) => Row(
@@ -1121,6 +1388,7 @@ class EstadoEditorNota extends State<EditorNota> {
                   // En web algunos atajos se delegan al navegador. El historial de
                   // la nota debe recibirlos también después de un reemplazo.
                   bindings: {
+                    if (!widget.nota.eliminada) ..._atajos,
                     const SingleActivator(
                       LogicalKeyboardKey.keyZ,
                       control: true,
@@ -1175,6 +1443,7 @@ class EstadoEditorNota extends State<EditorNota> {
                                 .floor()
                                 .clamp(1, 200),
                         maxLines: null,
+                        inputFormatters: const [ContinuadorListas()],
                         textAlignVertical: TextAlignVertical.top,
                         keyboardType: TextInputType.multiline,
                         autocorrect: false,
@@ -1260,6 +1529,15 @@ class EstadoEditorNota extends State<EditorNota> {
               LayoutBuilder(
                 builder: (context, limites) {
                   var casillas = 0;
+                  final hoja = _hojaLectura(theme, limites.maxWidth);
+                  final marcado = TextoMarcado({
+                    ...hoja.styles,
+                    'mark': TextStyle(
+                      backgroundColor: TemaAplicacion.resaltado(context),
+                      color: color.onSurface,
+                    ),
+                    'u': const TextStyle(decoration: TextDecoration.underline),
+                  }, _abrirEnlace);
                   return MarkdownBody(
                     data: widget.nota.contenido,
                     selectable: true,
@@ -1268,6 +1546,8 @@ class EstadoEditorNota extends State<EditorNota> {
                     extensionSet: md.ExtensionSet.gitHubFlavored,
                     blockSyntaxes: Casillas.sintaxis,
                     builders: {
+                      'mark': marcado,
+                      'u': marcado,
                       'pre': CodigoAjustado(
                         TextStyle(
                           fontFamily: 'JetBrainsMono',
@@ -1278,7 +1558,7 @@ class EstadoEditorNota extends State<EditorNota> {
                         ),
                       ),
                     },
-                    inlineSyntaxes: [SintaxisEnlaceInterno()],
+                    inlineSyntaxes: FormatosMarkdown.enLinea,
                     checkboxBuilder: (marcada) =>
                         _casilla(context, marcada, casillas++),
                     imageBuilder: (uri, titulo, alternativa) {
@@ -1319,92 +1599,7 @@ class EstadoEditorNota extends State<EditorNota> {
                       );
                     },
                     onTapLink: (label, href, title) => _abrirEnlace(href),
-                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                      // Tamaño de lectura: mayor que el de la interfaz.
-                      p: TextStyle(fontSize: 16, height: 1.7),
-                      h1: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.5,
-                        height: 1.3,
-                        color: color.onSurface,
-                      ),
-                      h2: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -.3,
-                        height: 1.35,
-                        color: color.onSurface,
-                      ),
-                      h3: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        height: 1.4,
-                        color: color.onSurface,
-                      ),
-                      // Más aire sobre un título que bajo él: pertenece a lo que sigue.
-                      h1Padding: EdgeInsets.only(top: 12, bottom: 4),
-                      h2Padding: EdgeInsets.only(top: 22, bottom: 2),
-                      h3Padding: EdgeInsets.only(top: 14),
-                      blockSpacing: 16,
-                      listBullet: TextStyle(fontSize: 16, color: color.primary),
-                      listIndent: 26,
-                      // El subrayado distingue el enlace sin depender del color.
-                      a: TextStyle(
-                        color: color.primary,
-                        decoration: TextDecoration.underline,
-                        decorationColor: color.primary.withValues(alpha: .45),
-                      ),
-                      strong: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: color.onSurface,
-                      ),
-                      code: TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 13.5,
-                        letterSpacing: 0,
-                        color: color.primary,
-                        backgroundColor: color.primary.withValues(alpha: .09),
-                      ),
-                      codeblockDecoration: BoxDecoration(
-                        color: TemaAplicacion.sidebar(context),
-                        border: Border.all(color: theme.dividerColor),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      codeblockPadding: EdgeInsets.all(16),
-                      blockquote: TextStyle(
-                        color: color.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
-                        fontSize: 16,
-                        height: 1.7,
-                      ),
-                      blockquoteDecoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(color: color.outline, width: 2),
-                        ),
-                      ),
-                      blockquotePadding: EdgeInsets.fromLTRB(18, 2, 0, 2),
-                      horizontalRuleDecoration: BoxDecoration(
-                        border: Border(
-                          top: BorderSide(color: theme.dividerColor),
-                        ),
-                      ),
-                      // Un píxel de margen evita una barra por el redondeo.
-                      tableColumnWidth: AnchoColumna(limites.maxWidth - 1),
-                      tableScrollbarThumbVisibility: true,
-                      tablePadding: const EdgeInsets.only(bottom: 10),
-                      tableBorder: TableBorder.all(color: theme.dividerColor),
-                      tableCellsPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      tableHead: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: color.onSurface,
-                      ),
-                      tableBody: TextStyle(fontSize: 14, height: 1.5),
-                    ),
+                    styleSheet: hoja,
                   );
                 },
               ),
@@ -1412,6 +1607,108 @@ class EstadoEditorNota extends State<EditorNota> {
           ),
         ),
       ),
+    );
+  }
+
+  MarkdownStyleSheet _hojaLectura(ThemeData theme, double ancho) {
+    final color = theme.colorScheme;
+    return MarkdownStyleSheet.fromTheme(theme).copyWith(
+      // Tamaño de lectura: mayor que el de la interfaz.
+      p: TextStyle(fontSize: 16, height: 1.7),
+      h1: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -.5,
+        height: 1.3,
+        color: color.onSurface,
+      ),
+      h2: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.3,
+        height: 1.35,
+        color: color.onSurface,
+      ),
+      h3: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 1.4,
+        color: color.onSurface,
+      ),
+      h4: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        height: 1.45,
+        color: color.onSurface,
+      ),
+      h5: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        height: 1.45,
+        color: color.onSurfaceVariant,
+      ),
+      h6: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: .2,
+        height: 1.45,
+        color: color.onSurfaceVariant,
+      ),
+      // Más aire sobre un título que bajo él: pertenece a lo que sigue.
+      h1Padding: EdgeInsets.only(top: 12, bottom: 4),
+      h2Padding: EdgeInsets.only(top: 22, bottom: 2),
+      h3Padding: EdgeInsets.only(top: 14),
+      h4Padding: EdgeInsets.only(top: 10),
+      h5Padding: EdgeInsets.only(top: 8),
+      h6Padding: EdgeInsets.only(top: 8),
+      blockSpacing: 16,
+      listBullet: TextStyle(fontSize: 16, color: color.primary),
+      listIndent: 26,
+      // El subrayado distingue el enlace sin depender del color.
+      a: TextStyle(
+        color: color.primary,
+        decoration: TextDecoration.underline,
+        decorationColor: color.primary.withValues(alpha: .45),
+      ),
+      strong: TextStyle(fontWeight: FontWeight.w600, color: color.onSurface),
+      code: TextStyle(
+        fontFamily: 'JetBrainsMono',
+        fontSize: 13.5,
+        letterSpacing: 0,
+        color: color.primary,
+        backgroundColor: color.primary.withValues(alpha: .09),
+      ),
+      codeblockDecoration: BoxDecoration(
+        color: TemaAplicacion.sidebar(context),
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      codeblockPadding: EdgeInsets.all(16),
+      blockquote: TextStyle(
+        color: color.onSurfaceVariant,
+        fontStyle: FontStyle.italic,
+        fontSize: 16,
+        height: 1.7,
+      ),
+      blockquoteDecoration: BoxDecoration(
+        border: Border(left: BorderSide(color: color.outline, width: 2)),
+      ),
+      blockquotePadding: EdgeInsets.fromLTRB(18, 2, 0, 2),
+      horizontalRuleDecoration: BoxDecoration(
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
+      // Un píxel de margen evita una barra por el redondeo.
+      tableColumnWidth: AnchoColumna(ancho - 1),
+      tableScrollbarThumbVisibility: true,
+      tablePadding: const EdgeInsets.only(bottom: 10),
+      tableBorder: TableBorder.all(color: theme.dividerColor),
+      tableCellsPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      tableHead: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: color.onSurface,
+      ),
+      tableBody: TextStyle(fontSize: 14, height: 1.5),
     );
   }
 

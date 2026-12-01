@@ -222,6 +222,17 @@ En el editor:
 Ctrl / Cmd + F: buscar en la nota
 Ctrl + H o Cmd + Alt + F: buscar y reemplazar
 F3 / Mayús + F3: siguiente / anterior coincidencia
+Ctrl / Cmd + 1 … 6: título T1 a T6
+Ctrl / Cmd + 0: texto normal
+Ctrl / Cmd + U: subrayado
+Ctrl / Cmd + E: código
+Ctrl / Cmd + K: enlace web
+Ctrl / Cmd + Mayús + K: enlazar una nota
+Ctrl / Cmd + Mayús + X: tachado
+Ctrl / Cmd + Mayús + H: resaltado
+Ctrl / Cmd + Mayús + D: duplicar la línea
+Alt + ↑ / Alt + ↓: mover la línea
+Tab / Mayús + Tab: aumentar / reducir la sangría
 Las listas y citas se aplican a todas las líneas seleccionadas.
 Ordena o duplica notas desde el listado. En Opciones puedes añadir los nuevos ejemplos con humor.
 
@@ -356,7 +367,6 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Principal">Principal</texto>
   <texto clave="Puedes pasar las notas, carpetas y tareas de «{espacio}» a «{principal}», o eliminar también el contenido: las notas irán a la papelera de «{principal}» y las tareas se borrarán.">Puedes pasar las notas, carpetas y tareas de «{espacio}» a «{principal}», o eliminar también el contenido: las notas irán a la papelera de «{principal}» y las tareas se borrarán.</texto>
   <texto clave="Renombrar espacio">Renombrar espacio</texto>
-  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.">Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.</texto>
   <texto clave="Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.">Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.</texto>
   <texto clave="Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.">Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.</texto>
   <texto clave="Sin carpeta">Sin carpeta</texto>
@@ -492,4 +502,40 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Musgo">Musgo</texto>
   <texto clave="Sobrio">Sobrio</texto>
   <texto clave="Sin color">Sin color</texto>
+  <texto clave="Nueva subcarpeta">Nueva subcarpeta</texto>
+  <texto clave="Mover carpeta">Mover carpeta</texto>
+  <texto clave="Raíz">Raíz</texto>
+  <texto clave="El nombre no puede contener «/».">El nombre no puede contener «/».</texto>
+  <texto clave="Una carpeta no se puede mover dentro de sí misma.">Una carpeta no se puede mover dentro de sí misma.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».</texto>
+  <texto clave="Copiar enlace">Copiar enlace</texto>
+  <texto clave="Enlace copiado.">Enlace copiado.</texto>
+  <texto clave="Subrayado">Subrayado</texto>
+  <texto clave="Resaltado">Resaltado</texto>
+  <texto clave="Quitar formato">Quitar formato</texto>
+  <texto clave="Reducir sangría">Reducir sangría</texto>
+  <texto clave="Aumentar sangría">Aumentar sangría</texto>
+  <texto clave="Enlace web">Enlace web</texto>
+  <texto clave="Dirección">Dirección</texto>
+  <texto clave="Texto del enlace">Texto del enlace</texto>
+  <texto clave="Escribe una dirección válida.">Escribe una dirección válida.</texto>
+  <texto clave="Insertar">Insertar</texto>
+  <texto clave="Tabla">Tabla</texto>
+  <texto clave="Columna">Columna</texto>
+  <texto clave="Columnas">Columnas</texto>
+  <texto clave="Filas">Filas</texto>
+  <texto clave="Bloque de código">Bloque de código</texto>
+  <texto clave="Línea divisoria">Línea divisoria</texto>
+  <texto clave="Imagen o archivo">Imagen o archivo</texto>
+  <texto clave="Fecha de hoy">Fecha de hoy</texto>
+  <texto clave="Hora actual">Hora actual</texto>
+  <texto clave="Texto normal">Texto normal</texto>
+  <texto clave="Mayús">Mayús</texto>
+  <texto clave="Título 1">Título 1</texto>
+  <texto clave="Título 2">Título 2</texto>
+  <texto clave="Título 3">Título 3</texto>
+  <texto clave="Título 4">Título 4</texto>
+  <texto clave="Título 5">Título 5</texto>
+  <texto clave="Título 6">Título 6</texto>
 </idioma>

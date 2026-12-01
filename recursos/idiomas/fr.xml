@@ -222,6 +222,17 @@ Dans l’éditeur :
 Ctrl / Cmd + F : rechercher dans la note
 Ctrl + H ou Cmd + Alt + F : rechercher et remplacer
 F3 / Maj + F3 : résultat suivant / précédent
+Ctrl / Cmd + 1 … 6 : titre 1 à 6
+Ctrl / Cmd + 0 : texte normal
+Ctrl / Cmd + U : souligné
+Ctrl / Cmd + E : code
+Ctrl / Cmd + K : lien web
+Ctrl / Cmd + Maj + K : lier une note
+Ctrl / Cmd + Maj + X : barré
+Ctrl / Cmd + Maj + H : surligné
+Ctrl / Cmd + Maj + D : dupliquer la ligne
+Alt + ↑ / Alt + ↓ : déplacer la ligne
+Tab / Maj + Tab : augmenter / diminuer le retrait
 Les listes et citations s’appliquent à toutes les lignes sélectionnées.
 Triez ou dupliquez les notes depuis la liste. Ajoutez les nouveaux exemples humoristiques dans Options.
 
@@ -356,7 +367,6 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Principal">Principal</texto>
   <texto clave="Puedes pasar las notas, carpetas y tareas de «{espacio}» a «{principal}», o eliminar también el contenido: las notas irán a la papelera de «{principal}» y las tareas se borrarán.">Vous pouvez déplacer les notes, dossiers et tâches de « {espacio} » vers « {principal} », ou supprimer aussi le contenu : les notes iront dans la corbeille de « {principal} » et les tâches seront supprimées.</texto>
   <texto clave="Renombrar espacio">Renommer l’espace</texto>
-  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.">Le dossier « {carpeta} » sera supprimé. Ses notes seront conservées, sans dossier.</texto>
   <texto clave="Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.">« {titulo} » et son historique seront supprimés. Cette action est irréversible et, si vous synchronisez, la note disparaîtra aussi de vos autres appareils.</texto>
   <texto clave="Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.">{cantidad} notes et leur historique seront supprimés. Cette action est irréversible et, si vous synchronisez, elles disparaîtront aussi de vos autres appareils.</texto>
   <texto clave="Sin carpeta">Sans dossier</texto>
@@ -492,4 +502,40 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Musgo">Mousse</texto>
   <texto clave="Sobrio">Sobre</texto>
   <texto clave="Sin color">Sans couleur</texto>
+  <texto clave="Nueva subcarpeta">Nouveau sous-dossier</texto>
+  <texto clave="Mover carpeta">Déplacer le dossier</texto>
+  <texto clave="Raíz">Racine</texto>
+  <texto clave="El nombre no puede contener «/».">Le nom ne peut pas contenir « / ».</texto>
+  <texto clave="Una carpeta no se puede mover dentro de sí misma.">Un dossier ne peut pas être déplacé dans lui-même.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">Le dossier « {carpeta} » sera supprimé. Ses notes et sous-dossiers seront conservés hors de celui-ci.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">Le dossier « {carpeta} » sera supprimé. Ses notes et sous-dossiers passeront dans « {destino} ».</texto>
+  <texto clave="Copiar enlace">Copier le lien</texto>
+  <texto clave="Enlace copiado.">Lien copié.</texto>
+  <texto clave="Subrayado">Souligné</texto>
+  <texto clave="Resaltado">Surligné</texto>
+  <texto clave="Quitar formato">Effacer la mise en forme</texto>
+  <texto clave="Reducir sangría">Diminuer le retrait</texto>
+  <texto clave="Aumentar sangría">Augmenter le retrait</texto>
+  <texto clave="Enlace web">Lien web</texto>
+  <texto clave="Dirección">Adresse</texto>
+  <texto clave="Texto del enlace">Texte du lien</texto>
+  <texto clave="Escribe una dirección válida.">Saisissez une adresse valide.</texto>
+  <texto clave="Insertar">Insérer</texto>
+  <texto clave="Tabla">Tableau</texto>
+  <texto clave="Columna">Colonne</texto>
+  <texto clave="Columnas">Colonnes</texto>
+  <texto clave="Filas">Lignes</texto>
+  <texto clave="Bloque de código">Bloc de code</texto>
+  <texto clave="Línea divisoria">Ligne de séparation</texto>
+  <texto clave="Imagen o archivo">Image ou fichier</texto>
+  <texto clave="Fecha de hoy">Date du jour</texto>
+  <texto clave="Hora actual">Heure actuelle</texto>
+  <texto clave="Texto normal">Texte normal</texto>
+  <texto clave="Mayús">Maj</texto>
+  <texto clave="Título 1">Titre 1</texto>
+  <texto clave="Título 2">Titre 2</texto>
+  <texto clave="Título 3">Titre 3</texto>
+  <texto clave="Título 4">Titre 4</texto>
+  <texto clave="Título 5">Titre 5</texto>
+  <texto clave="Título 6">Titre 6</texto>
 </idioma>

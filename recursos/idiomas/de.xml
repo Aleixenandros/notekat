@@ -222,6 +222,17 @@ Im Editor:
 Strg / Cmd + F: in der Notiz suchen
 Strg + H oder Cmd + Alt + F: suchen und ersetzen
 F3 / Umschalt + F3: nächster / vorheriger Treffer
+Strg / Cmd + 1 … 6: Überschrift 1 bis 6
+Strg / Cmd + 0: normaler Text
+Strg / Cmd + U: unterstrichen
+Strg / Cmd + E: Code
+Strg / Cmd + K: Weblink
+Strg / Cmd + Umschalt + K: Notiz verknüpfen
+Strg / Cmd + Umschalt + X: durchgestrichen
+Strg / Cmd + Umschalt + H: hervorgehoben
+Strg / Cmd + Umschalt + D: Zeile duplizieren
+Alt + ↑ / Alt + ↓: Zeile verschieben
+Tab / Umschalt + Tab: Einzug vergrößern / verkleinern
 Listen und Zitate gelten für alle ausgewählten Zeilen.
 Sortiere oder dupliziere Notizen in der Liste. Füge die neuen humorvollen Beispiele in den Einstellungen hinzu.
 
@@ -356,7 +367,6 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Principal">Hauptbereich</texto>
   <texto clave="Puedes pasar las notas, carpetas y tareas de «{espacio}» a «{principal}», o eliminar también el contenido: las notas irán a la papelera de «{principal}» y las tareas se borrarán.">Du kannst Notizen, Ordner und Aufgaben aus „{espacio}“ nach „{principal}“ verschieben oder auch den Inhalt löschen: Notizen kommen in den Papierkorb von „{principal}“, Aufgaben werden gelöscht.</texto>
   <texto clave="Renombrar espacio">Bereich umbenennen</texto>
-  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.">Der Ordner „{carpeta}“ wird gelöscht. Seine Notizen bleiben ohne Ordner erhalten.</texto>
   <texto clave="Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.">„{titulo}“ und der Verlauf werden gelöscht. Dies kann nicht rückgängig gemacht werden; bei Synchronisierung verschwindet die Notiz auch von deinen anderen Geräten.</texto>
   <texto clave="Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.">{cantidad} Notizen und ihr Verlauf werden gelöscht. Dies kann nicht rückgängig gemacht werden; bei Synchronisierung verschwinden sie auch von deinen anderen Geräten.</texto>
   <texto clave="Sin carpeta">Ohne Ordner</texto>
@@ -492,4 +502,40 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Musgo">Moos</texto>
   <texto clave="Sobrio">Dezent</texto>
   <texto clave="Sin color">Ohne Farbe</texto>
+  <texto clave="Nueva subcarpeta">Neuer Unterordner</texto>
+  <texto clave="Mover carpeta">Ordner verschieben</texto>
+  <texto clave="Raíz">Stammebene</texto>
+  <texto clave="El nombre no puede contener «/».">Der Name darf kein „/“ enthalten.</texto>
+  <texto clave="Una carpeta no se puede mover dentro de sí misma.">Ein Ordner kann nicht in sich selbst verschoben werden.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">Der Ordner „{carpeta}“ wird gelöscht. Seine Notizen und Unterordner bleiben außerhalb davon erhalten.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">Der Ordner „{carpeta}“ wird gelöscht. Seine Notizen und Unterordner werden nach „{destino}“ verschoben.</texto>
+  <texto clave="Copiar enlace">Link kopieren</texto>
+  <texto clave="Enlace copiado.">Link kopiert.</texto>
+  <texto clave="Subrayado">Unterstrichen</texto>
+  <texto clave="Resaltado">Hervorgehoben</texto>
+  <texto clave="Quitar formato">Formatierung entfernen</texto>
+  <texto clave="Reducir sangría">Einzug verkleinern</texto>
+  <texto clave="Aumentar sangría">Einzug vergrößern</texto>
+  <texto clave="Enlace web">Weblink</texto>
+  <texto clave="Dirección">Adresse</texto>
+  <texto clave="Texto del enlace">Linktext</texto>
+  <texto clave="Escribe una dirección válida.">Gib eine gültige Adresse ein.</texto>
+  <texto clave="Insertar">Einfügen</texto>
+  <texto clave="Tabla">Tabelle</texto>
+  <texto clave="Columna">Spalte</texto>
+  <texto clave="Columnas">Spalten</texto>
+  <texto clave="Filas">Zeilen</texto>
+  <texto clave="Bloque de código">Codeblock</texto>
+  <texto clave="Línea divisoria">Trennlinie</texto>
+  <texto clave="Imagen o archivo">Bild oder Datei</texto>
+  <texto clave="Fecha de hoy">Heutiges Datum</texto>
+  <texto clave="Hora actual">Aktuelle Uhrzeit</texto>
+  <texto clave="Texto normal">Normaler Text</texto>
+  <texto clave="Mayús">Umschalt</texto>
+  <texto clave="Título 1">Überschrift 1</texto>
+  <texto clave="Título 2">Überschrift 2</texto>
+  <texto clave="Título 3">Überschrift 3</texto>
+  <texto clave="Título 4">Überschrift 4</texto>
+  <texto clave="Título 5">Überschrift 5</texto>
+  <texto clave="Título 6">Überschrift 6</texto>
 </idioma>

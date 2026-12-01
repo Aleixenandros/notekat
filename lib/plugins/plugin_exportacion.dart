@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
 import 'package:xml/xml.dart';
 
+import '../dominio/formatos_markdown.dart';
 import '../dominio/nota.dart';
 import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
@@ -152,7 +153,7 @@ class PluginExportacion extends PluginNotekat {
 
   List<md.Node> _analizar(String contenido) => md.Document(
     extensionSet: md.ExtensionSet.gitHubFlavored,
-    inlineSyntaxes: [SintaxisEnlaceInterno()],
+    inlineSyntaxes: FormatosMarkdown.enLinea,
     encodeHtml: false,
   ).parseLines(const LineSplitter().convert(contenido));
 
@@ -185,6 +186,8 @@ class PluginExportacion extends PluginNotekat {
       'strong',
       'em',
       'del',
+      'mark',
+      'u',
       'blockquote',
       'ul',
       'ol',

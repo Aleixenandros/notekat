@@ -5,6 +5,7 @@ import '../../idiomas/gestor_idiomas.dart';
 import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,10 +17,16 @@ import 'selector_espacio.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/nota.dart';
+import '../../dominio/ruta_carpeta.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../tema_aplicacion.dart';
 
-typedef ArchivoSoltado = ({String nombre, Future<Uint8List> Function() leer});
+/// [carpeta] es su sitio dentro de la carpeta soltada; vacía si va suelto.
+typedef ArchivoSoltado = ({
+  String nombre,
+  String carpeta,
+  Future<Uint8List> Function() leer,
+});
 
 class PanelBoveda extends StatefulWidget {
   const PanelBoveda({
@@ -34,6 +41,7 @@ class PanelBoveda extends StatefulWidget {
     required this.accionesNotas,
     required this.accionesCarpeta,
     required this.accionesColumna,
+    required this.alMoverCarpeta,
     required this.alVaciarPapelera,
     required this.sincronizacion,
     required this.alAbrirOpciones,
@@ -54,6 +62,7 @@ class PanelBoveda extends StatefulWidget {
 
   /// Acciones del botón derecho fuera de las filas.
   final List<Widget> accionesColumna;
+  final void Function(String carpeta, String destino) alMoverCarpeta;
   final VoidCallback alVaciarPapelera;
   final GestorSincronizacion sincronizacion;
   final ValueChanged<String> alAbrirOpciones;
@@ -104,9 +113,14 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     final archivos = <ArchivoSoltado>[];
     final marcadores = <Uint8List>[];
     var descartados = 0;
-    void anadir(DropItem elemento) {
+    void anadir(DropItem elemento, String carpeta) {
       if (elemento is DropItemDirectory) {
-        elemento.children.forEach(anadir);
+        // Las carpetas soltadas se conservan, salvo las ocultas.
+        if (elemento.name.startsWith('.')) return;
+        final ruta = RutaCarpeta.normalizar('$carpeta/${elemento.name}');
+        for (final hijo in elemento.children) {
+          anadir(hijo, ruta);
+        }
         return;
       }
       if (!_importables.contains(elemento.name.split('.').last.toLowerCase())) {
@@ -115,10 +129,16 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
       }
       final marcador = elemento.extraAppleBookmark;
       if (marcador != null && marcador.isNotEmpty) marcadores.add(marcador);
-      archivos.add((nombre: elemento.name, leer: elemento.readAsBytes));
+      archivos.add((
+        nombre: elemento.name,
+        carpeta: carpeta,
+        leer: elemento.readAsBytes,
+      ));
     }
 
-    detalles.files.forEach(anadir);
+    for (final elemento in detalles.files) {
+      anadir(elemento, '');
+    }
     // En macOS, el acceso a lo soltado se abre y se cierra expresamente.
     for (final marcador in marcadores) {
       await DesktopDrop.instance.startAccessingSecurityScopedResource(
@@ -262,7 +282,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
             ),
             if (_carpetasAbiertas)
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 120),
+                constraints: const BoxConstraints(maxHeight: 160),
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
@@ -270,25 +290,29 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                         MenuContextual(
                           key: ValueKey('carpeta-$carpeta'),
                           descripcion: t('Acciones de {titulo}', {
-                            'titulo': carpeta,
+                            'titulo': RutaCarpeta.legible(carpeta),
                           }),
                           acciones: widget.accionesCarpeta(carpeta),
-                          construir: (boton) => RevelarAlPasar(
-                            construir: (context, visible) => _navegacion(
-                              context,
-                              Icons.folder_outlined,
-                              carpeta,
-                              c.carpeta == carpeta,
-                              () => c.cambiarFiltro(
-                                FiltroNotas.todas,
-                                enCarpeta: carpeta,
-                              ),
-                              compacto: true,
-                              adicional: Opacity(
-                                opacity: visible || c.carpeta == carpeta
-                                    ? 1
-                                    : 0,
-                                child: boton,
+                          construir: (boton) => _destino(
+                            carpeta,
+                            RevelarAlPasar(
+                              construir: (context, visible) => _navegacion(
+                                context,
+                                Icons.folder_outlined,
+                                RutaCarpeta.nombre(carpeta),
+                                c.carpeta == carpeta,
+                                () => c.cambiarFiltro(
+                                  FiltroNotas.todas,
+                                  enCarpeta: carpeta,
+                                ),
+                                compacto: true,
+                                sangria: _sangria(RutaCarpeta.nivel(carpeta)),
+                                adicional: Opacity(
+                                  opacity: visible || c.carpeta == carpeta
+                                      ? 1
+                                      : 0,
+                                  child: boton,
+                                ),
                               ),
                             ),
                           ),
@@ -299,106 +323,116 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
               ),
           ],
           Divider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                if (seleccionando) ...[
-                  IconButton(
-                    tooltip: t('Seleccionar todas'),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.select_all, size: 18),
-                    onPressed: c.marcarTodasVisibles,
-                  ),
-                  Expanded(
-                    child: Text(
-                      t('{cantidad} seleccionadas', {
-                        'cantidad': marcadas.length,
-                      }),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontFeatures: TemaAplicacion.cifrasTabulares,
-                      ),
-                    ),
-                  ),
-                  if (marcadas.isNotEmpty)
-                    MenuContextual(
-                      descripcion: t('Acciones de la selección'),
-                      acciones: widget.accionesNotas(marcadas),
-                    ),
-                ] else ...[
-                  Expanded(
-                    child: Text(
-                      c.busqueda.isNotEmpty
-                          ? t('RESULTADOS')
-                          : c.tag != null
-                          ? '#${c.tag}'
-                          : c.carpeta ??
-                                t(
-                                  c.filtro == FiltroNotas.papelera
-                                      ? 'PAPELERA'
-                                      : 'NOTAS',
-                                ),
-                      overflow: TextOverflow.ellipsis,
-                      style: TemaAplicacion.etiquetaSeccion(context),
-                    ),
-                  ),
-                  Text(
-                    '${visibles.length}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFeatures: TemaAplicacion.cifrasTabulares,
-                      color: TemaAplicacion.tenue(context),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  // En el árbol, las carpetas se crean junto a sus notas.
-                  if (c.filtro == FiltroNotas.papelera)
+          _destino(
+            '',
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  if (seleccionando) ...[
                     IconButton(
-                      tooltip: t('Vaciar papelera'),
+                      tooltip: t('Seleccionar todas'),
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                      onPressed: visibles.isEmpty
-                          ? null
-                          : widget.alVaciarPapelera,
-                    )
-                  else if (c.listadoEnArbol)
-                    _botonNuevaCarpeta(),
-                ],
-                PopupMenuButton<OrdenNotas>(
-                  tooltip: t('Ordenar notas'),
-                  icon: const Icon(Icons.sort, size: 18),
-                  initialValue: c.ordenNotas,
-                  onSelected: c.cambiarOrdenNotas,
-                  itemBuilder: (_) => [
-                    for (final entrada in {
-                      OrdenNotas.modificadas: 'Última modificación',
-                      OrdenNotas.creadas: 'Creación más reciente',
-                      OrdenNotas.tituloAscendente: 'Título: A–Z',
-                      OrdenNotas.tituloDescendente: 'Título: Z–A',
-                    }.entries)
-                      CheckedPopupMenuItem(
-                        value: entrada.key,
-                        checked: c.ordenNotas == entrada.key,
-                        child: Text(t(entrada.value)),
+                      icon: const Icon(Icons.select_all, size: 18),
+                      onPressed: c.marcarTodasVisibles,
+                    ),
+                    Expanded(
+                      child: Text(
+                        t('{cantidad} seleccionadas', {
+                          'cantidad': marcadas.length,
+                        }),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontFeatures: TemaAplicacion.cifrasTabulares,
+                        ),
                       ),
+                    ),
+                    if (marcadas.isNotEmpty)
+                      MenuContextual(
+                        descripcion: t('Acciones de la selección'),
+                        acciones: widget.accionesNotas(marcadas),
+                      ),
+                  ] else ...[
+                    Expanded(
+                      child: Text(
+                        c.busqueda.isNotEmpty
+                            ? t('RESULTADOS')
+                            : c.tag != null
+                            ? '#${c.tag}'
+                            : (c.carpeta == null
+                                      ? null
+                                      : RutaCarpeta.legible(c.carpeta!)) ??
+                                  t(
+                                    c.filtro == FiltroNotas.papelera
+                                        ? 'PAPELERA'
+                                        : 'NOTAS',
+                                  ),
+                        overflow: TextOverflow.ellipsis,
+                        style: TemaAplicacion.etiquetaSeccion(context),
+                      ),
+                    ),
+                    Text(
+                      '${visibles.length}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontFeatures: TemaAplicacion.cifrasTabulares,
+                        color: TemaAplicacion.tenue(context),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // En el árbol, las carpetas se crean junto a sus notas.
+                    if (c.filtro == FiltroNotas.papelera)
+                      IconButton(
+                        tooltip: t('Vaciar papelera'),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(
+                          Icons.delete_forever_outlined,
+                          size: 18,
+                        ),
+                        onPressed: visibles.isEmpty
+                            ? null
+                            : widget.alVaciarPapelera,
+                      )
+                    else if (c.listadoEnArbol)
+                      _botonNuevaCarpeta(),
                   ],
-                ),
-                IconButton(
-                  tooltip: t(
-                    seleccionando ? 'Cancelar selección' : 'Seleccionar notas',
+                  PopupMenuButton<OrdenNotas>(
+                    tooltip: t('Ordenar notas'),
+                    icon: const Icon(Icons.sort, size: 18),
+                    initialValue: c.ordenNotas,
+                    onSelected: c.cambiarOrdenNotas,
+                    itemBuilder: (_) => [
+                      for (final entrada in {
+                        OrdenNotas.modificadas: 'Última modificación',
+                        OrdenNotas.creadas: 'Creación más reciente',
+                        OrdenNotas.tituloAscendente: 'Título: A–Z',
+                        OrdenNotas.tituloDescendente: 'Título: Z–A',
+                      }.entries)
+                        CheckedPopupMenuItem(
+                          value: entrada.key,
+                          checked: c.ordenNotas == entrada.key,
+                          child: Text(t(entrada.value)),
+                        ),
+                    ],
                   ),
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    seleccionando ? Icons.close : Icons.checklist,
-                    size: 18,
+                  IconButton(
+                    tooltip: t(
+                      seleccionando
+                          ? 'Cancelar selección'
+                          : 'Seleccionar notas',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      seleccionando ? Icons.close : Icons.checklist,
+                      size: 18,
+                    ),
+                    onPressed: () {
+                      setState(() => _modoSeleccion = !seleccionando);
+                      if (seleccionando) c.limpiarSeleccion();
+                    },
                   ),
-                  onPressed: () {
-                    setState(() => _modoSeleccion = !seleccionando);
-                    if (seleccionando) c.limpiarSeleccion();
-                  },
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -486,7 +520,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         (_buscadorVisible ? 350.0 : 302.0) +
         (widget.mostrarCabecera ? 48 : 0) +
         (c.etiquetas.isEmpty ? 0 : (_etiquetasAbiertas ? 76 : 38)) +
-        (c.listadoEnArbol ? 0 : (_carpetasAbiertas ? 160 : 40));
+        (c.listadoEnArbol ? 0 : (_carpetasAbiertas ? 200 : 40));
     final primario = theme.colorScheme.primary;
     return DropTarget(
       onDragEntered: (_) => setState(() => _soltando = true),
@@ -656,116 +690,192 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         itemBuilder: (context, indice) => fila(visibles[indice]),
       );
     }
-    final carpetas = c.carpetas;
-    if (visibles.isEmpty && carpetas.isEmpty) return vacio;
+    final entradas = c.arbol;
+    if (entradas.isEmpty) return vacio;
     final plegadas = c.carpetasPlegadas;
-    final porCarpeta = <String, List<Nota>>{};
-    for (final nota in visibles) {
-      (porCarpeta[nota.carpeta] ??= []).add(nota);
-    }
-    // Cada entrada es una carpeta o una nota con su sangría.
-    final entradas = <(String?, Nota?)>[
-      for (final carpeta in carpetas) ...[
-        (carpeta, null),
-        if (!plegadas.contains(carpeta))
-          for (final nota in porCarpeta[carpeta] ?? const <Nota>[])
-            (carpeta, nota),
-      ],
-      for (final nota in porCarpeta[''] ?? const <Nota>[]) (null, nota),
-    ];
     return ListView.builder(
       key: const Key('arbol-notas'),
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
       itemCount: entradas.length,
       itemBuilder: (context, indice) {
-        final (carpeta, nota) = entradas[indice];
+        final (:carpeta, :nota, :nivel, :cantidad) = entradas[indice];
         if (nota != null) {
-          return fila(nota, arbol: true, sangria: carpeta == null ? 0 : 20);
+          return fila(nota, arbol: true, sangria: _sangria(nivel));
         }
         return _filaCarpeta(
           context,
           carpeta!,
           abierta: !plegadas.contains(carpeta),
-          cantidad: porCarpeta[carpeta]?.length ?? 0,
+          cantidad: cantidad,
+          sangria: _sangria(nivel),
         );
       },
     );
   }
+
+  /// A partir de cierta profundidad el nombre no cabría en la columna.
+  double _sangria(int nivel) => 16.0 * math.min(nivel, 6);
+
+  /// Se arrastra con el ratón; en pantallas táctiles el gesto desplaza la
+  /// lista, y para mover está el menú.
+  bool get _arrastrable => switch (defaultTargetPlatform) {
+    TargetPlatform.linux ||
+    TargetPlatform.windows ||
+    TargetPlatform.macOS => true,
+    _ => false,
+  };
+
+  Widget _arrastrar(Object datos, String texto, Widget hijo) => !_arrastrable
+      ? hijo
+      : Draggable<Object>(
+          data: datos,
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          feedback: Material(
+            elevation: 3,
+            borderRadius: BorderRadius.circular(7),
+            color: Theme.of(context).colorScheme.surface,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: hijo,
+        );
+
+  /// Recibe notas o carpetas arrastradas; vacía es la raíz.
+  Widget _destino(String carpeta, Widget hijo) => DragTarget<Object>(
+    onWillAcceptWithDetails: (detalles) => switch (detalles.data) {
+      final List<Nota> notas => notas.any((n) => n.carpeta != carpeta),
+      final String origen =>
+        !RutaCarpeta.contiene(origen, carpeta) &&
+            RutaCarpeta.padre(origen) != carpeta,
+      _ => false,
+    },
+    onAcceptWithDetails: (detalles) {
+      switch (detalles.data) {
+        case final List<Nota> notas:
+          widget.controller.moverNotas(notas.map((n) => n.id), carpeta);
+          if (carpeta.isNotEmpty) widget.controller.desplegarCarpeta(carpeta);
+        case final String origen:
+          widget.alMoverCarpeta(origen, carpeta);
+      }
+    },
+    builder: (context, candidatos, _) => DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(7),
+        border: candidatos.isEmpty
+            ? null
+            : Border.all(
+                color: Theme.of(context).colorScheme.primary,
+                width: 1.5,
+              ),
+      ),
+      child: hijo,
+    ),
+  );
 
   Widget _filaCarpeta(
     BuildContext context,
     String carpeta, {
     required bool abierta,
     required int cantidad,
+    required double sangria,
   }) {
     final tema = Theme.of(context);
     return MenuContextual(
       key: ValueKey('carpeta-$carpeta'),
       compacto: true,
-      descripcion: t('Acciones de {titulo}', {'titulo': carpeta}),
+      descripcion: t('Acciones de {titulo}', {
+        'titulo': RutaCarpeta.legible(carpeta),
+      }),
       acciones: widget.accionesCarpeta(carpeta),
-      construir: (boton) => RevelarAlPasar(
-        construir: (context, visible) => Padding(
-          padding: const EdgeInsets.only(bottom: 1),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(7),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(7),
-              onTap: () => widget.controller.alternarCarpeta(carpeta),
-              child: Semantics(
-                expanded: abierta,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 2, 2, 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                        abierta ? Icons.expand_more : Icons.chevron_right,
-                        size: 16,
-                        color: TemaAplicacion.tenue(context),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        abierta
-                            ? Icons.folder_open_outlined
-                            : Icons.folder_outlined,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          carpeta,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: tema.colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      // El recuento cede su sitio a las acciones de la fila.
-                      Stack(
-                        alignment: AlignmentDirectional.centerEnd,
+      construir: (boton) => _destino(
+        carpeta,
+        _arrastrar(
+          carpeta,
+          RutaCarpeta.nombre(carpeta),
+          RevelarAlPasar(
+            construir: (context, visible) => Padding(
+              padding: const EdgeInsets.only(bottom: 1),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(7),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(7),
+                  onTap: () => widget.controller.alternarCarpeta(carpeta),
+                  child: Semantics(
+                    expanded: abierta,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(6 + sangria, 2, 2, 2),
+                      child: Row(
                         children: [
-                          Opacity(
-                            opacity: visible ? 0 : 1,
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(end: 8),
-                              child: Text(
-                                '$cantidad',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontFeatures: TemaAplicacion.cifrasTabulares,
-                                  color: TemaAplicacion.tenue(context),
-                                ),
+                          Icon(
+                            abierta ? Icons.expand_more : Icons.chevron_right,
+                            size: 16,
+                            color: TemaAplicacion.tenue(context),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            abierta
+                                ? Icons.folder_open_outlined
+                                : Icons.folder_outlined,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              RutaCarpeta.nombre(carpeta),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: tema.colorScheme.onSurface,
                               ),
                             ),
                           ),
-                          Opacity(opacity: visible ? 1 : 0, child: boton),
+                          // El recuento cede su sitio a las acciones de la fila.
+                          Stack(
+                            alignment: AlignmentDirectional.centerEnd,
+                            children: [
+                              Opacity(
+                                opacity: visible ? 0 : 1,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 8,
+                                  ),
+                                  child: Text(
+                                    '$cantidad',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontFeatures:
+                                          TemaAplicacion.cifrasTabulares,
+                                      color: TemaAplicacion.tenue(context),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Opacity(opacity: visible ? 1 : 0, child: boton),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -808,102 +918,108 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
       compacto: arbol,
       descripcion: t('Acciones de {titulo}', {'titulo': nota.titulo}),
       acciones: widget.accionesNotas(marcada ? marcadas : [nota]),
-      construir: (boton) => RevelarAlPasar(
-        construir: (context, visible) => Padding(
-          padding: EdgeInsets.only(bottom: arbol ? 1 : 2),
-          child: Material(
-            color: (selected || marcada)
-                ? tema.colorScheme.primary.withValues(alpha: .12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(arbol ? 7 : 8),
-            child: InkWell(
+      construir: (boton) => _arrastrar(
+        marcada ? marcadas : [nota],
+        marcada && marcadas.length > 1
+            ? t('{cantidad} notas seleccionadas', {'cantidad': marcadas.length})
+            : nota.titulo,
+        RevelarAlPasar(
+          construir: (context, visible) => Padding(
+            padding: EdgeInsets.only(bottom: arbol ? 1 : 2),
+            child: Material(
+              color: (selected || marcada)
+                  ? tema.colorScheme.primary.withValues(alpha: .12)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(arbol ? 7 : 8),
-              onTap: () {
-                final teclado = HardwareKeyboard.instance;
-                if (_modoSeleccion ||
-                    teclado.isControlPressed ||
-                    teclado.isMetaPressed ||
-                    teclado.isShiftPressed) {
-                  c.marcarNota(
-                    nota.id,
-                    rango: teclado.isShiftPressed,
-                    acumular:
-                        !teclado.isShiftPressed ||
-                        teclado.isControlPressed ||
-                        teclado.isMetaPressed,
-                  );
-                } else {
-                  c.limpiarSeleccion();
-                  widget.alSeleccionar(nota);
-                }
-              },
-              child: Padding(
-                padding: arbol
-                    ? EdgeInsets.fromLTRB(26 + sangria, 2, 2, 2)
-                    : const EdgeInsets.fromLTRB(10, 7, 4, 7),
-                child: Row(
-                  crossAxisAlignment: arbol
-                      ? CrossAxisAlignment.center
-                      : CrossAxisAlignment.start,
-                  children: [
-                    if (seleccionando)
-                      SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Checkbox(
-                          value: marcada,
-                          semanticLabel: t('Seleccionar {titulo}', {
-                            'titulo': nota.titulo,
-                          }),
-                          onChanged: (_) => c.marcarNota(nota.id),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(arbol ? 7 : 8),
+                onTap: () {
+                  final teclado = HardwareKeyboard.instance;
+                  if (_modoSeleccion ||
+                      teclado.isControlPressed ||
+                      teclado.isMetaPressed ||
+                      teclado.isShiftPressed) {
+                    c.marcarNota(
+                      nota.id,
+                      rango: teclado.isShiftPressed,
+                      acumular:
+                          !teclado.isShiftPressed ||
+                          teclado.isControlPressed ||
+                          teclado.isMetaPressed,
+                    );
+                  } else {
+                    c.limpiarSeleccion();
+                    widget.alSeleccionar(nota);
+                  }
+                },
+                child: Padding(
+                  padding: arbol
+                      ? EdgeInsets.fromLTRB(26 + sangria, 2, 2, 2)
+                      : const EdgeInsets.fromLTRB(10, 7, 4, 7),
+                  child: Row(
+                    crossAxisAlignment: arbol
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
+                    children: [
+                      if (seleccionando)
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: Checkbox(
+                            value: marcada,
+                            semanticLabel: t('Seleccionar {titulo}', {
+                              'titulo': nota.titulo,
+                            }),
+                            onChanged: (_) => c.marcarNota(nota.id),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: EdgeInsets.only(top: arbol ? 0 : 2),
+                          child: Icon(
+                            Icons.description_outlined,
+                            size: 16,
+                            color: selected ? tema.colorScheme.primary : null,
+                          ),
                         ),
-                      )
-                    else
-                      Padding(
-                        padding: EdgeInsets.only(top: arbol ? 0 : 2),
-                        child: Icon(
-                          Icons.description_outlined,
-                          size: 16,
-                          color: selected ? tema.colorScheme.primary : null,
-                        ),
-                      ),
-                    SizedBox(width: arbol ? 8 : 10),
-                    Expanded(
-                      child: arbol
-                          ? titulo
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                titulo,
-                                const SizedBox(height: 2),
-                                Text(
-                                  nota.extracto.isEmpty
-                                      ? t('Una página en blanco')
-                                      : nota.extracto,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: TemaAplicacion.tenue(context),
+                      SizedBox(width: arbol ? 8 : 10),
+                      Expanded(
+                        child: arbol
+                            ? titulo
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  titulo,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    nota.extracto.isEmpty
+                                        ? t('Una página en blanco')
+                                        : nota.extracto,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: TemaAplicacion.tenue(context),
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                    ),
-                    if (nota.favorita)
-                      Padding(
-                        padding: EdgeInsets.only(left: 6, top: arbol ? 0 : 3),
-                        child: Icon(
-                          Icons.star_rounded,
-                          size: 13,
-                          color: tema.colorScheme.primary,
-                        ),
+                                ],
+                              ),
                       ),
-                    Opacity(
-                      opacity: visible || selected || marcada ? 1 : 0,
-                      child: boton,
-                    ),
-                  ],
+                      if (nota.favorita)
+                        Padding(
+                          padding: EdgeInsets.only(left: 6, top: arbol ? 0 : 3),
+                          child: Icon(
+                            Icons.star_rounded,
+                            size: 13,
+                            color: tema.colorScheme.primary,
+                          ),
+                        ),
+                      Opacity(
+                        opacity: visible || selected || marcada ? 1 : 0,
+                        child: boton,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -955,6 +1071,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     bool selected,
     VoidCallback onTap, {
     bool compacto = false,
+    double sangria = 0,
     Widget? adicional,
   }) {
     final primary = Theme.of(context).colorScheme.primary;
@@ -967,9 +1084,11 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(7),
           child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: compacto ? 0 : 7,
+            padding: EdgeInsets.fromLTRB(
+              10 + sangria,
+              compacto ? 0 : 7,
+              10,
+              compacto ? 0 : 7,
             ),
             child: Row(
               children: [

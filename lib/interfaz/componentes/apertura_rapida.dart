@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../dominio/nota.dart';
+import '../../dominio/ruta_carpeta.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../tema_aplicacion.dart';
 import 'elementos_comunes.dart';
@@ -201,7 +202,9 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
     final nota = _coincidencias[indice];
     final activa = indice == _indice;
     final fragmento = _fragmento(nota);
-    final carpeta = nota.carpeta.isEmpty ? t('Sin carpeta') : nota.carpeta;
+    final carpeta = nota.carpeta.isEmpty
+        ? t('Sin carpeta')
+        : RutaCarpeta.legible(nota.carpeta);
     return Semantics(
       selected: activa,
       child: Material(

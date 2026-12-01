@@ -222,6 +222,17 @@ In the editor:
 Ctrl / Cmd + F: find in the note
 Ctrl + H or Cmd + Alt + F: find and replace
 F3 / Shift + F3: next / previous match
+Ctrl / Cmd + 1 … 6: heading 1 to 6
+Ctrl / Cmd + 0: normal text
+Ctrl / Cmd + U: underline
+Ctrl / Cmd + E: code
+Ctrl / Cmd + K: web link
+Ctrl / Cmd + Shift + K: link a note
+Ctrl / Cmd + Shift + X: strikethrough
+Ctrl / Cmd + Shift + H: highlight
+Ctrl / Cmd + Shift + D: duplicate the line
+Alt + ↑ / Alt + ↓: move the line
+Tab / Shift + Tab: increase / decrease indent
 Lists and quotes apply to all selected lines.
 Sort or duplicate notes from the list. Add the new humorous samples in Settings.
 
@@ -356,7 +367,6 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Principal">Main</texto>
   <texto clave="Puedes pasar las notas, carpetas y tareas de «{espacio}» a «{principal}», o eliminar también el contenido: las notas irán a la papelera de «{principal}» y las tareas se borrarán.">You can move the notes, folders and tasks in “{espacio}” to “{principal}”, or delete the content too: notes will go to the trash in “{principal}” and tasks will be deleted.</texto>
   <texto clave="Renombrar espacio">Rename space</texto>
-  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas se conservarán, sin carpeta.">The folder “{carpeta}” will be deleted. Its notes will be kept, without a folder.</texto>
   <texto clave="Se eliminará «{titulo}» y su historial. No se puede deshacer y, si sincronizas, también desaparecerá de tus otros dispositivos.">“{titulo}” and its history will be deleted. This cannot be undone and, if you sync, it will also disappear from your other devices.</texto>
   <texto clave="Se eliminarán {cantidad} notas y su historial. No se puede deshacer y, si sincronizas, también desaparecerán de tus otros dispositivos.">{cantidad} notes and their history will be deleted. This cannot be undone and, if you sync, they will also disappear from your other devices.</texto>
   <texto clave="Sin carpeta">No folder</texto>
@@ -492,4 +502,40 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Musgo">Moss</texto>
   <texto clave="Sobrio">Muted</texto>
   <texto clave="Sin color">No color</texto>
+  <texto clave="Nueva subcarpeta">New subfolder</texto>
+  <texto clave="Mover carpeta">Move folder</texto>
+  <texto clave="Raíz">Root</texto>
+  <texto clave="El nombre no puede contener «/».">The name cannot contain “/”.</texto>
+  <texto clave="Una carpeta no se puede mover dentro de sí misma.">A folder cannot be moved into itself.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">The folder “{carpeta}” will be deleted. Its notes and subfolders will be kept outside it.</texto>
+  <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">The folder “{carpeta}” will be deleted. Its notes and subfolders will move to “{destino}”.</texto>
+  <texto clave="Copiar enlace">Copy link</texto>
+  <texto clave="Enlace copiado.">Link copied.</texto>
+  <texto clave="Subrayado">Underline</texto>
+  <texto clave="Resaltado">Highlight</texto>
+  <texto clave="Quitar formato">Clear formatting</texto>
+  <texto clave="Reducir sangría">Decrease indent</texto>
+  <texto clave="Aumentar sangría">Increase indent</texto>
+  <texto clave="Enlace web">Web link</texto>
+  <texto clave="Dirección">Address</texto>
+  <texto clave="Texto del enlace">Link text</texto>
+  <texto clave="Escribe una dirección válida.">Enter a valid address.</texto>
+  <texto clave="Insertar">Insert</texto>
+  <texto clave="Tabla">Table</texto>
+  <texto clave="Columna">Column</texto>
+  <texto clave="Columnas">Columns</texto>
+  <texto clave="Filas">Rows</texto>
+  <texto clave="Bloque de código">Code block</texto>
+  <texto clave="Línea divisoria">Divider</texto>
+  <texto clave="Imagen o archivo">Image or file</texto>
+  <texto clave="Fecha de hoy">Today’s date</texto>
+  <texto clave="Hora actual">Current time</texto>
+  <texto clave="Texto normal">Normal text</texto>
+  <texto clave="Mayús">Shift</texto>
+  <texto clave="Título 1">Heading 1</texto>
+  <texto clave="Título 2">Heading 2</texto>
+  <texto clave="Título 3">Heading 3</texto>
+  <texto clave="Título 4">Heading 4</texto>
+  <texto clave="Título 5">Heading 5</texto>
+  <texto clave="Título 6">Heading 6</texto>
 </idioma>

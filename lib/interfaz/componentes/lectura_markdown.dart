@@ -3,6 +3,7 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -26,6 +27,50 @@ class CodigoAjustado extends MarkdownElementBuilder {
       ),
     ),
   );
+}
+
+/// Texto resaltado o subrayado. El renderizador no conoce estas etiquetas: se
+/// le entrega un texto con formato que él une al resto del párrafo.
+class TextoMarcado extends MarkdownElementBuilder {
+  TextoMarcado(this.estilos, this.alAbrir);
+
+  /// Estilo de cada etiqueta que puede haber dentro.
+  final Map<String, TextStyle?> estilos;
+  final ValueChanged<String?> alAbrir;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) => Text.rich(TextSpan(children: _fragmentos(element, parentStyle, null)));
+
+  /// En una sola lista: así se une al texto que lo rodea.
+  List<InlineSpan> _fragmentos(
+    md.Node nodo,
+    TextStyle? estilo,
+    GestureRecognizer? gesto,
+  ) {
+    if (nodo is! md.Element) {
+      return [
+        TextSpan(text: nodo.textContent, style: estilo, recognizer: gesto),
+      ];
+    }
+    if (nodo.tag == 'br') return [TextSpan(text: '\n', style: estilo)];
+    if (nodo.tag == 'img') {
+      return [TextSpan(text: nodo.attributes['alt'] ?? '', style: estilo)];
+    }
+    final propio = estilo?.merge(estilos[nodo.tag]) ?? estilos[nodo.tag];
+    if (nodo.tag == 'a') {
+      gesto = TapGestureRecognizer()
+        ..onTap = () => alAbrir(nodo.attributes['href']);
+    }
+    return [
+      for (final hijo in nodo.children ?? const <md.Node>[])
+        ..._fragmentos(hijo, propio, gesto),
+    ];
+  }
 }
 
 /// Reparte el ancho como una tabla HTML: según el contenido de cada columna y

@@ -14,6 +14,12 @@ El botón **Ordenar notas** del listado permite elegir última modificación, cr
 
 **Duplicar**, disponible en el menú de una nota o de la selección, crea copias independientes con títulos únicos, contenido, carpeta y favorita. La duplicación conserva los enlaces que ya contenían las notas. Para duplicar una nota de la papelera, primero restáurala.
 
+## Carpetas y subcarpetas
+
+El menú de una carpeta permite crear notas y subcarpetas, moverla, exportarla, renombrarla o eliminarla. En escritorio, las notas y carpetas se arrastran a otra carpeta, o a la cabecera de la lista para dejarlas en la raíz; en el móvil se usa **Mover a carpeta** o **Mover carpeta**. Eliminar una carpeta no borra notas: su contenido pasa a la que la contenía. Escribir `Trabajo/Clientes` al crear una carpeta crea las dos.
+
+Las carpetas son lógicas: no se corresponden con carpetas del disco. Una versión anterior a la 0.4.0 muestra la ruta completa como nombre. Una carpeta ya existente llamada «A/B» pasa a verse como «B» dentro de «A».
+
 ## Buscar y reemplazar
 
 - **Ctrl/Cmd+F** o la lupa del editor: buscar dentro de la nota y resaltar las coincidencias.
@@ -25,7 +31,9 @@ La búsqueda es literal: puntos, corchetes y otros símbolos no se interpretan c
 
 ## Formato y deshacer
 
-La barra de formato aplica listas, listas numeradas, tareas, citas y encabezados a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
+El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado `==texto==`. **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
+
+La barra de formato aplica listas, listas numeradas, tareas, citas y títulos a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
 
 Un solo Intro pasa a la línea siguiente en la lectura y en lo exportado; una línea en blanco separa párrafos.
 

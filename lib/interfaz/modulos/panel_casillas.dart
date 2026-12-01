@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../dominio/ruta_carpeta.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/ajustes_casillas.dart';
 import '../../plugins/plugin_casillas.dart';
@@ -198,7 +199,7 @@ class _EstadoPanelCasillas extends State<PanelCasillas> {
                                 if (grupo.first.carpeta.isNotEmpty) ...[
                                   const SizedBox(width: 8),
                                   Text(
-                                    grupo.first.carpeta,
+                                    RutaCarpeta.legible(grupo.first.carpeta),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: TemaAplicacion.tenue(context),

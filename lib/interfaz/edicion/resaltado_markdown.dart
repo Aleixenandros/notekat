@@ -10,6 +10,8 @@ enum ParteMarkdown {
   negrita,
   cursiva,
   tachado,
+  resaltado,
+  subrayado,
   codigo,
   enlace,
   etiqueta,
@@ -133,6 +135,13 @@ class EsquemaEditor {
         color: tenue,
         decoration: TextDecoration.lineThrough,
       ),
+      ParteMarkdown.resaltado: TextStyle(
+        backgroundColor: TemaAplicacion.resaltado(context),
+        color: esquema.onSurface,
+      ),
+      ParteMarkdown.subrayado: const TextStyle(
+        decoration: TextDecoration.underline,
+      ),
       ParteMarkdown.codigo: TextStyle(
         color: elegir(propio?.codigo, esquema.secondary),
       ),
@@ -186,6 +195,10 @@ abstract final class ResaltadoMarkdown {
   static final _url = RegExp(r'(?:https?://|mailto:)[^\s<>)\]]+');
   static final _etiqueta = RegExp(r'(?<=^|\s)#[\p{L}\p{N}_/-]+', unicode: true);
   static final _tachado = RegExp(r'~~(?=\S)[^~]+?(?<=\S)~~');
+  static final _resaltado = RegExp(
+    r'(?<![\w=])==(?=[^\s=])(?:(?!==).)+?(?<=\S)==(?![\w=])',
+  );
+  static final _subrayado = RegExp(r'<u>.+?</u>', caseSensitive: false);
   static final _negrita = RegExp(
     r'\*\*(?=\S)(?:(?!\*\*).)+?(?<=\S)\*\*|(?<!\w)__(?=\S)(?:(?!__).)+?(?<=\S)__(?!\w)',
   );
@@ -270,6 +283,8 @@ abstract final class ResaltadoMarkdown {
     buscar(_enlace, ParteMarkdown.enlace);
     buscar(_url, ParteMarkdown.enlace);
     buscar(_etiqueta, ParteMarkdown.etiqueta, tapa: false);
+    buscar(_resaltado, ParteMarkdown.resaltado, tapa: false);
+    buscar(_subrayado, ParteMarkdown.subrayado, tapa: false);
     buscar(_tachado, ParteMarkdown.tachado, tapa: false);
     for (final m in _negrita.allMatches(resto).toList()) {
       anadir(m.start, m.end, ParteMarkdown.negrita);

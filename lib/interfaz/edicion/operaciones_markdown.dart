@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 
 enum FormatoLinea { encabezado, lista, listaNumerada, tarea, cita }
@@ -56,11 +58,8 @@ abstract final class OperacionesMarkdown {
     );
   }
 
-  static TextEditingValue formatearLineas(
-    TextEditingValue valor,
-    FormatoLinea formato,
-    String relleno,
-  ) {
+  /// Principio y final de las líneas que toca la selección.
+  static (int, int) _lineas(TextEditingValue valor) {
     final seleccion = valor.selection;
     final inicio = seleccion.isValid ? seleccion.start : valor.text.length;
     var fin = seleccion.isValid ? seleccion.end : inicio;
@@ -69,10 +68,386 @@ abstract final class OperacionesMarkdown {
         ? 0
         : valor.text.lastIndexOf('\n', inicio - 1) + 1;
     final salto = valor.text.indexOf('\n', fin);
-    final hasta = salto < 0 ? valor.text.length : salto;
+    return (desde, salto < 0 ? valor.text.length : salto);
+  }
+
+  static final _marcaLinea = RegExp(
+    r'^[ \t]*(?:>[ \t]?)*(?:#{1,6}[ \t]+|[-+*][ \t]+(?:\[[ xX]\][ \t]+)?|\d{1,9}[.)][ \t]+)?',
+  );
+
+  /// Nivel del encabezado en el que está el cursor; cero en el resto.
+  static int nivelEncabezado(TextEditingValue valor) {
+    if (!valor.selection.isValid) return 0;
+    final (desde, hasta) = _lineas(valor);
+    return RegExp(r'^ {0,3}(#{1,6})(?:[ \t]|$)')
+            .firstMatch(valor.text.substring(desde, hasta))?[1]!
+            .length ??
+        0;
+  }
+
+  /// Retira encabezado, lista, tarea o cita de las líneas seleccionadas.
+  static TextEditingValue textoNormal(TextEditingValue valor) =>
+      _cambiarLineas(valor, (linea) => linea.replaceFirst(_marcaLinea, ''));
+
+  /// Deja el texto seleccionado sin marcas; sin selección, su línea.
+  static TextEditingValue quitarFormato(TextEditingValue valor) {
+    final seleccion = valor.selection;
+    String limpiar(String texto) {
+      for (final patron in [
+        RegExp(r'\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*'),
+        RegExp(r'\*\*(?=\S)(.+?)(?<=\S)\*\*'),
+        RegExp(r'(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)'),
+        RegExp(r'~~(?=\S)(.+?)(?<=\S)~~'),
+        RegExp(r'==(?=\S)(.+?)(?<=\S)=='),
+        RegExp(r'<u>(.+?)</u>', caseSensitive: false),
+        RegExp(r'(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)'),
+        RegExp(r'(?<![\w_])_(?=[^\s_])([^_]+?)(?<=\S)_(?![\w_])'),
+        RegExp(r'`([^`\n]+)`'),
+      ]) {
+        texto = texto.replaceAllMapped(patron, (m) => m[1]!);
+      }
+      return texto;
+    }
+
+    final desdeInicio =
+        !seleccion.isValid ||
+        seleccion.isCollapsed ||
+        seleccion.start == 0 ||
+        valor.text[seleccion.start - 1] == '\n';
+    if (desdeInicio) {
+      return _cambiarLineas(
+        valor,
+        (linea) => limpiar(linea.replaceFirst(_marcaLinea, '')),
+      );
+    }
+    // Las marcas suelen quedar justo fuera de lo seleccionado.
+    var (inicio, fin) = (seleccion.start, seleccion.end);
+    for (var crecio = true; crecio;) {
+      crecio = false;
+      for (final (abre, cierra) in const [
+        ('**', '**'),
+        ('__', '__'),
+        ('~~', '~~'),
+        ('==', '=='),
+        ('<u>', '</u>'),
+        ('*', '*'),
+        ('_', '_'),
+        ('`', '`'),
+      ]) {
+        if (inicio >= abre.length &&
+            valor.text.startsWith(abre, inicio - abre.length) &&
+            valor.text.startsWith(cierra, fin)) {
+          inicio -= abre.length;
+          fin += cierra.length;
+          crecio = true;
+          break;
+        }
+      }
+    }
+    final lineas = valor.text.substring(inicio, fin).split('\n');
+    final nuevo = [
+      limpiar(lineas.first),
+      for (final linea in lineas.skip(1))
+        limpiar(linea.replaceFirst(_marcaLinea, '')),
+    ].join('\n');
+    return TextEditingValue(
+      text: valor.text.replaceRange(inicio, fin, nuevo),
+      selection: TextSelection(
+        baseOffset: inicio,
+        extentOffset: inicio + nuevo.length,
+      ),
+    );
+  }
+
+  static TextEditingValue _cambiarLineas(
+    TextEditingValue valor,
+    String Function(String linea) cambiar,
+  ) {
+    final (desde, hasta) = _lineas(valor);
+    final lineas = valor.text.substring(desde, hasta).split('\n');
+    final nuevas = lineas.map(cambiar).toList();
+    final resultado = nuevas.join('\n');
+    final seleccion = valor.selection;
+    final TextSelection nueva;
+    if (!seleccion.isValid || seleccion.isCollapsed) {
+      // El cursor acompaña al texto que tenía a su derecha.
+      final derecha = hasta - (seleccion.isValid ? seleccion.start : hasta);
+      nueva = TextSelection.collapsed(
+        offset: desde + math.max(0, resultado.length - derecha),
+      );
+    } else {
+      nueva = TextSelection(
+        baseOffset: desde,
+        extentOffset: desde + resultado.length,
+      );
+    }
+    return TextEditingValue(
+      text: valor.text.replaceRange(desde, hasta, resultado),
+      selection: nueva,
+    );
+  }
+
+  static final _elemento = RegExp(
+    r'^([ \t]*)((?:>[ \t]?)*)(?:([-+*])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?',
+  );
+
+  /// Lo que hay que sangrar un elemento para que quede dentro del anterior.
+  static int _ancho(String linea) {
+    final m = _elemento.firstMatch(linea);
+    if (m == null) return 2;
+    return m[4] == null ? 2 : m[4]!.length + 2;
+  }
+
+  static TextEditingValue sangrar(TextEditingValue valor) => _cambiarLineas(
+    valor,
+    (linea) => linea.trim().isEmpty && !valor.selection.isCollapsed
+        ? linea
+        : '${' ' * _ancho(linea)}$linea',
+  );
+
+  static TextEditingValue quitarSangria(TextEditingValue valor) =>
+      _cambiarLineas(valor, (linea) {
+        if (linea.startsWith('\t')) return linea.substring(1);
+        final espacios = linea.length - linea.trimLeft().length;
+        return linea.substring(math.min(espacios, _ancho(linea)));
+      });
+
+  /// El tabulador sangra listas y varias líneas; en el texto, deja espacios.
+  static TextEditingValue tabular(TextEditingValue valor) {
+    final (desde, hasta) = _lineas(valor);
+    final texto = valor.text.substring(desde, hasta);
+    if (texto.contains('\n') || _elemento.hasMatch(texto)) {
+      return sangrar(valor);
+    }
+    final seleccion = valor.selection;
+    final inicio = seleccion.isValid ? seleccion.start : valor.text.length;
+    final fin = seleccion.isValid ? seleccion.end : inicio;
+    return TextEditingValue(
+      text: valor.text.replaceRange(inicio, fin, '  '),
+      selection: TextSelection.collapsed(offset: inicio + 2),
+    );
+  }
+
+  /// Intro en una lista o cita la continúa; en un elemento vacío, la termina.
+  /// Devuelve `null` si basta con el salto de línea. [posicion] es la del salto.
+  static TextEditingValue? continuarLinea(String texto, int posicion) {
+    final desde = posicion == 0 ? 0 : texto.lastIndexOf('\n', posicion - 1) + 1;
+    final salto = texto.indexOf('\n', posicion);
+    final linea = texto.substring(desde, salto < 0 ? texto.length : salto);
+    if (_dentroDeCodigo(texto.substring(0, desde))) return null;
+    if (RegExp(r'^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,})$')
+        .hasMatch(linea)) {
+      return null;
+    }
+    final m = _elemento.firstMatch(linea);
+    final prefijo = m?[0] ?? RegExp(r'^[ \t]*(?:>[ \t]?)+').stringMatch(linea);
+    if (prefijo == null || posicion < desde + prefijo.length) return null;
+    if (linea.trim() == prefijo.trim()) {
+      return TextEditingValue(
+        text: texto.replaceRange(desde, desde + linea.length, ''),
+        selection: TextSelection.collapsed(offset: desde),
+      );
+    }
+    final siguiente = m == null
+        ? prefijo
+        : '${m[1]}${m[2]}'
+              '${m[3] ?? '${int.parse(m[4]!) + 1}${m[5]}'}${m[6]}'
+              '${m[7] == null ? '' : '[ ] '}';
+    return TextEditingValue(
+      text: texto.replaceRange(posicion, posicion, '\n$siguiente'),
+      selection: TextSelection.collapsed(
+        offset: posicion + 1 + siguiente.length,
+      ),
+    );
+  }
+
+  static bool _dentroDeCodigo(String anterior) {
+    String? valla;
+    for (final linea in anterior.split('\n')) {
+      final marca = RegExp(r'^ {0,3}(`{3,}|~{3,})').firstMatch(linea)?[1];
+      if (marca == null) continue;
+      if (valla == null) {
+        valla = marca;
+      } else if (marca[0] == valla[0] &&
+          marca.length >= valla.length &&
+          linea.trim().replaceAll(valla[0], '').isEmpty) {
+        valla = null;
+      }
+    }
+    return valla != null;
+  }
+
+  /// Sube o baja las líneas seleccionadas, sin perder la selección.
+  static TextEditingValue? moverLineas(
+    TextEditingValue valor, {
+    required bool arriba,
+  }) {
+    if (!valor.selection.isValid) return null;
+    final texto = valor.text;
+    final (desde, hasta) = _lineas(valor);
+    final bloque = texto.substring(desde, hasta);
+    final int salto;
+    final String nuevo;
+    if (arriba) {
+      if (desde == 0) return null;
+      final anterior = desde == 1 ? 0 : texto.lastIndexOf('\n', desde - 2) + 1;
+      nuevo = texto.replaceRange(
+        anterior,
+        hasta,
+        '$bloque\n${texto.substring(anterior, desde - 1)}',
+      );
+      salto = anterior - desde;
+    } else {
+      if (hasta == texto.length) return null;
+      final fin = texto.indexOf('\n', hasta + 1);
+      final siguiente = texto.substring(
+        hasta + 1,
+        fin < 0 ? texto.length : fin,
+      );
+      nuevo = texto.replaceRange(
+        desde,
+        fin < 0 ? texto.length : fin,
+        '$siguiente\n$bloque',
+      );
+      salto = siguiente.length + 1;
+    }
+    int mover(int posicion) => (posicion + salto).clamp(0, nuevo.length);
+    return TextEditingValue(
+      text: nuevo,
+      selection: TextSelection(
+        baseOffset: mover(valor.selection.baseOffset),
+        extentOffset: mover(valor.selection.extentOffset),
+      ),
+    );
+  }
+
+  static TextEditingValue duplicarLineas(TextEditingValue valor) {
+    final (desde, hasta) = _lineas(valor);
+    final bloque = valor.text.substring(desde, hasta);
+    final seleccion = valor.selection.isValid
+        ? valor.selection
+        : TextSelection.collapsed(offset: hasta);
+    return TextEditingValue(
+      text: valor.text.replaceRange(hasta, hasta, '\n$bloque'),
+      selection: TextSelection(
+        baseOffset: seleccion.baseOffset + bloque.length + 1,
+        extentOffset: seleccion.extentOffset + bloque.length + 1,
+      ),
+    );
+  }
+
+  /// Rodea las líneas con una valla, o la retira si ya las rodea.
+  static TextEditingValue bloqueCodigo(TextEditingValue valor, String relleno) {
+    final (desde, hasta) = _lineas(valor);
+    final bloque = valor.text.substring(desde, hasta);
+    final lineas = bloque.split('\n');
+    final valla = RegExp(r'^(`{3,})[^`]*$');
+    if (lineas.length >= 2 &&
+        valla.hasMatch(lineas.first) &&
+        lineas.last.trim() == valla.firstMatch(lineas.first)![1]) {
+      final interior = lineas.sublist(1, lineas.length - 1).join('\n');
+      return TextEditingValue(
+        text: valor.text.replaceRange(desde, hasta, interior),
+        selection: TextSelection(
+          baseOffset: desde,
+          extentOffset: desde + interior.length,
+        ),
+      );
+    }
+    final contenido = bloque.trim().isEmpty ? relleno : bloque;
+    // La valla debe ser más larga que cualquiera que haya dentro.
+    var largo = 3;
+    for (final m in RegExp('`{3,}').allMatches(contenido)) {
+      largo = math.max(largo, m.end - m.start + 1);
+    }
+    final marca = '`' * largo;
+    return TextEditingValue(
+      text: valor.text.replaceRange(desde, hasta, '$marca\n$contenido\n$marca'),
+      selection: TextSelection(
+        baseOffset: desde + largo + 1,
+        extentOffset: desde + largo + 1 + contenido.length,
+      ),
+    );
+  }
+
+  /// Sustituye la selección por un bloque separado por líneas en blanco.
+  /// [elegir] es la parte del bloque que queda seleccionada.
+  static TextEditingValue insertarBloque(
+    TextEditingValue valor,
+    String bloque, {
+    TextRange? elegir,
+  }) {
+    final seleccion = valor.selection;
+    final inicio = seleccion.isValid ? seleccion.start : valor.text.length;
+    final fin = seleccion.isValid ? seleccion.end : inicio;
+    final antes = valor.text.substring(0, inicio);
+    final despues = valor.text.substring(fin);
+    final previo = antes.isEmpty || antes.endsWith('\n\n')
+        ? ''
+        : antes.endsWith('\n')
+        ? '\n'
+        : '\n\n';
+    final posterior = despues.startsWith('\n\n')
+        ? ''
+        : despues.startsWith('\n')
+        ? '\n'
+        : '\n\n';
+    final base = inicio + previo.length;
+    return TextEditingValue(
+      text: '$antes$previo$bloque$posterior$despues',
+      selection: elegir == null
+          ? TextSelection.collapsed(
+              offset: base + bloque.length + math.max(1, posterior.length),
+            )
+          : TextSelection(
+              baseOffset: base + elegir.start,
+              extentOffset: base + elegir.end,
+            ),
+    );
+  }
+
+  static TextEditingValue insertar(TextEditingValue valor, String texto) {
+    final seleccion = valor.selection;
+    final inicio = seleccion.isValid ? seleccion.start : valor.text.length;
+    final fin = seleccion.isValid ? seleccion.end : inicio;
+    return TextEditingValue(
+      text: valor.text.replaceRange(inicio, fin, texto),
+      selection: TextSelection.collapsed(offset: inicio + texto.length),
+    );
+  }
+
+  static String tabla(int columnas, int filas, String titulo) {
+    String fila(String Function(int) celda) =>
+        '| ${[for (var i = 1; i <= columnas; i++) celda(i)].join(' | ')} |';
+    return [
+      fila((i) => '$titulo $i'),
+      fila((_) => '---'),
+      for (var i = 0; i < filas; i++) fila((_) => '   '),
+    ].join('\n');
+  }
+
+  static String enlace(String texto, String direccion) {
+    final etiqueta = texto.replaceAllMapped(
+      RegExp(r'[\[\]\\]'),
+      (m) => '\\${m[0]}',
+    );
+    final destino = direccion
+        .replaceAll(' ', '%20')
+        .replaceAll('(', '%28')
+        .replaceAll(')', '%29');
+    return '[$etiqueta]($destino)';
+  }
+
+  static TextEditingValue formatearLineas(
+    TextEditingValue valor,
+    FormatoLinea formato,
+    String relleno, {
+    int nivel = 2,
+  }) {
+    final (desde, hasta) = _lineas(valor);
     final lineas = valor.text.substring(desde, hasta).split('\n');
     final patron = RegExp(switch (formato) {
-      FormatoLinea.encabezado => r'^##[ \t]+',
+      FormatoLinea.encabezado => '^#{$nivel}[ \\t]+',
       FormatoLinea.lista => r'^[-+*][ \t]+(?!\[[ xX]\][ \t])',
       FormatoLinea.listaNumerada => r'^\d+[.)][ \t]+',
       FormatoLinea.tarea => r'^[-+*][ \t]+\[[ xX]\][ \t]+',
@@ -96,18 +471,18 @@ abstract final class OperacionesMarkdown {
         continue;
       }
       final anterior = switch (formato) {
-        FormatoLinea.encabezado => RegExp(r'^#{1,6}[ \t]+'),
+        FormatoLinea.encabezado ||
         FormatoLinea.lista ||
         FormatoLinea.listaNumerada ||
         FormatoLinea.tarea => RegExp(
-          r'^(?:[-+*][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)',
+          r'^(?:#{1,6}[ \t]+|[-+*][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)',
         ),
         FormatoLinea.cita => RegExp(r'^>[ \t]?'),
       };
       contenido = contenido.replaceFirst(anterior, '');
       if (contenido.isEmpty) contenido = relleno;
       final prefijo = switch (formato) {
-        FormatoLinea.encabezado => '## ',
+        FormatoLinea.encabezado => '${'#' * nivel} ',
         FormatoLinea.lista => '- ',
         FormatoLinea.listaNumerada => '${++numero}. ',
         FormatoLinea.tarea => '- [ ] ',
@@ -123,5 +498,28 @@ abstract final class OperacionesMarkdown {
         extentOffset: desde + resultado.length,
       ),
     );
+  }
+}
+
+/// Continúa listas y citas al pulsar Intro, con cualquier teclado.
+class ContinuadorListas extends TextInputFormatter {
+  const ContinuadorListas();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final posicion = oldValue.selection.start;
+    if (!oldValue.selection.isValid ||
+        !oldValue.selection.isCollapsed ||
+        newValue.text.length != oldValue.text.length + 1 ||
+        newValue.selection.baseOffset != posicion + 1 ||
+        newValue.text[posicion] != '\n' ||
+        newValue.text != oldValue.text.replaceRange(posicion, posicion, '\n')) {
+      return newValue;
+    }
+    return OperacionesMarkdown.continuarLinea(oldValue.text, posicion) ??
+        newValue;
   }
 }
