@@ -12,6 +12,7 @@ import '../../plugins/registro_plugins.dart';
 import 'panel_plugins.dart';
 import 'panel_ajustes_calendario.dart';
 import 'panel_ajustes_casillas.dart';
+import 'panel_ajustes_planificacion.dart';
 import 'panel_exportacion.dart';
 import 'panel_ubicacion.dart';
 import 'panel_sincronizacion.dart';
@@ -158,6 +159,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     'sincronizacion': (Icons.sync_rounded, 'Sincronización'),
     'casillas': (Icons.fact_check_outlined, 'Casillas'),
     'calendario': (Icons.calendar_month_outlined, 'Calendario'),
+    'planificacion': (Icons.view_timeline_outlined, 'Tareas avanzadas'),
     'acerca': (Icons.info_outline_rounded, 'Acerca de'),
   };
 
@@ -197,6 +199,8 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         'calendario' when widget.controlador.calendarioHabilitado => _pagina([
           PanelAjustesCalendario(gestor: widget.calendario),
         ]),
+        'planificacion' when widget.controlador.planificacionHabilitada =>
+          _pagina([PanelAjustesPlanificacion(controlador: widget.controlador)]),
         _ => _apariencia(),
       };
       if (compacto) {

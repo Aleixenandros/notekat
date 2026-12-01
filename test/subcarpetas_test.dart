@@ -146,7 +146,7 @@ void main() {
 
   testWidgets('El menú de una carpeta crea subcarpetas y la mueve', (p) async {
     final c = await preparar(p);
-    await menu(p, 'carpeta-Uno', 'Nueva subcarpeta');
+    await menu(p, 'carpeta-Uno', 'Nueva carpeta');
     await p.enterText(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -169,6 +169,8 @@ void main() {
     await p.tap(find.widgetWithText(SimpleDialogOption, 'Dos'));
     await p.pumpAndSettle();
     expect(c.carpetas, ['Dos', 'Dos/Dentro', 'Uno']);
+    await menu(p, 'carpeta-Dos/Dentro', 'Mover a la raíz');
+    expect(c.carpetas, ['Dentro', 'Dos', 'Uno']);
     expect(p.takeException(), isNull);
   });
 
@@ -198,6 +200,14 @@ void main() {
       find.byKey(const ValueKey('carpeta-Dos/Uno')),
       find.text('NOTAS'),
     );
+    expect(c.notaPorId('a')!.carpeta, 'Uno');
+
+    // El hueco de la lista es la raíz, pero soltar en la propia carpeta no.
+    await arrastrar(uno, dos);
+    final dentro = find.byKey(const ValueKey('carpeta-Dos/Uno'));
+    await arrastrar(dentro, dos);
+    expect(c.notaPorId('a')!.carpeta, 'Dos/Uno');
+    await arrastrar(dentro, find.byKey(const Key('arbol-notas')));
     expect(c.notaPorId('a')!.carpeta, 'Uno');
     expect(p.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));

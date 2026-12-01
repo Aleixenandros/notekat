@@ -1,4 +1,5 @@
 import 'nota.dart';
+import 'proyecto.dart';
 import 'tarea.dart';
 import 'adjunto.dart';
 import 'espacio.dart';
@@ -13,6 +14,9 @@ class Boveda {
     this.modoOscuro = false,
     this.tareas = const [],
     this.eventos = const [],
+    this.proyectos = const [],
+    this.hitos = const [],
+    this.planEliminado = const {},
     this.preferencias = const {},
     this.adjuntos = const [],
     this.historial = const {},
@@ -39,6 +43,12 @@ class Boveda {
   final bool modoOscuro;
   final List<Tarea> tareas;
   final List<EventoCalendario> eventos;
+  final List<Proyecto> proyectos;
+  final List<Hito> hitos;
+
+  /// Tareas, proyectos e hitos borrados, con su fecha, para que no vuelvan al
+  /// sincronizar. Las claves llevan delante «t:», «p:» o «h:».
+  final Map<String, DateTime> planEliminado;
   final Map<String, dynamic> preferencias;
   final List<Adjunto> adjuntos;
 
@@ -70,6 +80,14 @@ class Boveda {
     'tareas': tareas.map((tarea) => tarea.aJson()).toList(),
     if (eventos.isNotEmpty)
       'eventos': eventos.map((evento) => evento.aJson()).toList(),
+    if (proyectos.isNotEmpty)
+      'proyectos': proyectos.map((p) => p.aJson()).toList(),
+    if (hitos.isNotEmpty) 'hitos': hitos.map((h) => h.aJson()).toList(),
+    if (planEliminado.isNotEmpty)
+      'planEliminado': {
+        for (final e in planEliminado.entries)
+          e.key: e.value.toUtc().toIso8601String(),
+      },
     'preferencias': preferencias,
     if (incluirHistorial && historial.isNotEmpty)
       'history': {
@@ -125,6 +143,14 @@ class Boveda {
           ),
         )
         .toList();
+    final proyectos = (json['proyectos'] as List? ?? [])
+        .map(
+          (dato) => Proyecto.desdeJson(Map<String, dynamic>.from(dato as Map)),
+        )
+        .toList();
+    final hitos = (json['hitos'] as List? ?? [])
+        .map((dato) => Hito.desdeJson(Map<String, dynamic>.from(dato as Map)))
+        .toList();
     final espacios = <String, Espacio>{};
     for (final dato in json['spaces'] as List? ?? []) {
       final espacio = Espacio.desdeJson(Map<String, dynamic>.from(dato as Map));
@@ -135,6 +161,8 @@ class Boveda {
       ...notas.map((nota) => nota.espacio),
       ...tareas.map((tarea) => tarea.espacio),
       ...eventos.map((evento) => evento.espacio),
+      ...proyectos.map((proyecto) => proyecto.espacio),
+      ...hitos.map((hito) => hito.espacio),
     }) {
       if (id == Espacio.idPrincipal || espacios.containsKey(id)) continue;
       Espacio.validarId(id);
@@ -159,6 +187,12 @@ class Boveda {
       modoOscuro: json['darkMode'] as bool? ?? false,
       tareas: tareas,
       eventos: eventos,
+      proyectos: proyectos,
+      hitos: hitos,
+      planEliminado: {
+        for (final e in (json['planEliminado'] as Map? ?? {}).entries)
+          e.key as String: DateTime.parse(e.value as String),
+      },
       preferencias: Map<String, dynamic>.from(
         json['preferencias'] as Map? ?? {},
       ),

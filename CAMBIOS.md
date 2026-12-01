@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [0.5.0] — 2026-12-02
+
+- Plugin **Tareas avanzadas**, opcional: proyectos, hitos, fechas, dependencias, prioridades, responsables, horas, repeticiones y notas vinculadas, con seis vistas: resumen, lista, tablero, Gantt, hoja de ruta e hitos. Usa las mismas tareas; al desactivarlo vuelve la lista sencilla sin perder nada.
+- Las tareas, los proyectos y los hitos se sincronizan con las notas. **Actualiza todos los dispositivos**: una versión anterior no los envía, y si abre la bóveda después de esta olvida los proyectos, los hitos y los datos avanzados de las tareas.
+- Plugins con ficha XML (versión, autor, licencia…). **Opciones → Plugins** permite importarlos, exportarlos y crearlos con notas y proyectos. Los importados aportan plantillas, fragmentos y proyectos tipo; no ejecutan código.
+- La marca de agua de la exportación puede ser una imagen.
+- **Nueva carpeta** crea la carpeta dentro de aquella desde la que se usa. Las carpetas se pueden mover a la raíz desde su menú o soltándolas en el hueco de la lista.
+- En apariencia oscura, los campos de los diálogos se distinguen del fondo.
+
 ## [0.4.0] — 2026-12-01
 
 - Subcarpetas: **Nueva subcarpeta** y **Mover carpeta** en el menú de cada carpeta. En escritorio, las notas y las carpetas se arrastran. Al eliminar una carpeta, sus notas y subcarpetas pasan a la que la contenía. Una carpeta existente llamada «A/B» pasa a ser «B» dentro de «A».

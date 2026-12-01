@@ -79,7 +79,8 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Sin distracciones:** botón de enfoque en la cabecera o **Ctrl/Cmd+Mayús+F**. Centra la nota y oculta navegación, columnas, pestañas y herramientas. **Esc** o **Salir** recuperan la disposición anterior; se conservan la selección, el historial y el guardado automático.
 - **Menús contextuales:** botón derecho, pulsación larga o botón de opciones en cada nota y carpeta. Las carpetas se pueden anidar, mover, exportar, renombrar o eliminar conservando sus notas.
 - **Selección múltiple:** Ctrl/Cmd + clic, Mayús + clic para rangos o casillas. Permite mover, marcar favoritas, enviar a la papelera, restaurar y exportar las notas seleccionadas. «Seleccionar todas» respeta la búsqueda y la carpeta visibles. Con el foco en el listado, Ctrl/Cmd+A selecciona todas y Escape limpia la selección; Mayús+F10 abre el menú contextual.
-- **Plugins:** activación en **Opciones → Plugins**. Al habilitar Exportación de notas, el menú de cada nota o selección ofrece **Exportar a… → Markdown, HTML, PDF u ODS**, con marca de agua y otros ajustes en **Opciones → Exportación**. Varias notas en Markdown se reúnen en un ZIP.
+- **Tareas avanzadas:** plugin opcional con proyectos, hitos, dependencias, tablero, Gantt y hoja de ruta.
+- **Plugins:** activación en **Opciones → Plugins**. Al habilitar Exportación de notas, el menú de cada nota o selección ofrece **Exportar a… → Markdown, HTML, PDF u ODS**, con marca de agua de texto o imagen y otros ajustes en **Opciones → Exportación**. Varias notas en Markdown se reúnen en un ZIP.
 - **Acerca de:** en **Opciones → Acerca de**, versión, repositorio, licencias y comprobación de actualizaciones en GitHub Releases.
 
 ## Editor y ejemplos
@@ -96,11 +97,11 @@ Las traducciones originales están en `recursos/idiomas/*.xml`. Las modificacion
 
 ## Sincronización
 
-Consulta [la configuración de sincronización](documentacion/sincronizacion.md). Se comparten notas, papelera, carpetas, espacios y adjuntos; tareas, preferencias, idiomas y credenciales permanecen en cada dispositivo.
+Consulta [la configuración de sincronización](documentacion/sincronizacion.md). Se comparten notas, tareas, papelera, carpetas, espacios y adjuntos; preferencias, idiomas y credenciales permanecen en cada dispositivo.
 
 ## Exportación y plugins
 
-Consulta [el contrato y los formatos de exportación](documentacion/plugins.md). Los plugins de esta primera versión están integrados en el ejecutable; todavía no existe un instalador de plugins externos.
+Consulta [el contrato y los formatos de exportación](documentacion/plugins.md). Además de los integrados, se pueden importar, crear y exportar plugins con plantillas, fragmentos y proyectos tipo. Describen su versión y autor en `plugin.xml` y no ejecutan código.
 
 ## Comprobar el proyecto
 
@@ -130,7 +131,7 @@ Las etiquetas `v*` repiten las verificaciones y publican automáticamente una Gi
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.4.0-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.5.0-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 

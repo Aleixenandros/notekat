@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="calendario" version="1.0.0" tipo="integrado">
+  <nombre>Calendario y Google Calendar</nombre>
+  <descripcion>Vista mensual de eventos y tareas con fecha, sincronizable con Google Calendar.</descripcion>
+  <autor>Aleixenandros</autor>
+  <web>https://github.com/Aleixenandros/notekat</web>
+</plugin>

@@ -16,7 +16,7 @@ El botón **Ordenar notas** del listado permite elegir última modificación, cr
 
 ## Carpetas y subcarpetas
 
-El menú de una carpeta permite crear notas y subcarpetas, moverla, exportarla, renombrarla o eliminarla. En escritorio, las notas y carpetas se arrastran a otra carpeta, o a la cabecera de la lista para dejarlas en la raíz; en el móvil se usa **Mover a carpeta** o **Mover carpeta**. Eliminar una carpeta no borra notas: su contenido pasa a la que la contenía. Escribir `Trabajo/Clientes` al crear una carpeta crea las dos.
+El menú de una carpeta permite crear notas y carpetas dentro de ella, moverla (también a la raíz), exportarla, renombrarla o eliminarla. En escritorio, las notas y carpetas se arrastran a otra carpeta, o al hueco libre o la cabecera de la lista para dejarlas en la raíz; en el móvil se usa **Mover a carpeta** o **Mover carpeta**. Eliminar una carpeta no borra notas: su contenido pasa a la que la contenía. Escribir `Trabajo/Clientes` al crear una carpeta crea las dos.
 
 Las carpetas son lógicas: no se corresponden con carpetas del disco. Una versión anterior a la 0.4.0 muestra la ruta completa como nombre. Una carpeta ya existente llamada «A/B» pasa a verse como «B» dentro de «A».
 

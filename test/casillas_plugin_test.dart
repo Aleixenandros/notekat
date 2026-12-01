@@ -22,6 +22,7 @@ void main() {
         'exportacion',
         'casillas',
         'calendario',
+        'planificacion',
       ]);
       expect(RegistroPlugins.habilitado('exportacion', const {}), isTrue);
       expect(RegistroPlugins.habilitado('sincronizacion', const {}), isFalse);
@@ -160,6 +161,7 @@ void main() {
         await p.pumpAndSettle();
         final activar = find.byKey(const Key('activar-plugin-casillas'));
         await p.ensureVisible(activar);
+        await p.pumpAndSettle();
         await p.tap(activar);
         await p.pumpAndSettle();
 
@@ -170,6 +172,7 @@ void main() {
         // Configurar agrupación desde Opciones → Casillas.
         final configurar = find.byKey(const Key('configurar-casillas'));
         await p.ensureVisible(configurar);
+        await p.pumpAndSettle();
         await p.tap(configurar);
         await p.pumpAndSettle();
         expect(find.byKey(const ValueKey('cas_agrupar')), findsOneWidget);
@@ -209,6 +212,7 @@ void main() {
         await p.tap(find.byKey(const Key('opciones-plugins')));
         await p.pumpAndSettle();
         await p.ensureVisible(activar);
+        await p.pumpAndSettle();
         await p.tap(activar);
         await p.pumpAndSettle();
         expect(find.byTooltip('Casillas'), findsNothing);

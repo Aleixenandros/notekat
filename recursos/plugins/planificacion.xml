@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="planificacion" version="1.0.0" tipo="integrado">
+  <nombre>Tareas avanzadas</nombre>
+  <descripcion>Proyectos, hitos, dependencias, tablero, diagrama de Gantt y hoja de ruta para tus tareas.</descripcion>
+  <autor>Aleixenandros</autor>
+  <web>https://github.com/Aleixenandros/notekat</web>
+</plugin>

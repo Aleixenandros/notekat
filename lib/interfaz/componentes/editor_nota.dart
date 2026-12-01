@@ -1,3 +1,5 @@
+import '../../plugins/paquetes/manifiesto_plugin.dart';
+import '../../plugins/paquetes/paquete_plugin.dart';
 import '../../idiomas/gestor_idiomas.dart';
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
@@ -1241,6 +1243,24 @@ class EstadoEditorNota extends State<EditorNota> {
     ),
   );
 
+  List<(AportePlugin, String)> get _fragmentos => PluginsInstalados.aportes(
+    widget.controller.preferencias,
+    TipoAporte.fragmento,
+  );
+
+  void _insertarFragmento(String texto) {
+    final relleno = rellenar(texto, DateTime.now(), titulo: widget.nota.titulo);
+    final seleccion = _texto.selection;
+    final inicio = seleccion.isValid ? seleccion.start : _texto.text.length;
+    final fin = seleccion.isValid ? seleccion.end : inicio;
+    _aplicar(
+      TextEditingValue(
+        text: _texto.text.replaceRange(inicio, fin, relleno),
+        selection: TextSelection.collapsed(offset: inicio + relleno.length),
+      ),
+    );
+  }
+
   Widget _menuInsertar(VisualDensity? densidad) => MenuAnchor(
     consumeOutsideTap: true,
     menuChildren: [
@@ -1258,6 +1278,18 @@ class EstadoEditorNota extends State<EditorNota> {
           leadingIcon: Icon(icono, size: 18),
           onPressed: accion,
           child: Text(t(etiqueta)),
+        ),
+      if (_fragmentos case final fragmentos when fragmentos.isNotEmpty)
+        SubmenuButton(
+          leadingIcon: const Icon(Icons.extension_outlined, size: 18),
+          menuChildren: [
+            for (final (aporte, texto) in fragmentos)
+              MenuItemButton(
+                onPressed: () => _insertarFragmento(texto),
+                child: Text(aporte.titulo),
+              ),
+          ],
+          child: Text(t('Fragmentos')),
         ),
     ],
     builder: (context, menu, _) => IconButton(

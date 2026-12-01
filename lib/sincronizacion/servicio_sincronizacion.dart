@@ -7,6 +7,7 @@ import '../dominio/boveda.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'plan_compartido.dart';
 import 'transporte.dart';
 
 // Las notas son inmutables: su huella se calcula una sola vez.
@@ -17,7 +18,7 @@ String huellaNota(Nota nota) => _huellas[nota] ??= sha256
     .toString();
 
 /// Huella de lo que se comparte con otros dispositivos. No depende del orden.
-String huellaCompartida(Boveda boveda) {
+String huellaCompartida(Boveda boveda, {PlanCompartido? plan}) {
   List<String> orden(Iterable<String> valores) =>
       valores.toSet().toList()..sort();
   final datos = jsonEncode([
@@ -42,6 +43,10 @@ String huellaCompartida(Boveda boveda) {
       ),
     ),
     orden(boveda.adjuntos.map((a) => a.id)),
+    // Sin tareas, la huella es la de siempre.
+    if ((plan ?? PlanCompartido.de(boveda)).huella case final huella
+        when huella.isNotEmpty)
+      huella,
   ]);
   return sha256.convert(utf8.encode(datos)).toString();
 }
@@ -258,13 +263,16 @@ class ServicioSincronizacion {
       if (automatica && documento.contenido == null) {
         throw const CopiaRemotaAusente();
       }
-      final remoto = documento.contenido == null
+      final recibido = documento.contenido == null
+          ? null
+          : Map<String, dynamic>.from(jsonDecode(documento.contenido!) as Map);
+      final remoto = recibido == null
           ? const Boveda(notas: [])
-          : Boveda.desdeJson(
-              Map<String, dynamic>.from(
-                jsonDecode(documento.contenido!) as Map,
-              ),
-            );
+          // Las tareas se comparten aparte, en «plan».
+          : Boveda.desdeJson(recibido..['tareas'] = const []);
+      final planRemoto = PlanCompartido.desdeJson(recibido?['plan']);
+      final planAnterior = PlanCompartido.de(controlador.instantanea);
+      final clavePlan = 'plan_$clave';
       final base = Map<String, String>.from(
         controlador.preferencias[clave] as Map? ?? {},
       );
@@ -297,6 +305,12 @@ class ServicioSincronizacion {
         ),
         mezcla.notas,
       );
+      final plan = mezclarPlanes(
+        planAnterior,
+        planRemoto,
+        PlanCompartido.desdeJson(controlador.preferencias[clavePlan]),
+        espacios: {for (final espacio in espacios) espacio.id},
+      );
       final adjuntos = {
         for (final adjunto in [...controlador.adjuntos, ...remoto.adjuntos])
           adjunto.id: adjunto,
@@ -311,12 +325,16 @@ class ServicioSincronizacion {
       );
       // Escribir remotamente antes de aplicar; un 412 no modifica la bóveda local.
       // Si el destino ya contiene lo mismo no se vuelve a subir.
-      final huella = huellaCompartida(compartida);
+      final huella = huellaCompartida(compartida, plan: plan.plan);
       final version =
-          documento.contenido != null && huella == huellaCompartida(remoto)
+          documento.contenido != null &&
+              huella == huellaCompartida(remoto, plan: planRemoto)
           ? documento.version
           : await transporte.escribir(
-              jsonEncode(compartida.aJson()),
+              jsonEncode({
+                ...compartida.aJson(),
+                if (!plan.plan.vacio) 'plan': plan.plan.aJson(),
+              }),
               documento.version,
             );
       // Conservar también las ediciones realizadas mientras se enviaban los datos.
@@ -350,6 +368,12 @@ class ServicioSincronizacion {
         espaciosAnteriores,
         posteriores.notas,
       );
+      final planPosterior = mezclarPlanes(
+        PlanCompartido.de(controlador.instantanea),
+        plan.plan,
+        planAnterior,
+        espacios: {for (final espacio in espaciosPosteriores) espacio.id},
+      );
       final resultado = Boveda(
         notas: posteriores.notas,
         carpetas: _principales(espaciosPosteriores),
@@ -360,7 +384,7 @@ class ServicioSincronizacion {
             adjunto.id: adjunto,
         }.values.toList(),
       );
-      if (huellaCompartida(resultado) !=
+      if (huellaCompartida(resultado, plan: planPosterior.plan) !=
           huellaCompartida(controlador.instantanea)) {
         controlador.aplicarSincronizacion(
           posteriores.notas,
@@ -368,6 +392,7 @@ class ServicioSincronizacion {
           adjuntos: adjuntos,
           espacios: espaciosPosteriores,
           purgadas: eliminadasDespues,
+          plan: planPosterior.plan,
         );
       }
       controlador.configurar(claveCarpetas, _principales(espacios));
@@ -378,6 +403,7 @@ class ServicioSincronizacion {
       controlador.configurar(clave, {
         for (final nota in mezcla.notas) nota.id: huellaNota(nota),
       });
+      controlador.configurar(clavePlan, plan.plan.aJson());
       controlador.configurar(claveHuella, huella);
       controlador.configurar(claveVersion, version);
       // La hora de inicio: lo escrito durante el envío sigue pendiente.
@@ -388,7 +414,10 @@ class ServicioSincronizacion {
           'La copia remota está guardada, pero ha fallado el almacenamiento local.',
         );
       }
-      return mezcla.conflictos + posteriores.conflictos;
+      return mezcla.conflictos +
+          posteriores.conflictos +
+          plan.conflictos +
+          planPosterior.conflictos;
     } finally {
       _ocupado = false;
       transporte.cerrar();

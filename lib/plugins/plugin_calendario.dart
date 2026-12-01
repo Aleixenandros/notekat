@@ -21,6 +21,13 @@ class PluginCalendario extends PluginNotekat {
   @override
   bool get tieneAjustes => true;
 
+  /// Sin el calendario elegido: suele ser una dirección de correo.
+  @override
+  Map<String, Object> get ajustesExportables => const {
+    'cal_mostrar_tareas': true,
+    'cal_lunes': true,
+  };
+
   @override
   String get tituloAjustes => 'Calendario';
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="sincronizacion" version="1.0.0" tipo="integrado">
+  <nombre>Sincronización</nombre>
+  <descripcion>Mantén una copia en Google Drive, WebDAV o una carpeta de tu NAS.</descripcion>
+  <autor>Aleixenandros</autor>
+  <web>https://github.com/Aleixenandros/notekat</web>
+</plugin>

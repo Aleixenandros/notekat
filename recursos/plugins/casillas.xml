@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="casillas" version="1.0.0" tipo="integrado">
+  <nombre>Casillas Markdown</nombre>
+  <descripcion>Reúne las casillas - [ ] de tus notas en un índice para marcarlas o ir a su línea.</descripcion>
+  <autor>Aleixenandros</autor>
+  <web>https://github.com/Aleixenandros/notekat</web>
+</plugin>

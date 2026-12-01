@@ -31,11 +31,15 @@ import '../idiomas/gestor_idiomas.dart';
 import 'modulos/panel_calendario.dart';
 import 'modulos/panel_casillas.dart';
 import 'modulos/panel_tareas.dart';
+import 'modulos/planificacion/dialogos_plan.dart';
+import 'modulos/planificacion/panel_planificacion.dart';
 import 'modulos/panel_opciones.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
 import '../plugins/ajustes_exportacion.dart';
+import '../plugins/paquetes/manifiesto_plugin.dart';
+import '../plugins/paquetes/paquete_plugin.dart';
 import '../plugins/plugin_exportacion.dart';
 import '../plugins/registro_plugins.dart';
 import '../sincronizacion/gestor_calendario.dart';
@@ -894,11 +898,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     ),
   );
 
-  void _crearNota({String? enCarpeta}) {
+  void _crearNota({
+    String? enCarpeta,
+    String titulo = 'Sin título',
+    String contenido = '',
+  }) {
     _cambiarModulo('notas');
     _estructura.currentState?.closeDrawer();
     if (enCarpeta != null) c.desplegarCarpeta(enCarpeta);
-    c.crearNota(enCarpeta: enCarpeta);
+    c.crearNota(titulo: titulo, contenido: contenido, enCarpeta: enCarpeta);
   }
 
   static const _nombresModulos = {
@@ -962,13 +970,31 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
+  Future<void> _crearTareaDeNota(Nota nota) async {
+    final creada = await showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          DialogoTarea(controlador: c, titulo: nota.titulo, notas: [nota.id]),
+    );
+    if (creada != true || !mounted) return;
+    mostrarAviso(
+      context,
+      t('Tarea añadida.'),
+      accion: SnackBarAction(
+        label: t('Ver tareas'),
+        onPressed: () => _cambiarModulo('tareas'),
+      ),
+    );
+  }
+
   List<Widget> _accionesColumna() => [
     MenuItemButton(
       leadingIcon: const Icon(Icons.note_add_outlined, size: 18),
       onPressed: _crearNota,
       child: Text(t('Nueva nota')),
     ),
-    ..._accionesCrear(),
+    ..._accionesPlantilla(),
+    ..._accionesCrear(dentroDe: c.carpeta ?? ''),
     if (c.notas.any((nota) => nota.eliminada)) ...[
       const Divider(),
       MenuItemButton(
@@ -990,10 +1016,42 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     ),
   ];
 
-  List<Widget> _accionesCrear() => [
+  /// Plantillas de los plugins importados.
+  List<Widget> _accionesPlantilla({String? enCarpeta}) {
+    final plantillas = PluginsInstalados.aportes(
+      c.preferencias,
+      TipoAporte.plantilla,
+    );
+    if (plantillas.isEmpty) return const [];
+    return [
+      SubmenuButton(
+        leadingIcon: const Icon(Icons.extension_outlined, size: 18),
+        menuChildren: [
+          for (final (aporte, texto) in plantillas)
+            MenuItemButton(
+              onPressed: () => _crearNota(
+                enCarpeta: enCarpeta,
+                titulo: aporte.titulo,
+                contenido: rellenar(
+                  texto,
+                  DateTime.now(),
+                  titulo: aporte.titulo,
+                ),
+              ),
+              child: Text(aporte.titulo),
+            ),
+        ],
+        child: Text(t('Nueva nota con plantilla')),
+      ),
+    ];
+  }
+
+  /// Una carpeta nueva queda dentro de aquella desde la que se crea.
+  List<Widget> _accionesCrear({String dentroDe = ''}) => [
     MenuItemButton(
       leadingIcon: const Icon(Icons.create_new_folder_outlined, size: 18),
-      onPressed: _crearCarpeta,
+      onPressed: () =>
+          _crearCarpeta(dentroDe: RutaCarpeta.esRuta(dentroDe) ? dentroDe : ''),
       child: Text(t('Nueva carpeta')),
     ),
     MenuItemButton(
@@ -1004,6 +1062,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   ];
 
   Widget _panelModulo() => switch (_modulo) {
+    'tareas' when c.planificacionHabilitada => PanelPlanificacion(
+      key: ValueKey('plan-${c.espacioActivo}'),
+      controlador: c,
+      alAbrirNota: (id) {
+        c.seleccionarNota(id);
+        _cambiarModulo('notas');
+      },
+      alAbrirAjustes: () => _abrirOpciones('planificacion'),
+    ),
     'tareas' => PanelTareas(controlador: c),
     'casillas' when c.casillasHabilitadas => PanelCasillas(
       controlador: c,
@@ -1028,7 +1095,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   };
 
   Future<void> _crearCarpeta({String dentroDe = ''}) => _dialogoNombre(
-    dentroDe.isEmpty ? 'Nueva carpeta' : 'Nueva subcarpeta',
+    'Nueva carpeta',
     '',
     'Nombre de la carpeta',
     (nombre) => c.anadirCarpeta(nombre, dentroDe: dentroDe),
@@ -1313,6 +1380,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             },
             child: Text(t('Copiar enlace')),
           ),
+        if (notas.length == 1 && c.planificacionHabilitada)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.add_task, size: 18),
+            onPressed: () => _crearTareaDeNota(notas.single),
+            child: Text(t('Crear tarea vinculada')),
+          ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.drive_file_move_outline, size: 18),
           onPressed: () => _moverNotas(notas),
@@ -1388,13 +1461,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       onPressed: () => _crearNota(enCarpeta: carpeta),
       child: Text(t('Nueva nota')),
     ),
-    if (RutaCarpeta.esRuta(carpeta))
-      MenuItemButton(
-        leadingIcon: const Icon(Icons.create_new_folder_outlined, size: 18),
-        onPressed: () => _crearCarpeta(dentroDe: carpeta),
-        child: Text(t('Nueva subcarpeta')),
-      ),
-    ..._accionesCrear(),
+    ..._accionesPlantilla(enCarpeta: carpeta),
+    ..._accionesCrear(dentroDe: carpeta),
     const Divider(),
     if (c.exportacionHabilitada)
       if (c.notasDeCarpeta(carpeta) case final notas when notas.isNotEmpty)
@@ -1404,6 +1472,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         leadingIcon: const Icon(Icons.drive_file_move_outline, size: 18),
         onPressed: () => _elegirDestinoCarpeta(carpeta),
         child: Text(t('Mover carpeta')),
+      ),
+    if (RutaCarpeta.padre(carpeta).isNotEmpty)
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.home_outlined, size: 18),
+        onPressed: () => _moverCarpeta(carpeta, ''),
+        child: Text(t('Mover a la raíz')),
       ),
     MenuItemButton(
       leadingIcon: const Icon(Icons.edit_outlined, size: 18),

@@ -1,4 +1,5 @@
 import '../dominio/nota.dart';
+import 'ajustes_casillas.dart';
 import 'plugin_notekat.dart';
 
 /// Casilla `- [ ]` o `- [x]` localizada dentro de una nota Markdown.
@@ -51,6 +52,9 @@ class PluginCasillas extends PluginNotekat {
 
   @override
   bool get tieneAjustes => true;
+
+  @override
+  Map<String, Object> get ajustesExportables => AjustesCasillas.predeterminados;
 
   @override
   String get tituloAjustes => 'Casillas';

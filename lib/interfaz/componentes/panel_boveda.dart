@@ -274,11 +274,14 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   ),
           ),
           if (!c.listadoEnArbol) ...[
-            _cabeceraSeccion(
-              t('CARPETAS'),
-              _carpetasAbiertas,
-              () => setState(() => _carpetasAbiertas = !_carpetasAbiertas),
-              accion: _botonNuevaCarpeta(),
+            _destino(
+              '',
+              _cabeceraSeccion(
+                t('CARPETAS'),
+                _carpetasAbiertas,
+                () => setState(() => _carpetasAbiertas = !_carpetasAbiertas),
+                accion: _botonNuevaCarpeta(),
+              ),
             ),
             if (_carpetasAbiertas)
               ConstrainedBox(
@@ -295,23 +298,27 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           acciones: widget.accionesCarpeta(carpeta),
                           construir: (boton) => _destino(
                             carpeta,
-                            RevelarAlPasar(
-                              construir: (context, visible) => _navegacion(
-                                context,
-                                Icons.folder_outlined,
-                                RutaCarpeta.nombre(carpeta),
-                                c.carpeta == carpeta,
-                                () => c.cambiarFiltro(
-                                  FiltroNotas.todas,
-                                  enCarpeta: carpeta,
-                                ),
-                                compacto: true,
-                                sangria: _sangria(RutaCarpeta.nivel(carpeta)),
-                                adicional: Opacity(
-                                  opacity: visible || c.carpeta == carpeta
-                                      ? 1
-                                      : 0,
-                                  child: boton,
+                            _arrastrar(
+                              carpeta,
+                              RutaCarpeta.nombre(carpeta),
+                              RevelarAlPasar(
+                                construir: (context, visible) => _navegacion(
+                                  context,
+                                  Icons.folder_outlined,
+                                  RutaCarpeta.nombre(carpeta),
+                                  c.carpeta == carpeta,
+                                  () => c.cambiarFiltro(
+                                    FiltroNotas.todas,
+                                    enCarpeta: carpeta,
+                                  ),
+                                  compacto: true,
+                                  sangria: _sangria(RutaCarpeta.nivel(carpeta)),
+                                  adicional: Opacity(
+                                    opacity: visible || c.carpeta == carpeta
+                                        ? 1
+                                        : 0,
+                                    child: boton,
+                                  ),
                                 ),
                               ),
                             ),
@@ -693,14 +700,18 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     final entradas = c.arbol;
     if (entradas.isEmpty) return vacio;
     final plegadas = c.carpetasPlegadas;
-    return ListView.builder(
+    // El hueco libre de la lista es la raíz; una nota, la carpeta que la tiene.
+    final lista = ListView.builder(
       key: const Key('arbol-notas'),
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 28),
       itemCount: entradas.length,
       itemBuilder: (context, indice) {
         final (:carpeta, :nota, :nivel, :cantidad) = entradas[indice];
         if (nota != null) {
-          return fila(nota, arbol: true, sangria: _sangria(nivel));
+          return _destino(
+            nota.carpeta,
+            fila(nota, arbol: true, sangria: _sangria(nivel)),
+          );
         }
         return _filaCarpeta(
           context,
@@ -711,6 +722,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         );
       },
     );
+    return _destino('', lista);
   }
 
   /// A partir de cierta profundidad el nombre no cabría en la columna.
@@ -756,16 +768,22 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
           child: hijo,
         );
 
+  bool _movible(Object? datos, String carpeta) => switch (datos) {
+    final List<Nota> notas => notas.any((n) => n.carpeta != carpeta),
+    final String origen =>
+      !RutaCarpeta.contiene(origen, carpeta) &&
+          RutaCarpeta.padre(origen) != carpeta,
+    _ => false,
+  };
+
   /// Recibe notas o carpetas arrastradas; vacía es la raíz.
   Widget _destino(String carpeta, Widget hijo) => DragTarget<Object>(
-    onWillAcceptWithDetails: (detalles) => switch (detalles.data) {
-      final List<Nota> notas => notas.any((n) => n.carpeta != carpeta),
-      final String origen =>
-        !RutaCarpeta.contiene(origen, carpeta) &&
-            RutaCarpeta.padre(origen) != carpeta,
-      _ => false,
-    },
+    // Se acepta también lo que ya está aquí, aunque no cambie nada: si no, lo
+    // recibiría la zona que contiene a esta.
+    onWillAcceptWithDetails: (detalles) =>
+        detalles.data is List<Nota> || detalles.data is String,
     onAcceptWithDetails: (detalles) {
+      if (!_movible(detalles.data, carpeta)) return;
       switch (detalles.data) {
         case final List<Nota> notas:
           widget.controller.moverNotas(notas.map((n) => n.id), carpeta);
@@ -778,7 +796,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(7),
-        border: candidatos.isEmpty
+        border: !candidatos.any((datos) => _movible(datos, carpeta))
             ? null
             : Border.all(
                 color: Theme.of(context).colorScheme.primary,

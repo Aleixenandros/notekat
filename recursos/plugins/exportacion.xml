@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="exportacion" version="1.1.0" tipo="integrado">
+  <nombre>Exportación de notas</nombre>
+  <descripcion>Exporta tus notas a Markdown, HTML, PDF y ODS.</descripcion>
+  <autor>Aleixenandros</autor>
+  <web>https://github.com/Aleixenandros/notekat</web>
+  <novedades>La marca de agua puede ser una imagen.</novedades>
+</plugin>

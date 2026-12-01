@@ -507,6 +507,7 @@ void main() {
         await p.pumpAndSettle();
         final interruptor = find.byKey(const Key('activar-plugin-calendario'));
         await p.ensureVisible(interruptor);
+        await p.pumpAndSettle();
         await p.tap(interruptor);
         await p.pumpAndSettle();
 

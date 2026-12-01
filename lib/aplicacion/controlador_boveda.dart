@@ -12,9 +12,17 @@ import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
 import '../dominio/evento_calendario.dart';
+import '../dominio/proyecto.dart';
 import '../dominio/tarea.dart';
 import '../dominio/version_nota.dart';
+import '../plugins/planificacion/fechas_plan.dart';
+import '../plugins/planificacion/operaciones_plan.dart';
+import '../plugins/planificacion/plan.dart';
+import '../plugins/planificacion/proyecto_tipo.dart';
+import '../plugins/paquetes/manifiesto_plugin.dart';
+import '../plugins/paquetes/paquete_plugin.dart';
 import '../plugins/registro_plugins.dart';
+import '../sincronizacion/plan_compartido.dart';
 
 enum FiltroNotas { todas, favoritas, papelera }
 
@@ -55,6 +63,61 @@ class ControladorBoveda extends ChangeNotifier {
   String? _idAnclaSeleccion;
   final List<Tarea> _tareas = [];
   final List<EventoCalendario> _eventos = [];
+  final List<Proyecto> _proyectos = [];
+  final List<Hito> _hitos = [];
+  final Map<String, DateTime> _planEliminado = {};
+
+  /// Cambia si cambia algo del plan, sin recorrer su contenido.
+  int get marcaPlan => Object.hash(
+    Object.hashAll(_tareas.map(identityHashCode)),
+    Object.hashAll(_proyectos.map(identityHashCode)),
+    Object.hashAll(_hitos.map(identityHashCode)),
+    Object.hashAll(_planEliminado.keys),
+  );
+  int? _marcaSellada;
+  Map<String, String> _selladas = {};
+
+  Boveda get _bovedaPlan => Boveda(
+    notas: const [],
+    tareas: _tareas,
+    proyectos: _proyectos,
+    hitos: _hitos,
+  );
+
+  void _recordarPlan() {
+    _selladas = PlanCompartido.contenidos(_bovedaPlan);
+    _marcaSellada = marcaPlan;
+  }
+
+  /// Fecha lo que ha cambiado y anota lo borrado, sea cual sea la operación.
+  void _sellarPlan() {
+    if (marcaPlan == _marcaSellada) return;
+    final ahora = _reloj();
+    final actuales = PlanCompartido.contenidos(_bovedaPlan);
+    bool cambiada(String clave) => actuales[clave] != _selladas[clave];
+    _sustituirTareas(
+      OperacionesPlan.conTodas(
+        _tareas,
+        (t) => cambiada('t:${t.id}') ? t.copiar(modificadaEl: ahora) : t,
+      ),
+    );
+    for (var i = 0; i < _proyectos.length; i++) {
+      if (cambiada('p:${_proyectos[i].id}')) {
+        _proyectos[i] = _proyectos[i].copiar(modificadoEl: ahora);
+      }
+    }
+    for (var i = 0; i < _hitos.length; i++) {
+      if (cambiada('h:${_hitos[i].id}')) {
+        _hitos[i] = _hitos[i].copiar(modificadoEl: ahora);
+      }
+    }
+    for (final clave in _selladas.keys) {
+      if (!actuales.containsKey(clave)) _planEliminado[clave] = ahora;
+    }
+    _planEliminado.removeWhere((clave, _) => actuales.containsKey(clave));
+    _recordarPlan();
+  }
+
   final Map<String, dynamic> _preferencias = {};
   List<Tarea> get tareas => List.unmodifiable(
     _tareas.where((tarea) => tarea.espacio == _espacioActivo),
@@ -65,6 +128,11 @@ class ControladorBoveda extends ChangeNotifier {
       (evento) => !evento.eliminado && evento.espacio == _espacioActivo,
     ),
   );
+  List<Proyecto> get proyectos => List.unmodifiable(
+    _proyectos.where((proyecto) => proyecto.espacio == _espacioActivo),
+  );
+  List<Hito> get hitos =>
+      List.unmodifiable(_hitos.where((hito) => hito.espacio == _espacioActivo));
   Map<String, dynamic> get preferencias => Map.unmodifiable(_preferencias);
 
   bool pluginHabilitado(String identificador) =>
@@ -84,6 +152,9 @@ class ControladorBoveda extends ChangeNotifier {
 
   bool get calendarioHabilitado =>
       RegistroPlugins.calendario.estaHabilitado(_preferencias);
+
+  bool get planificacionHabilitada =>
+      RegistroPlugins.planificacion.estaHabilitado(_preferencias);
   OrdenNotas get ordenNotas =>
       OrdenNotas.values
           .where((orden) => orden.name == _preferencias['orden_notas'])
@@ -193,22 +264,75 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  bool pluginIntegrado(String id) => RegistroPlugins.porId(id) != null;
+
+  /// Guarda un plugin importado o aplica los ajustes de uno integrado.
+  void importarPlugin(PaquetePlugin paquete) {
+    final ficha = paquete.manifiesto;
+    final integrado = RegistroPlugins.porId(ficha.id);
+    if (ficha.tipo == TipoPlugin.integrado) {
+      if (integrado == null) return;
+      _preferencias.addAll(ajustesAdmitidos(integrado, ficha));
+    } else {
+      if (integrado != null) return;
+      _preferencias[PluginsInstalados.clave] = PluginsInstalados.con(
+        _preferencias,
+        paquete,
+      );
+      _preferencias.remove(PluginsInstalados.claveActivo(ficha.id));
+    }
+    _cambio();
+  }
+
+  void desinstalarPlugin(String id) {
+    _preferencias[PluginsInstalados.clave] = PluginsInstalados.sin(
+      _preferencias,
+      id,
+    );
+    _preferencias.remove(PluginsInstalados.claveActivo(id));
+    _cambio();
+  }
+
+  /// Crea en el espacio activo el proyecto de una plantilla.
+  Proyecto crearProyectoTipo(String xml, DateTime comienzo) {
+    final tipo = ProyectoTipo.leer(xml, Dias.solo(comienzo), const Uuid().v4);
+    _proyectos.add(tipo.proyecto.copiar(espacio: _espacioActivo));
+    _hitos.addAll(tipo.hitos.map((h) => h.copiar(espacio: _espacioActivo)));
+    _tareas.addAll(
+      OperacionesPlan.quitarCiclos([
+        for (final tarea in tipo.tareas) tarea.copiar(espacio: _espacioActivo),
+      ]),
+    );
+    _cambio();
+    return tipo.proyecto;
+  }
+
   void anadirTarea(String titulo, {String? padre, DateTime? vencimiento}) {
     if (titulo.trim().isEmpty) return;
-    final nueva = Tarea(
-      id: const Uuid().v4(),
-      titulo: titulo.trim(),
-      espacio: padre == null ? _espacioActivo : Espacio.idPrincipal,
-      vencimiento: vencimiento,
+    guardarTarea(
+      Tarea(
+        id: const Uuid().v4(),
+        titulo: titulo.trim(),
+        vencimiento: vencimiento,
+      ),
+      padre: padre,
     );
-    if (padre == null) {
-      _tareas.add(nueva);
+  }
+
+  /// Añade la tarea o sustituye la que tenga su identificador.
+  void guardarTarea(Tarea tarea, {String? padre}) {
+    if (Plan(_tareas)[tarea.id] != null) {
+      _sustituirTareas(
+        OperacionesPlan.transformar(_tareas, tarea.id, (_) => tarea),
+      );
     } else {
-      _transformarTarea(
-        padre,
-        (tarea) => tarea.copiar(
-          completada: false,
-          subtareas: [...tarea.subtareas, nueva],
+      _sustituirTareas(
+        OperacionesPlan.anadir(
+          _tareas,
+          tarea.copiar(
+            espacio: padre == null ? _espacioActivo : Espacio.idPrincipal,
+          ),
+          padre: padre,
         ),
       );
     }
@@ -230,6 +354,114 @@ class ControladorBoveda extends ChangeNotifier {
       ),
     );
     _cambio();
+  }
+
+  /// Aplica un cambio a las tareas del espacio activo.
+  void cambiarTareas(List<Tarea> Function(List<Tarea> tareas) cambio) {
+    final nuevas = cambio(tareas);
+    _sustituirTareas([
+      ..._tareas.where((tarea) => tarea.espacio != _espacioActivo),
+      for (final tarea in nuevas) tarea.copiar(espacio: _espacioActivo),
+    ]);
+    _cambio();
+  }
+
+  void cambiarEstadoTarea(String id, EstadoTarea estado) {
+    final previa = Plan(_tareas)[id];
+    if (previa == null) return;
+    var nuevas = OperacionesPlan.cambiarEstado(_tareas, id, estado, _reloj());
+    if (planificacionHabilitada &&
+        estado == EstadoTarea.completada &&
+        !previa.tarea.completada) {
+      final siguiente = OperacionesPlan.siguiente(
+        previa.tarea,
+        const Uuid().v4,
+        Dias.solo(_reloj()),
+      );
+      if (siguiente != null) {
+        nuevas = OperacionesPlan.anadir(
+          nuevas,
+          siguiente,
+          padre: previa.padre?.id,
+          posicion: previa.posicion + 1,
+        );
+      }
+    }
+    _sustituirTareas(nuevas);
+    _cambio();
+  }
+
+  void guardarProyecto(Proyecto proyecto) {
+    final i = _proyectos.indexWhere((p) => p.id == proyecto.id);
+    if (i < 0) {
+      _proyectos.add(proyecto.copiar(espacio: _espacioActivo));
+    } else {
+      _proyectos[i] = proyecto;
+    }
+    _cambio();
+  }
+
+  /// Con [conservar], sus tareas e hitos quedan sin proyecto.
+  void eliminarProyecto(String id, {required bool conservar}) {
+    _proyectos.removeWhere((p) => p.id == id);
+    if (conservar) {
+      for (var i = 0; i < _tareas.length; i++) {
+        if (_tareas[i].proyecto == id) {
+          _tareas[i] = _tareas[i].copiar(proyecto: '');
+        }
+      }
+      for (var i = 0; i < _hitos.length; i++) {
+        if (_hitos[i].proyecto == id) {
+          _hitos[i] = _hitos[i].copiar(proyecto: '');
+        }
+      }
+    } else {
+      for (final raiz in _tareas.where((t) => t.proyecto == id).toList()) {
+        _sustituirTareas(OperacionesPlan.eliminar(_tareas, raiz.id));
+      }
+      for (final hito in _hitos.where((h) => h.proyecto == id).toList()) {
+        _quitarHito(hito.id);
+      }
+    }
+    _cambio();
+  }
+
+  void guardarHito(Hito hito) {
+    final i = _hitos.indexWhere((h) => h.id == hito.id);
+    if (i < 0) {
+      _hitos.add(hito.copiar(espacio: _espacioActivo));
+    } else {
+      _hitos[i] = hito;
+    }
+    _cambio();
+  }
+
+  void eliminarHito(String id) {
+    _quitarHito(id);
+    _cambio();
+  }
+
+  void _quitarHito(String id) {
+    _hitos.removeWhere((h) => h.id == id);
+    _sustituirTareas(
+      OperacionesPlan.conTodas(
+        _tareas,
+        (t) => t.hito == id ? t.copiar(hito: '') : t,
+      ),
+    );
+  }
+
+  void _moverPlanAlPrincipal(bool Function(String espacio) mover) {
+    for (var i = 0; i < _proyectos.length; i++) {
+      if (mover(_proyectos[i].espacio)) {
+        _proyectos[i] = _proyectos[i].copiar(espacio: Espacio.idPrincipal);
+      }
+    }
+    for (var i = 0; i < _hitos.length; i++) {
+      if (mover(_hitos[i].espacio)) {
+        _hitos[i] = _hitos[i].copiar(espacio: Espacio.idPrincipal);
+      }
+    }
   }
 
   EventoCalendario crearEvento({
@@ -296,48 +528,27 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void completarTarea(String id, bool completada) {
-    Tarea completar(Tarea tarea) => tarea.copiar(
-      completada: completada,
-      subtareas: tarea.subtareas.map(completar).toList(),
+    final tarea = Plan(_tareas)[id]?.tarea;
+    if (tarea == null || tarea.completada == completada) return;
+    cambiarEstadoTarea(
+      id,
+      completada ? EstadoTarea.completada : EstadoTarea.pendiente,
     );
-    _transformarTarea(id, completar);
-    _cambio();
   }
 
   void eliminarTarea(String id) {
-    List<Tarea> eliminar(List<Tarea> tareas) =>
-        tareas.where((t) => t.id != id).map((t) {
-          final hijas = eliminar(t.subtareas);
-          return t.copiar(
-            subtareas: hijas,
-            completada: hijas.isEmpty
-                ? t.completada
-                : hijas.every((h) => h.completada),
-          );
-        }).toList();
-    final resultado = eliminar(_tareas);
-    _tareas
-      ..clear()
-      ..addAll(resultado);
+    _sustituirTareas(OperacionesPlan.eliminar(_tareas, id));
     _cambio();
   }
 
-  void _transformarTarea(String id, Tarea Function(Tarea) transformar) {
-    Tarea visitar(Tarea tarea) {
-      if (tarea.id == id) return transformar(tarea);
-      final hijas = tarea.subtareas.map(visitar).toList();
-      return tarea.copiar(
-        subtareas: hijas,
-        completada: hijas.isEmpty
-            ? tarea.completada
-            : hijas.every((h) => h.completada),
-      );
-    }
+  void _transformarTarea(String id, Tarea Function(Tarea) transformar) =>
+      _sustituirTareas(OperacionesPlan.transformar(_tareas, id, transformar));
 
-    final resultado = _tareas.map(visitar).toList();
+  void _sustituirTareas(List<Tarea> tareas) {
+    final nuevas = List.of(tareas);
     _tareas
       ..clear()
-      ..addAll(resultado);
+      ..addAll(nuevas);
   }
 
   final Map<String, Adjunto> _adjuntos = {};
@@ -373,6 +584,7 @@ class ControladorBoveda extends ChangeNotifier {
     List<Adjunto> adjuntos = const [],
     List<Espacio>? espacios,
     Map<String, DateTime>? purgadas,
+    PlanCompartido? plan,
   }) {
     final todos = {
       ..._adjuntos,
@@ -399,7 +611,26 @@ class ControladorBoveda extends ChangeNotifier {
       _olvidar(purgadas.keys.toSet());
     }
     _aplicarEspacios(carpetas, espacios ?? this.espacios);
-    // Las tareas y eventos son locales: no desaparecen si otro dispositivo elimina su espacio.
+    if (plan != null) {
+      // Los proyectos conservan el orden que tienen aquí.
+      final lugar = {for (final (i, p) in _proyectos.indexed) p.id: i};
+      final proyectos = plan.proyectos
+        ..sort(
+          (a, b) => (lugar[a.id] ?? 1 << 30).compareTo(lugar[b.id] ?? 1 << 30),
+        );
+      _sustituirTareas(plan.tareas);
+      _proyectos
+        ..clear()
+        ..addAll(proyectos);
+      _hitos
+        ..clear()
+        ..addAll(plan.hitos);
+      _planEliminado
+        ..clear()
+        ..addAll(plan.eliminados);
+      _recordarPlan();
+    }
+    // Nada desaparece si otro dispositivo elimina su espacio.
     for (var i = 0; i < _tareas.length; i++) {
       if (!_nombresEspacios.containsKey(_tareas[i].espacio)) {
         _tareas[i] = _tareas[i].copiar(espacio: Espacio.idPrincipal);
@@ -410,6 +641,7 @@ class ControladorBoveda extends ChangeNotifier {
         _eventos[i] = _eventos[i].copiar(espacio: Espacio.idPrincipal);
       }
     }
+    _moverPlanAlPrincipal((e) => !_nombresEspacios.containsKey(e));
     if (!_nombresEspacios.containsKey(_espacioActivo)) {
       _abrirEspacio(Espacio.idPrincipal);
     }
@@ -656,8 +888,11 @@ class ControladorBoveda extends ChangeNotifier {
           _eventos[i] = _eventos[i].copiar(espacio: Espacio.idPrincipal);
         }
       }
+      _moverPlanAlPrincipal((espacio) => espacio == id);
     } else {
       _tareas.removeWhere((tarea) => tarea.espacio == id);
+      _proyectos.removeWhere((proyecto) => proyecto.espacio == id);
+      _hitos.removeWhere((hito) => hito.espacio == id);
       for (var i = _eventos.length - 1; i >= 0; i--) {
         if (_eventos[i].espacio != id) continue;
         if (_eventos[i].googleId == null) {
@@ -676,6 +911,7 @@ class ControladorBoveda extends ChangeNotifier {
     _carpetasEspacios.remove(id);
     _sesionesEspacios.remove(id);
     _preferencias.remove('carpetas_plegadas_$id');
+    _preferencias.remove('plan_proyecto_$id');
     if (_espacioActivo == id) _abrirEspacio(Espacio.idPrincipal);
     _cambio();
   }
@@ -884,6 +1120,9 @@ class ControladorBoveda extends ChangeNotifier {
     modoOscuro: modoOscuro,
     tareas: List.of(_tareas),
     eventos: List.of(_eventos),
+    proyectos: List.of(_proyectos),
+    hitos: List.of(_hitos),
+    planEliminado: Map.of(_planEliminado),
     preferencias: Map.of(_preferencias),
   );
 
@@ -915,6 +1154,16 @@ class ControladorBoveda extends ChangeNotifier {
       _eventos
         ..clear()
         ..addAll(boveda.eventos);
+      _proyectos
+        ..clear()
+        ..addAll(boveda.proyectos);
+      _hitos
+        ..clear()
+        ..addAll(boveda.hitos);
+      _planEliminado
+        ..clear()
+        ..addAll(boveda.planEliminado);
+      _recordarPlan();
       _preferencias
         ..clear()
         ..addAll(boveda.preferencias);
@@ -1380,6 +1629,7 @@ class ControladorBoveda extends ChangeNotifier {
     if (_idsMarcadas.isNotEmpty) {
       _idsMarcadas.retainAll(notasVisibles.map((nota) => nota.id));
     }
+    _sellarPlan();
     _revision++;
     _notificar();
     // Las escrituras serializadas agrupan los cambios recibidos durante un guardado.

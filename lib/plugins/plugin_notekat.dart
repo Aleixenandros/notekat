@@ -18,6 +18,10 @@ abstract class PluginNotekat {
   /// Título de su sección en Opciones cuando [tieneAjustes] es cierto.
   String get tituloAjustes => nombre;
 
+  /// Preferencias que se incluyen al exportar el plugin, con su valor de
+  /// fábrica. Nunca cuentas, direcciones ni credenciales.
+  Map<String, Object> get ajustesExportables => const {};
+
   /// Indica si el plugin está activo según las preferencias actuales.
   bool estaHabilitado(Map<String, dynamic> preferencias) =>
       preferencias[clavePreferencia] as bool? ?? false;

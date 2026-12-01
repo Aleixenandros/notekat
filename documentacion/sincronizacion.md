@@ -1,6 +1,6 @@
 # Sincronización de notas
 
-La sincronización es un plugin desactivado de fábrica. Actívalo en **Opciones → Plugins → Sincronización**: aparecerán la sección **Opciones → Sincronización** y, al pie de la columna de notas, el destino, el estado, la fecha de la última sincronización y un botón para sincronizar. Desactivarlo no borra ninguna copia. «Cambios pendientes» indica que este dispositivo tiene notas, carpetas, espacios o adjuntos que el destino aún no ha recibido.
+La sincronización es un plugin desactivado de fábrica. Actívalo en **Opciones → Plugins → Sincronización**: aparecerán la sección **Opciones → Sincronización** y, al pie de la columna de notas, el destino, el estado, la fecha de la última sincronización y un botón para sincronizar. Desactivarlo no borra ninguna copia. «Cambios pendientes» indica que este dispositivo tiene notas, tareas, carpetas, espacios o adjuntos que el destino aún no ha recibido.
 
 ## Sincronización automática
 
@@ -30,7 +30,7 @@ El acceso recordado se guarda en el almacén seguro del sistema (Secret Service 
 
 Notekat lee y escribe `notekat-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña se guarda solo en el [almacén seguro](#sincronización-automática), si lo permites; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
 
-El documento incluye notas, carpetas, espacios y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](editor.md#adjuntos).
+El documento incluye notas, tareas, proyectos, hitos, carpetas, espacios y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](editor.md#adjuntos).
 
 El servidor debe admitir GET, PUT y precondiciones HTTP; con HEAD se evita descargar la bóveda para comprobar si ha cambiado. Si existe el documento, debe proporcionar un ETag fuerte; la escritura utiliza `If-Match`. En la primera escritura se utiliza `If-None-Match: *`. Un cambio concurrente produce un error recuperable; vuelve a sincronizar para obtener la nueva versión. Los redireccionamientos no se siguen automáticamente para no reenviar credenciales a otro destino.
 
@@ -75,8 +75,14 @@ Cada dispositivo conserva la huella de la última versión compartida. Si solo c
 
 Mover una nota a la papelera se propaga como estado recuperable. Eliminarla definitivamente también se propaga: el documento conserva su identificador y la fecha de su última versión para que no reaparezca. Si otro dispositivo la había modificado sin sincronizar, prevalece esa versión. Los adjuntos no se eliminan.
 
-Los espacios siguen las mismas reglas que las carpetas. Cuando existe más de uno, la bóveda usa el formato 3, que las versiones hasta la 0.2.4 rechazan: actualiza Notekat en todos los dispositivos antes de crear espacios. Si otro dispositivo elimina un espacio, sus tareas locales pasan al principal.
+Los espacios siguen las mismas reglas que las carpetas. Cuando existe más de uno, la bóveda usa el formato 3, que las versiones hasta la 0.2.4 rechazan: actualiza Notekat en todos los dispositivos antes de crear espacios. Si otro dispositivo elimina un espacio, las tareas que otro le hubiera añadido pasan al principal.
 
- El renombrado y la eliminación de carpetas previamente sincronizadas también se propagan; al eliminar una carpeta, sus notas pasan a la raíz. Si una nota concurrente o en conflicto todavía utiliza una carpeta, esta se conserva. En la primera conexión se reúnen las carpetas existentes en ambos lados. No se sincronizan tareas, preferencias, catálogos personalizados ni credenciales. El transporte cifra en tránsito únicamente cuando se usa HTTPS; no hay cifrado de extremo a extremo del documento remoto.
+ El renombrado y la eliminación de carpetas previamente sincronizadas también se propagan; al eliminar una carpeta, sus notas pasan a la raíz. Si una nota concurrente o en conflicto todavía utiliza una carpeta, esta se conserva. En la primera conexión se reúnen las carpetas existentes en ambos lados. No se sincronizan los eventos del calendario (tienen su propia sincronización), las preferencias, los plugins importados, catálogos personalizados ni credenciales. El transporte cifra en tránsito únicamente cuando se usa HTTPS; no hay cifrado de extremo a extremo del documento remoto.
+
+### Tareas, proyectos e hitos
+
+Se comparten siempre, con o sin el plugin **Tareas avanzadas**. Se mezclan campo a campo: completar una tarea en un dispositivo y cambiar su fecha en otro conserva ambas cosas. Si los dos cambian el mismo campo prevalece el cambio más reciente, según el reloj de cada dispositivo; si es el título o la descripción de una tarea, se conserva además la otra versión como una tarea aparte.
+
+Lo eliminado se anota para que no reaparezca, salvo que otro dispositivo lo estuviera cambiando sin sincronizar. Que el documento llegue sin tareas no elimina nada: las versiones hasta la 0.4.0 lo reescriben sin ellas, y vuelven con la siguiente sincronización de un dispositivo actualizado.
 
 Las pruebas del proyecto ejecutan un servidor HTTP local para comprobar autorización y ETag, y dos bóvedas sobre una carpeta temporal para comprobar intercambio y conflictos. Una configuración concreta de NAS debe probarse con su servidor real.

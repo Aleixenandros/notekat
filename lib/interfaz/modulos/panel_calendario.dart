@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/evento_calendario.dart';
+import '../../dominio/proyecto.dart';
 import '../../dominio/tarea.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../sincronizacion/gestor_calendario.dart';
@@ -131,6 +132,10 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
       final tareas = ajustes.mostrarTareas
           ? _tareasConFecha(widget.controlador.tareas)
           : const <Tarea>[];
+      final hitos =
+          ajustes.mostrarTareas && widget.controlador.planificacionHabilitada
+          ? widget.controlador.hitos
+          : const <Hito>[];
       final eventosDia =
           eventos.where((e) => e.ocupaDia(_seleccionado)).toList()
             ..sort((a, b) {
@@ -152,12 +157,16 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
             context,
             eventos: eventos,
             tareas: tareas,
+            hitos: hitos,
             lunesPrimero: ajustes.primerDiaLunes,
           );
           final agenda = _agendaDia(
             context,
             eventosDia: eventosDia,
             tareasDia: tareasDia,
+            hitosDia: hitos
+                .where((h) => _mismoDia(h.fecha.toLocal(), _seleccionado))
+                .toList(),
             mostrarTareas: ajustes.mostrarTareas,
           );
           return ListView(
@@ -290,6 +299,7 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
     BuildContext context, {
     required List<EventoCalendario> eventos,
     required List<Tarea> tareas,
+    required List<Hito> hitos,
     required bool lunesPrimero,
   }) {
     final tema = Theme.of(context);
@@ -390,9 +400,11 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
                 final esHoy = _mismoDia(dia, _hoy);
                 final elegido = _mismoDia(dia, _seleccionado);
                 final hayEventos = eventos.any((e) => e.ocupaDia(dia));
-                final hayTareas = tareas.any(
-                  (t) => _mismoDia(t.vencimiento!.toLocal(), dia),
-                );
+                final hayTareas =
+                    tareas.any(
+                      (t) => _mismoDia(t.vencimiento!.toLocal(), dia),
+                    ) ||
+                    hitos.any((h) => _mismoDia(h.fecha.toLocal(), dia));
                 return Material(
                   color: elegido
                       ? tema.colorScheme.primary.withValues(alpha: .16)
@@ -468,6 +480,7 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
     BuildContext context, {
     required List<EventoCalendario> eventosDia,
     required List<Tarea> tareasDia,
+    required List<Hito> hitosDia,
     required bool mostrarTareas,
   }) {
     final local = MaterialLocalizations.of(context);
@@ -498,7 +511,7 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
               ],
             ),
             const Divider(height: 20),
-            if (eventosDia.isEmpty && tareasDia.isEmpty)
+            if (eventosDia.isEmpty && tareasDia.isEmpty && hitosDia.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: EstadoVacio(
@@ -507,6 +520,26 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
                 ),
               )
             else ...[
+              for (final hito in hitosDia)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        hito.alcanzado ? Icons.flag : Icons.outlined_flag,
+                        size: 17,
+                        color: tema.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${t('Hito')} · ${hito.titulo}',
+                          style: const TextStyle(fontSize: 13.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (eventosDia.isNotEmpty) ...[
                 Text(
                   t('EVENTOS'),

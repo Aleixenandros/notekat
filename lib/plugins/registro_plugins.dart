@@ -1,6 +1,7 @@
 import 'plugin_calendario.dart';
 import 'plugin_casillas.dart';
 import 'plugin_exportacion.dart';
+import 'plugin_planificacion.dart';
 import 'plugin_sincronizacion.dart';
 
 /// Catálogo central de plugins integrados en Notekat.
@@ -9,6 +10,7 @@ abstract final class RegistroPlugins {
   static const exportacion = PluginExportacion();
   static const casillas = PluginCasillas();
   static const calendario = PluginCalendario();
+  static const planificacion = PluginPlanificacion();
 
   /// Orden en que se muestran en Opciones → Plugins.
   static const List<PluginNotekat> integrados = [
@@ -16,6 +18,7 @@ abstract final class RegistroPlugins {
     exportacion,
     casillas,
     calendario,
+    planificacion,
   ];
 
   static PluginNotekat? porId(String identificador) {

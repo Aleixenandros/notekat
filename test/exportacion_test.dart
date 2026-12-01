@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/plugins/ajustes_exportacion.dart';
+import 'package:notekat/plugins/imagen_marca.dart';
 import 'package:notekat/plugins/plugin_exportacion.dart';
 import 'package:xml/xml.dart';
 
@@ -23,6 +26,68 @@ void main() {
     final archivo = await plugin.exportar([nota], FormatoExportacion.markdown);
     expect(utf8.decode(archivo.bytes), nota.contenido);
     expect(archivo.nombre, 'Diseño y acción.md');
+  });
+
+  test('La marca de agua puede ser una imagen', () async {
+    final imagen = await _imagenPrueba(1600, 400);
+    final png = await ImagenMarca.preparar(imagen);
+    expect(png.length, lessThanOrEqualTo(ImagenMarca.maximoGuardado));
+    final ajustes = AjustesExportacion.desde({
+      'exp_marca': true,
+      'exp_marca_tipo': 'imagen',
+      'exp_marca_imagen': base64Encode(png),
+      'exp_marca_girar': true,
+      'exp_marca_tamano': 'grande',
+    });
+    expect(ajustes.marca, isNull);
+    expect(ajustes.imagen, png);
+    final nota = Nota(
+      id: 'n',
+      titulo: 'N',
+      contenido: 'Texto',
+      creadaEl: DateTime(2026),
+      modificadaEl: DateTime(2026),
+    );
+    final html = utf8.decode(
+      (await const PluginExportacion().exportar(
+        [nota],
+        FormatoExportacion.html,
+        ajustes: ajustes,
+      )).bytes,
+    );
+    expect(html, contains("img-src 'self' data:"));
+    expect(html, contains('src="data:image/png;base64,'));
+    expect(html, contains('width:85vmin'));
+    for (final girar in [false, true]) {
+      final pdf = latin1.decode(
+        (await const PluginExportacion().exportar(
+          [nota],
+          FormatoExportacion.pdf,
+          ajustes: AjustesExportacion(
+            marcaAgua: true,
+            tipoMarca: TipoMarca.imagen,
+            imagenMarca: base64Encode(png),
+            girarMarca: girar,
+          ),
+        )).bytes,
+      );
+      expect(pdf, contains('/Image'));
+    }
+
+    // Sin imagen, o con algo que no lo es, no se imprime ninguna marca.
+    for (final mala in ['', 'no base 64', base64Encode(List.filled(60, 7))]) {
+      final sin = AjustesExportacion.desde({
+        'exp_marca': true,
+        'exp_marca_tipo': 'imagen',
+        'exp_marca_imagen': mala,
+      });
+      expect(sin.imagen, isNull);
+      expect(sin.marca, isNull);
+    }
+    await expectLater(
+      ImagenMarca.preparar(Uint8List.fromList([1, 2, 3])),
+      throwsFormatException,
+    );
   });
 
   test('La marca de agua y los demás ajustes son opcionales', () async {
@@ -163,4 +228,16 @@ void main() {
     ], FormatoExportacion.pdf);
     expect(utf8.decode(archivo.bytes.take(4).toList()), '%PDF');
   });
+}
+
+Future<Uint8List> _imagenPrueba(int ancho, int alto) async {
+  final grabadora = ui.PictureRecorder();
+  ui.Canvas(grabadora).drawCircle(
+    ui.Offset(ancho / 2, alto / 2),
+    alto / 2,
+    ui.Paint()..color = const ui.Color(0xFF1D4F9E),
+  );
+  final imagen = await grabadora.endRecording().toImage(ancho, alto);
+  final datos = await imagen.toByteData(format: ui.ImageByteFormat.png);
+  return datos!.buffer.asUint8List();
 }

@@ -176,14 +176,20 @@ void main() {
     await cerrar();
   });
 
-  testWidgets('Las tareas y las preferencias no disparan envíos', (p) async {
+  testWidgets('Las preferencias no disparan envíos y las tareas sí', (p) async {
     await preparar(preferencias: {'sinc_intervalo': 0});
     await g.sincronizar();
     final lecturas = destino.lecturas;
-    c.anadirTarea('Local');
     c.configurar('tema', 'esmeralda');
     await p.pump(const Duration(minutes: 5));
     expect(destino.lecturas + destino.consultas, lecturas);
+    expect(g.estado, EstadoSincronizacion.alDia);
+    c.anadirTarea('Compartida');
+    expect(g.estado, EstadoSincronizacion.pendiente);
+    await p.pump(const Duration(seconds: 31));
+    await p.pump(const Duration(seconds: 1));
+    expect(destino.contenido, contains('Compartida'));
+    expect(g.estado, EstadoSincronizacion.alDia);
     await cerrar();
   });
 

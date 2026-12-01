@@ -1,6 +1,33 @@
 # Plugins y exportación
 
-`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas` y `PluginCalendario`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compilan con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas`, `PluginCalendario` y `PluginPlanificacion`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compilan con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+
+## Tareas avanzadas
+
+1. Activa **Tareas avanzadas** en **Opciones → Plugins**.
+2. Abre **Tareas**. Verás las mismas tareas que antes, con estas vistas:
+   - **Resumen:** lo abierto y lo atrasado, avance de los proyectos, próximos hitos y carga por responsable.
+   - **Lista:** árbol de tareas, o agrupadas por proyecto, estado, prioridad, hito o responsable.
+   - **Tablero:** una columna por estado. Arrastra las tarjetas; en pantallas táctiles, mantenlas pulsadas antes. Muestra las tareas sin subtareas.
+   - **Gantt:** arrastra una barra para moverla y sus extremos para cambiar la duración. Con el teclado, flechas y Mayús + flechas sobre la barra. Pulsa en un día de una tarea sin fechas para programarla.
+   - **Hoja de ruta:** proyectos, fases (tareas de primer nivel con subtareas) e hitos.
+   - **Hitos:** fechas clave con sus tareas y su situación.
+
+Al mover una tarea, las que dependen de ella se retrasan lo necesario, sin adelantarse nunca; se puede deshacer y desactivar en **Opciones → Tareas avanzadas**. La ruta crítica señala las tareas que, si se retrasan, alargan el proyecto. La línea base guarda las fechas actuales para compararlas después.
+
+El menú **Más acciones** exporta a CSV o crea una nota con el plan. Los días cuentan como naturales: los fines de semana se sombrean, pero no se excluyen del cálculo.
+
+Las tareas, los proyectos y los hitos [se comparten al sincronizar](sincronizacion.md#tareas-proyectos-e-hitos).
+
+## Importar, exportar y crear plugins
+
+En **Opciones → Plugins**:
+
+- **Importar plugin** admite un ZIP con `plugin.xml`. Antes de guardarlo muestra su ficha y, si ya estaba, de qué versión a cuál se pasa.
+- **Crear plugin** reúne notas (como plantillas o como fragmentos) y proyectos en un ZIP para compartir.
+- **Exportar** guarda cualquier plugin. El paquete de los incluidos en Notekat lleva su ficha y sus ajustes, nunca cuentas, direcciones, credenciales ni imágenes; al importarlo en otro dispositivo se aplican esos ajustes.
+
+Los plugins importados **no ejecutan código**: solo aportan textos. Sus plantillas aparecen en **Nueva nota con plantilla** (menú de la columna y de las carpetas), los fragmentos en **Insertar** del editor y los proyectos tipo en **Nuevo** de Tareas avanzadas. El formato está en la [guía de plugins](crear_plugin.md#paquetes-importables).
 
 ## Calendario y Google Calendar
 
@@ -30,7 +57,7 @@ El menú actúa sobre la nota pulsada, aunque otra esté abierta en el editor. E
 
 Para exportar varias notas, selecciónalas con **Ctrl/Cmd + clic**, con **Mayús + clic** para un rango, o activa **Seleccionar notas** y usa las casillas. Abre el menú de una nota marcada o **Acciones de la selección**. La selección también permite mover a carpeta, añadir o quitar favoritas, enviar a la papelera y restaurar. Enviar varias notas a la papelera permite deshacer todo el lote. «Seleccionar todas» incluye solo las notas visibles; cambiar de búsqueda o filtro limpia la selección. Con el foco en el listado, Ctrl/Cmd+A selecciona las notas visibles y Escape limpia la selección. Mayús+F10 o la tecla de menú contextual abren las acciones del elemento enfocado. Estos atajos no sustituyen la selección de texto dentro del editor. Un clic normal tras usar Ctrl/Cmd abre la nota y termina la selección; el modo de casillas activado expresamente se mantiene hasta cancelarlo.
 
-El formato se elige en cada exportación. En **Opciones → Exportación** se configuran la marca de agua (desactivada de fábrica, en PDF y HTML), el título y los datos de la nota, el papel (A4, A5 o Carta), la orientación y el número de página. Markdown y ODS no se modifican. PDF, HTML y ODS reúnen las notas seleccionadas en un documento; Markdown utiliza un ZIP cuando hay varias.
+El formato se elige en cada exportación. En **Opciones → Exportación** se configuran la marca de agua (un texto o una imagen, desactivada de fábrica, en PDF y HTML), el título y los datos de la nota, el papel (A4, A5 o Carta), la orientación y el número de página. Markdown y ODS no se modifican. PDF, HTML y ODS reúnen las notas seleccionadas en un documento; Markdown utiliza un ZIP cuando hay varias.
 
 ## Formatos
 

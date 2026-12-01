@@ -171,6 +171,7 @@ class GestorSincronizacion extends ChangeNotifier {
     ]),
     Object.hashAll(controlador.purgadas.keys),
     Object.hashAll(controlador.adjuntos.map((a) => a.id)),
+    controlador.marcaPlan,
   );
 
   /// Si este dispositivo tiene algo que el destino aún no ha recibido.

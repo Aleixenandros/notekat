@@ -28,6 +28,21 @@ class SelectorArchivosMemoria extends FilePickerPlatform {
   }
 
   @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => (await pickFiles()).firstOrNull;
+
+  @override
   Future<Uri?> saveFile({
     required String fileName,
     required Uint8List bytes,

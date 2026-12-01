@@ -20,12 +20,16 @@ Los plugins de Notekat se compilan junto con la aplicación: no hay descarga ni 
 
 ## Mapa de archivos implicados
 
-Notekat incluye cuatro plugins integrados en `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) como referencia real:
+Notekat incluye cinco plugins integrados en `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) como referencia real:
 
 - **Sincronización:** `lib/plugins/plugin_sincronizacion.dart`, `lib/sincronizacion/` y `lib/interfaz/modulos/panel_sincronizacion.dart`.
 - **Exportación de notas:** `lib/plugins/plugin_exportacion.dart`, `lib/plugins/ajustes_exportacion.dart` y `lib/interfaz/modulos/panel_exportacion.dart`.
 - **Casillas Markdown:** `lib/plugins/plugin_casillas.dart`, `lib/plugins/ajustes_casillas.dart`, `lib/interfaz/modulos/panel_casillas.dart` y `lib/interfaz/modulos/panel_ajustes_casillas.dart`.
 - **Calendario y Google Calendar:** `lib/plugins/plugin_calendario.dart`, `lib/plugins/ajustes_calendario.dart`, `lib/sincronizacion/transporte_google_calendar.dart`, `lib/sincronizacion/servicio_calendario.dart`, `lib/sincronizacion/gestor_calendario.dart`, `lib/interfaz/modulos/panel_calendario.dart` y `lib/interfaz/modulos/panel_ajustes_calendario.dart`.
+
+- **Tareas avanzadas:** `lib/plugins/plugin_planificacion.dart`, `lib/plugins/ajustes_planificacion.dart`, `lib/plugins/planificacion/` (cálculo puro), `lib/dominio/proyecto.dart` y `lib/interfaz/modulos/planificacion/`.
+
+Cada plugin integrado tiene su ficha en `recursos/plugins/<identificador>.xml`, con el mismo nombre y descripción que la clase. Sube su `version` al cambiarlo. `PluginNotekat.ajustesExportables` indica qué preferencias acompañan al paquete al exportarlo.
 
 Al añadir un nuevo plugin (por ejemplo, `estadisticas` o uno similar a `casillas`), tocarás estas piezas:
 
@@ -217,6 +221,51 @@ Si tu plugin añade dependencias en `pubspec.yaml`, comprueba también que compi
 
 - `documentacion/plugins.md` (uso del nuevo plugin para usuarios).
 - `CAMBIOS.md` (cuando se prepare la siguiente versión).
+
+---
+
+## Paquetes importables
+
+Quien no compila Notekat puede compartir contenido en un ZIP con `plugin.xml` y los archivos que menciona (UTF-8, `.md`, `.txt` o `.xml`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="actas-de-reunion" version="1.0.0" tipo="contenido">
+  <nombre>Actas de reunión</nombre>
+  <nombre idioma="en">Meeting minutes</nombre>
+  <descripcion>Plantillas para reuniones.</descripcion>
+  <autor>Nombre del autor</autor>
+  <web>https://example.org</web>
+  <licencia>CC BY 4.0</licencia>
+  <novedades>Primera versión.</novedades>
+  <notekat minima="0.5.0"/>
+  <contenido>
+    <plantilla archivo="plantillas/acta.md">
+      <titulo>Acta</titulo>
+      <descripcion>Asistentes, acuerdos y tareas.</descripcion>
+    </plantilla>
+    <fragmento archivo="fragmentos/firma.md"><titulo>Firma</titulo></fragmento>
+    <proyecto archivo="proyectos/lanzamiento.xml"><titulo>Lanzamiento</titulo></proyecto>
+  </contenido>
+</plugin>
+```
+
+- Obligatorios: `formato`, `id` (minúsculas, números y guiones), `version` (`1.0.0`), `nombre`, `autor` y al menos un contenido.
+- Plantillas y fragmentos pueden usar `{{fecha}}`, `{{hora}}` y `{{titulo}}`.
+- Límites: 512 KB comprimido, 256 KB de texto y 100 archivos. Se rechazan las entidades XML y las rutas que salgan del paquete; lo que la ficha no menciona no se guarda.
+- El identificador de un plugin integrado está reservado. El autor es una declaración: los paquetes no van firmados.
+
+Un proyecto tipo cuenta los días desde su comienzo:
+
+```xml
+<proyecto nombre="Lanzamiento" color="2">
+  <hito id="h1" titulo="Publicación" dia="20"/>
+  <tarea id="t1" titulo="Diseño" inicio="0" fin="4" prioridad="alta" horas="16"/>
+  <tarea id="t2" titulo="Desarrollo" depende="t1" hito="h1">
+    <tarea id="t3" titulo="Plantillas" inicio="5" fin="9"/>
+  </tarea>
+</proyecto>
+```
 
 ---
 

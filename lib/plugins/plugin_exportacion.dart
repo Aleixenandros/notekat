@@ -39,6 +39,13 @@ class PluginExportacion extends PluginNotekat {
       'Haz clic derecho sobre una nota y elige «Exportar a…». En móvil, mantén pulsada la nota o usa su botón de opciones.';
   @override
   bool get tieneAjustes => true;
+
+  /// Sin la imagen de la marca, que es de cada cual y puede ser grande.
+  @override
+  Map<String, Object> get ajustesExportables => {
+    for (final ajuste in AjustesExportacion.predeterminados.entries)
+      if (ajuste.key != 'exp_marca_imagen') ajuste.key: ajuste.value,
+  };
   @override
   String get tituloAjustes => 'Exportación';
   @override
@@ -124,7 +131,7 @@ class PluginExportacion extends PluginNotekat {
         final contenido =
             '<!doctype html><html lang="es"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\'">'
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\'${ajustes.imagen == null ? '' : ' data:'}">'
             '<title>${_escapar(nombre)}</title><style>body{font:16px/1.8 system-ui;max-width:850px;margin:48px auto;padding:24px;color:#262330}'
             'h1,h2,h3{line-height:1.3}article{margin-bottom:64px}pre,blockquote{padding:18px;background:#f5f2fa;border-radius:8px}'
             'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
@@ -236,6 +243,11 @@ class PluginExportacion extends PluginNotekat {
   /// Se repite en cada página al imprimir y no estorba al seleccionar.
   String _estiloMarca(AjustesExportacion ajustes) {
     final marca = ajustes.marca;
+    if (ajustes.imagen != null) {
+      return '.datos{color:#6b6573}'
+          '.marca{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;user-select:none;z-index:-1;overflow:hidden}'
+          '.marca img{width:${(ajustes.tamanoMarca.proporcion * 100).round()}vmin;max-height:85vh;object-fit:contain;opacity:${ajustes.opacidad}${ajustes.girarMarca ? ';transform:rotate(-35deg)' : ''}}';
+    }
     if (marca == null) return ajustes.datos ? '.datos{color:#6b6573}' : '';
     final tamano = (100 / math.max(1, marca.runes.length)).clamp(2, 14);
     return '.datos{color:#6b6573}'
@@ -243,7 +255,9 @@ class PluginExportacion extends PluginNotekat {
         '.marca span{transform:rotate(-35deg);white-space:nowrap;font-weight:700;font-size:${tamano.toStringAsFixed(1)}vw;color:rgba(0,0,0,${ajustes.opacidad})}';
   }
 
-  String _marcaHtml(AjustesExportacion ajustes) => ajustes.marca == null
+  String _marcaHtml(AjustesExportacion ajustes) => ajustes.imagen != null
+      ? '<div class="marca" aria-hidden="true"><img alt="" src="data:image/png;base64,${base64Encode(ajustes.imagen!)}"></div>'
+      : ajustes.marca == null
       ? ''
       : '<div class="marca" aria-hidden="true"><span>${_escapar(ajustes.marca!)}</span></div>';
 
@@ -274,6 +288,8 @@ class PluginExportacion extends PluginNotekat {
       PapelExportacion.a5 => PdfPageFormat.a5,
       PapelExportacion.carta => PdfPageFormat.letter,
     };
+    final bytes = ajustes.imagen;
+    final imagen = bytes == null ? null : pdf.MemoryImage(bytes);
     for (final nota in notas) {
       documento.addPage(
         pdf.MultiPage(
@@ -286,7 +302,9 @@ class PluginExportacion extends PluginNotekat {
               boldItalic: fuente,
             ),
             margin: const pdf.EdgeInsets.all(42),
-            buildBackground: ajustes.marca == null
+            buildBackground: imagen != null
+                ? (_) => _imagenPdf(ajustes, imagen)
+                : ajustes.marca == null
                 ? null
                 : (_) => _marcaPdf(ajustes),
           ),
@@ -330,6 +348,31 @@ class PluginExportacion extends PluginNotekat {
     }
     return documento.save();
   }
+
+  pdf.Widget _imagenPdf(AjustesExportacion ajustes, pdf.ImageProvider imagen) =>
+      pdf.FullPage(
+        ignoreMargins: true,
+        child: pdf.LayoutBuilder(
+          builder: (_, limites) {
+            final lado =
+                math.min(limites!.maxWidth, limites.maxHeight) *
+                ajustes.tamanoMarca.proporcion;
+            final contenido = pdf.Opacity(
+              opacity: ajustes.opacidad,
+              child: pdf.SizedBox(
+                width: lado,
+                height: lado,
+                child: pdf.Image(imagen, fit: pdf.BoxFit.contain),
+              ),
+            );
+            return pdf.Center(
+              child: ajustes.girarMarca
+                  ? pdf.Transform.rotate(angle: math.pi / 5, child: contenido)
+                  : contenido,
+            );
+          },
+        ),
+      );
 
   pdf.Widget _marcaPdf(AjustesExportacion ajustes) => pdf.FullPage(
     ignoreMargins: true,

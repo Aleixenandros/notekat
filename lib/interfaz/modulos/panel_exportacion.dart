@@ -1,9 +1,13 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/ajustes_exportacion.dart';
+import '../../plugins/imagen_marca.dart';
 import '../tema_aplicacion.dart';
 
 /// Opciones del plugin de exportación.
@@ -20,6 +24,104 @@ class _EstadoPanelExportacion extends State<PanelExportacion> {
   late final _marca = TextEditingController(
     text: AjustesExportacion.desde(c.preferencias).textoMarca,
   );
+
+  String? _errorImagen;
+  bool _leyendo = false;
+
+  Future<void> _elegirImagen() async {
+    setState(() => _leyendo = true);
+    String? error;
+    try {
+      final archivo = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+      );
+      if (archivo != null) {
+        final png = await ImagenMarca.preparar(await archivo.readAsBytes());
+        c.configurar('exp_marca_imagen', base64Encode(png));
+      }
+    } on FormatException catch (fallo) {
+      error = t(fallo.message);
+    } catch (fallo) {
+      error = '$fallo';
+    }
+    if (!mounted) return;
+    setState(() {
+      _leyendo = false;
+      _errorImagen = error;
+    });
+  }
+
+  Widget _imagen(BuildContext context, AjustesExportacion a) {
+    final bytes = a.imagen;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (bytes != null)
+              Container(
+                width: 120,
+                height: 90,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  // El documento se imprime sobre blanco.
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                ),
+                child: Image.memory(
+                  bytes,
+                  key: const Key('vista-marca'),
+                  fit: BoxFit.contain,
+                  semanticLabel: t('Imagen de la marca'),
+                  gaplessPlayback: true,
+                ),
+              ),
+            OutlinedButton.icon(
+              key: const Key('elegir-imagen-marca'),
+              onPressed: _leyendo ? null : _elegirImagen,
+              icon: const Icon(Icons.image_outlined, size: 18),
+              label: Text(
+                t(bytes == null ? 'Elegir imagen' : 'Cambiar imagen'),
+              ),
+            ),
+            if (bytes != null)
+              TextButton(
+                onPressed: () => c.configurar('exp_marca_imagen', ''),
+                child: Text(t('Quitar')),
+              ),
+          ],
+        ),
+        if (_errorImagen != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _errorImagen!,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+        const SizedBox(height: 12),
+        _opciones('exp_marca_tamano', const {
+          TamanoMarca.pequena: 'Pequeña',
+          TamanoMarca.media: 'Mediana',
+          TamanoMarca.grande: 'Grande',
+        }, a.tamanoMarca),
+        _interruptor(
+          'exp_marca_girar',
+          'Imagen en diagonal',
+          'Con la misma inclinación que la marca de texto.',
+          a.girarMarca,
+        ),
+      ],
+    );
+  }
 
   @override
   void dispose() {
@@ -90,22 +192,30 @@ class _EstadoPanelExportacion extends State<PanelExportacion> {
         _interruptor(
           'exp_marca',
           'Añadir marca de agua',
-          'En diagonal y detrás del texto, en PDF y HTML.',
+          'Un texto o una imagen detrás del contenido, en PDF y HTML.',
           a.marcaAgua,
         ),
         if (a.marcaAgua) ...[
           const SizedBox(height: 10),
-          TextField(
-            key: const Key('texto-marca'),
-            controller: _marca,
-            maxLength: 60,
-            decoration: InputDecoration(
-              labelText: t('Texto de la marca'),
-              hintText: AjustesExportacion.marcaPredeterminada,
-              floatingLabelBehavior: FloatingLabelBehavior.always,
+          _opciones('exp_marca_tipo', const {
+            TipoMarca.texto: 'Texto',
+            TipoMarca.imagen: 'Imagen',
+          }, a.tipoMarca),
+          const SizedBox(height: 14),
+          if (a.tipoMarca == TipoMarca.imagen)
+            _imagen(context, a)
+          else
+            TextField(
+              key: const Key('texto-marca'),
+              controller: _marca,
+              maxLength: 60,
+              decoration: InputDecoration(
+                labelText: t('Texto de la marca'),
+                hintText: AjustesExportacion.marcaPredeterminada,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+              ),
+              onChanged: (texto) => c.configurar('exp_marca_texto', texto),
             ),
-            onChanged: (texto) => c.configurar('exp_marca_texto', texto),
-          ),
           const SizedBox(height: 6),
           _opciones('exp_marca_intensidad', const {
             IntensidadMarca.suave: 'Suave',
