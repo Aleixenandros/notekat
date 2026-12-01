@@ -37,11 +37,13 @@ final CuentaGoogle cuentaGoogle = _crearCuenta();
 final CuentaGoogle cuentaGoogleCalendar = _crearCuenta(
   alcances: alcancesGoogleCalendar,
   claveAlmacen: 'google_calendar_permiso',
+  revocar: false,
 );
 
 CuentaGoogle _crearCuenta({
   List<String> alcances = alcancesGoogleDrive,
   String claveAlmacen = 'google_drive_permiso',
+  bool revocar = true,
 }) {
   if (!kIsWeb &&
       {
@@ -55,17 +57,27 @@ CuentaGoogle _crearCuenta({
       const AlmacenSecretoSistema(),
       alcances: alcances,
       claveAlmacen: claveAlmacen,
+      revocar: revocar,
     );
   }
-  return CuentaGoogleSistema(alcances: alcances);
+  return CuentaGoogleSistema(alcances: alcances, revocar: revocar);
 }
 
 /// Android, iOS y web usan los servicios de identidad del sistema o del navegador.
 class CuentaGoogleSistema implements CuentaGoogle {
-  CuentaGoogleSistema({this.alcances = alcancesGoogleDrive});
+  CuentaGoogleSistema({
+    this.alcances = alcancesGoogleDrive,
+    this.revocar = true,
+  });
 
   final List<String> alcances;
-  Future<void>? _inicio;
+
+  /// Google retira de una vez todos los permisos de la aplicación: con `false`
+  /// se olvida este acceso sin afectar a los demás.
+  final bool revocar;
+
+  /// Solo se puede inicializar una vez, aunque haya varias cuentas.
+  static Future<void>? _inicio;
   String? _token;
 
   @override
@@ -121,6 +133,6 @@ class CuentaGoogleSistema implements CuentaGoogle {
         accessToken: token,
       );
     }
-    await GoogleSignIn.instance.disconnect();
+    if (revocar) await GoogleSignIn.instance.disconnect();
   }
 }

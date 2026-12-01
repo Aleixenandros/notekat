@@ -1,10 +1,15 @@
 # Historial de cambios
 
+## [0.3.2] — 2026-12-01
+
+- Plugin **Calendario**, opcional: vista mensual de eventos y de tareas con fecha de vencimiento, con sincronización con Google Calendar.
+- Plugin **Casillas**, opcional: reúne las casillas `- [ ]` de las notas y salta a su línea.
+- [Guía para crear plugins](documentacion/crear_plugin.md).
+
 ## [0.3.1] — 2026-12-01
 
 - En el móvil, el botón Atrás vuelve a las notas desde Opciones, Tareas, el mapa o el modo sin distracciones, y solo sale desde las notas.
 - El paquete de Google Play no se puede compilar sin los identificadores de Google Drive.
-- Registro central de plugins (`RegistroPlugins`), guía pública para crear plugins y dos nuevos plugins opcionales: **Casillas Markdown** (índice de casillas `- [ ]` con salto a línea) y **Calendario y Google Calendar** (vista mensual de eventos y tareas con fecha de vencimiento y sincronización bidireccional mediante Google Calendar API v3).
 
 ## [0.3.0] — 2026-12-01
 

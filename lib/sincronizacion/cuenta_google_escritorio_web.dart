@@ -8,4 +8,5 @@ CuentaGoogle crearCuentaEscritorio(
   AlmacenSecreto almacen, {
   List<String> alcances = alcancesGoogleDrive,
   String claveAlmacen = 'google_drive_permiso',
+  bool revocar = true,
 }) => throw UnsupportedError('La autorización de escritorio no existe en web.');

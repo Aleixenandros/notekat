@@ -62,6 +62,7 @@ class ServicioSincronizacionCalendario {
       throw StateError('Ya hay una sincronización de calendario en curso.');
     }
     _ocupado = true;
+    void Function()? guardarParcial;
     try {
       final claveB = claveBase(calendarioId);
       final claveT = claveSyncToken(calendarioId);
@@ -78,6 +79,7 @@ class ServicioSincronizacionCalendario {
       }
 
       final espacioDestino = espacioPorDefecto ?? controlador.espacioActivo;
+      final iniciales = {for (final e in controlador.todosLosEventos) e.id: e};
       final localesOtros = <EventoCalendario>[];
       final porIdLocal = <String, EventoCalendario>{};
       final porGoogleId = <String, EventoCalendario>{};
@@ -99,6 +101,35 @@ class ServicioSincronizacionCalendario {
       var eliminados = 0;
       var conflictos = 0;
       final procesadosRemotos = <String>{};
+
+      // Lo editado mientras se sincronizaba prevalece y se envía la próxima vez.
+      void aplicar() {
+        final resultado = {
+          for (final e in [...localesOtros, ...porIdLocal.values]) e.id: e,
+        };
+        final actuales = {for (final e in controlador.todosLosEventos) e.id: e};
+        for (final actual in actuales.values) {
+          if (identical(actual, iniciales[actual.id])) continue;
+          final enlazado = resultado[actual.id];
+          resultado[actual.id] = actual.copiar(
+            googleId: enlazado?.googleId,
+            googleEtag: enlazado?.googleEtag,
+            googleCalendarioId: enlazado?.googleCalendarioId,
+          );
+        }
+        for (final id in iniciales.keys) {
+          if (actuales.containsKey(id)) continue;
+          final enlazado = resultado.remove(id);
+          if (enlazado?.googleId != null) {
+            resultado[id] = enlazado!.copiar(eliminado: true);
+          }
+        }
+        controlador.aplicarSincronizacionCalendario(resultado.values.toList());
+        controlador.configurar(claveB, base);
+      }
+
+      // Si se corta, se conserva lo hecho para no repetirlo.
+      guardarParcial = aplicar;
 
       EventoCalendario desdeRemoto(
         EventoGoogle remoto, {
@@ -297,11 +328,8 @@ class ServicioSincronizacionCalendario {
         }
       }
 
-      controlador.aplicarSincronizacionCalendario([
-        ...localesOtros,
-        ...porIdLocal.values,
-      ]);
-      controlador.configurar(claveB, base);
+      guardarParcial = null;
+      aplicar();
       if (pagina.syncToken != null && pagina.syncToken!.isNotEmpty) {
         controlador.configurar(claveT, pagina.syncToken);
       }
@@ -321,6 +349,9 @@ class ServicioSincronizacionCalendario {
         eliminados: eliminados,
         conflictos: conflictos,
       );
+    } catch (_) {
+      guardarParcial?.call();
+      rethrow;
     } finally {
       _ocupado = false;
       transporte.cerrar();

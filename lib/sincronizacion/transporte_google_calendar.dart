@@ -267,8 +267,8 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
       return {
         'summary': evento.titulo,
         'description': evento.descripcion,
-        'start': {'date': fechaIso(inicio)},
-        'end': {'date': fechaIso(finExclusivo)},
+        'start': {'date': fechaIso(inicio), 'dateTime': null},
+        'end': {'date': fechaIso(finExclusivo), 'dateTime': null},
       };
     }
     final fin = evento.fin.isAfter(evento.inicio)
@@ -277,8 +277,11 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
     return {
       'summary': evento.titulo,
       'description': evento.descripcion,
-      'start': {'dateTime': evento.inicio.toUtc().toIso8601String()},
-      'end': {'dateTime': fin.toUtc().toIso8601String()},
+      'start': {
+        'dateTime': evento.inicio.toUtc().toIso8601String(),
+        'date': null,
+      },
+      'end': {'dateTime': fin.toUtc().toIso8601String(), 'date': null},
     };
   }
 

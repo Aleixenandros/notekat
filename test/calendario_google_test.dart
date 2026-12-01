@@ -170,6 +170,8 @@ class _ServidorGoogleCalendar {
 class _TransporteCalendarioMemoria implements TransporteGoogleCalendar {
   final List<EventoGoogle> remotos = [];
   int _secuencia = 1;
+  Future<void> Function()? alCrear;
+  int? fallaDesde;
 
   @override
   Future<List<CalendarioRemoto>> listarCalendarios() async => const [
@@ -187,6 +189,9 @@ class _TransporteCalendarioMemoria implements TransporteGoogleCalendar {
     String calendarioId,
     EventoCalendario evento,
   ) async {
+    if (fallaDesde != null && _secuencia >= fallaDesde!) {
+      throw const SocketException('sin red');
+    }
     final creado = EventoGoogle(
       googleId: 'mem-${_secuencia++}',
       etag: '"etag-$_secuencia"',
@@ -198,6 +203,7 @@ class _TransporteCalendarioMemoria implements TransporteGoogleCalendar {
       modificadoEl: evento.modificadoEl,
     );
     remotos.add(creado);
+    await alCrear?.call();
     return creado;
   }
 
@@ -401,6 +407,78 @@ void main() {
         );
       },
     );
+  });
+
+  group('Sincronización interrumpida', () {
+    Future<ControladorBoveda> preparar() async {
+      final c = ControladorBoveda(RepositorioMemoria());
+      await c.inicializar();
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    EventoCalendario crear(ControladorBoveda c, String titulo) => c.crearEvento(
+      titulo: titulo,
+      inicio: DateTime(2026, 12, 10, 9),
+      fin: DateTime(2026, 12, 10, 10),
+    );
+
+    test('un corte a medias no duplica eventos', () async {
+      final c = await preparar();
+      crear(c, 'uno');
+      crear(c, 'dos');
+      final transporte = _TransporteCalendarioMemoria()..fallaDesde = 2;
+      final servicio = ServicioSincronizacionCalendario();
+      await expectLater(
+        servicio.sincronizar(c, transporte, 'primary'),
+        throwsA(isA<SocketException>()),
+      );
+      transporte.fallaDesde = null;
+      await servicio.sincronizar(c, transporte, 'primary');
+      expect(transporte.remotos.length, 2);
+      expect(c.eventos.map((e) => e.titulo), unorderedEquals(['uno', 'dos']));
+    });
+
+    test('no se pierde lo editado mientras sincroniza', () async {
+      final c = await preparar();
+      final uno = crear(c, 'uno');
+      final dos = crear(c, 'dos');
+      final transporte = _TransporteCalendarioMemoria();
+      var hecho = false;
+      transporte.alCrear = () async {
+        if (hecho) return;
+        hecho = true;
+        c.actualizarEvento(
+          uno.id,
+          titulo: 'uno editado',
+          inicio: uno.inicio,
+          fin: uno.fin,
+        );
+        c.eliminarEvento(dos.id);
+        crear(c, 'tres');
+      };
+      await ServicioSincronizacionCalendario().sincronizar(
+        c,
+        transporte,
+        'primary',
+      );
+      expect(
+        c.eventos.map((e) => e.titulo),
+        unorderedEquals(['uno editado', 'tres']),
+      );
+      expect(c.eventos.firstWhere((e) => e.id == uno.id).googleId, isNotNull);
+      // El borrado se propagará en la próxima sincronización.
+      expect(
+        c.todosLosEventos.firstWhere((e) => e.id == dos.id).eliminado,
+        isTrue,
+      );
+      await ServicioSincronizacionCalendario().sincronizar(
+        c,
+        transporte,
+        'primary',
+      );
+      expect(transporte.remotos.length, 2);
+    });
   });
 
   group('Interfaz de PluginCalendario', () {

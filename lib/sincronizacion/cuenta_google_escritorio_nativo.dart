@@ -17,12 +17,14 @@ CuentaGoogle crearCuentaEscritorio(
   AlmacenSecreto almacen, {
   List<String> alcances = alcancesGoogleDrive,
   String claveAlmacen = 'google_drive_permiso',
+  bool revocar = true,
 }) => CuentaGoogleEscritorio(
   idCliente: idCliente,
   secreto: secreto,
   almacen: almacen,
   alcances: alcances,
   claveAlmacen: claveAlmacen,
+  revocar: revocar,
 );
 
 /// OAuth para aplicaciones instaladas: el navegador del sistema devuelve el
@@ -36,6 +38,7 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
     this.almacen,
     this.alcances = alcancesGoogleDrive,
     this.claveAlmacen = 'google_drive_permiso',
+    this.revocar = true,
     Dio? cliente,
     Future<bool> Function(Uri)? abrirNavegador,
     this.espera = const Duration(minutes: 5),
@@ -60,6 +63,9 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
   final AlmacenSecreto? almacen;
   final List<String> alcances;
   final String claveAlmacen;
+
+  /// Google retira de una vez todos los permisos de la aplicación.
+  final bool revocar;
   bool _recordar = false;
   final Duration espera;
   final String autorizacion;
@@ -229,7 +235,7 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
     _acceso = null;
     _renovacion = null;
     await almacen?.guardar(claveAlmacen, null);
-    if (token == null) return;
+    if (token == null || !revocar) return;
     try {
       await _cliente.post<void>(
         revocacion,
