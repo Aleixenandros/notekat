@@ -27,6 +27,7 @@ class PanelOpciones extends StatefulWidget {
     super.key,
     required this.controlador,
     required this.alAbrirNotas,
+    this.alAbrirModulo,
     required this.sincronizacion,
     required this.calendario,
     this.seccionInicial = 'apariencia',
@@ -35,6 +36,9 @@ class PanelOpciones extends StatefulWidget {
   });
   final ControladorBoveda controlador;
   final VoidCallback alAbrirNotas;
+
+  /// Abre un módulo importado por su clave.
+  final ValueChanged<String>? alAbrirModulo;
   final GestorSincronizacion sincronizacion;
   final GestorCalendario calendario;
   final String seccionInicial;
@@ -194,6 +198,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           PanelPlugins(
             controlador: widget.controlador,
             alConfigurar: (id) => setState(() => _seccion = id),
+            alAbrirModulo: widget.alAbrirModulo,
           ),
         ]),
         'acerca' => const PanelAcerca(),

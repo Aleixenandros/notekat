@@ -238,8 +238,13 @@ Quien no compila Notekat puede compartir contenido en un ZIP con `plugin.xml` y 
   <web>https://example.org</web>
   <licencia>CC BY 4.0</licencia>
   <novedades>Primera versión.</novedades>
-  <notekat minima="0.5.0"/>
+  <notekat minima="0.7.0"/>
   <contenido>
+    <modulo id="actas" icono="empresa" etiqueta="acta" carpeta="Reuniones/Actas" plantilla="plantillas/acta.md">
+      <titulo>Actas</titulo>
+      <titulo idioma="en">Minutes</titulo>
+      <descripcion>Las actas de todas las reuniones.</descripcion>
+    </modulo>
     <plantilla archivo="plantillas/acta.md">
       <titulo>Acta</titulo>
       <descripcion>Asistentes, acuerdos y tareas.</descripcion>
@@ -250,10 +255,32 @@ Quien no compila Notekat puede compartir contenido en un ZIP con `plugin.xml` y 
 </plugin>
 ```
 
-- Obligatorios: `formato`, `id` (minúsculas, números y guiones), `version` (`1.0.0`), `nombre`, `autor` y al menos un contenido.
+- Obligatorios: `formato`, `id` (minúsculas, números y guiones), `version` (`1.0.0`), `nombre`, `autor` y al menos un contenido: un módulo, una plantilla, un fragmento o un proyecto tipo.
 - Plantillas y fragmentos pueden usar `{{fecha}}`, `{{hora}}` y `{{titulo}}`.
+- `notekat minima` indica la primera versión capaz de leer el paquete: `0.7.0` si declara módulos, `0.5.0` si no. Una versión anterior lo rechaza y pide actualizar.
 - Límites: 512 KB comprimido, 256 KB de texto y 100 archivos. Se rechazan las entidades XML y las rutas que salgan del paquete; lo que la ficha no menciona no se guarda.
 - El identificador de un plugin integrado está reservado. El autor es una declaración: los paquetes no van firmados.
+
+### Módulos
+
+Un `<modulo>` añade una entrada a la barra lateral. No lleva código: describe qué notas reúne y con qué plantilla se crean las nuevas.
+
+| Atributo | Obligatorio | Significado |
+| --- | --- | --- |
+| `id` | Sí | Minúsculas, números y guiones, de 2 a 50 caracteres. Único dentro del plugin. |
+| `etiqueta` | Uno de los dos | Sin espacios, con o sin `#`. Reúne las notas que la llevan y las de las etiquetas que cuelgan de ella (`acta/2026`). |
+| `carpeta` | Uno de los dos | Ruta con `/`, sin espacios sobrantes. Reúne sus notas y las de sus subcarpetas; las notas nuevas se crean en ella, y la carpeta se crea si falta. |
+| `plantilla` | No | Archivo del paquete con el que empieza cada nota nueva. Puede ser el mismo de una `<plantilla>`. |
+| `icono` | No | Una de estas claves: `espacio`, `casa`, `trabajo`, `persona`, `familia`, `estudios`, `libro`, `codigo`, `terminal`, `ciencia`, `idea`, `proyecto`, `empresa`, `dinero`, `compras`, `salud`, `deporte`, `cocina`, `viajes`, `mapa`, `musica`, `arte`, `fotos`, `cine`, `juegos`, `naturaleza`, `mascotas`, `coche`, `herramientas`, `calendario`, `archivo`, `privado`. Sin icono, o con una clave desconocida, se usa el de los plugins. |
+
+- Dentro van `<titulo>` (obligatorio, hasta 40 caracteres) y `<descripcion>` (opcional), cada uno con las traducciones que se quieran en `idioma="en"`, `"fr"`, `"de"`, `"pt"`…
+- Con `etiqueta` y `carpeta` a la vez, el módulo reúne las notas que cumplan cualquiera de las dos. Ninguna distingue mayúsculas.
+- Si solo hay `etiqueta` y la plantilla no la contiene, Notekat la añade a cada nota nueva.
+- Un plugin admite hasta 8 módulos y puede no llevar nada más. **Crear plugin** genera uno; para varios, edita `plugin.xml` a mano.
+
+En el código, `ModuloPlugin` (`lib/plugins/paquetes/manifiesto_plugin.dart`) guarda la declaración y decide qué notas reúne, `ControladorBoveda.crearNotaDeModulo` crea las nuevas y `PanelModuloPlugin` (`lib/interfaz/modulos/panel_modulo_plugin.dart`) es la pantalla.
+
+### Proyectos tipo
 
 Un proyecto tipo cuenta los días desde su comienzo:
 

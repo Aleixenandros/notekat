@@ -70,11 +70,11 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Código:** en la lectura, un doble clic o doble toque sobre un texto marcado como código lo copia; los bloques tienen además un botón de copiar.
 - **Historial:** hasta diez versiones anteriores de cada nota, con los cambios marcados por líneas y restauración reversible. [Cómo funciona](documentacion/editor.md#historial-de-versiones).
 - **Adjuntos:** imágenes con vista previa, reproductor de audio/vídeo y documentos que se abren o descargan desde el botón de clip. Copias locales, sincronización y exportación en ZIP con los originales; hasta 100 MB por archivo. [Uso y límites](documentacion/editor.md#adjuntos).
-- **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces entrantes y mapa interactivo. Al renombrar una nota se actualizan sus enlaces internos.
+- **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces entrantes y mapa interactivo. Al renombrar una nota se actualizan sus enlaces internos. **Copiar enlace interno**, en el menú de cada nota, deja su `[[Título]]` listo para pegarlo en otra.
 - **Tareas:** tareas y subtareas anidadas, edición, eliminación con confirmación y filtros. Completar una tarea completa sus subtareas; los padres reflejan el estado de sus hijas.
 - **Idiomas:** español, inglés, francés, alemán y portugués. Selector en **Opciones → Idiomas** y editor XML con validación, importación y exportación. El contenido de las notas conserva su idioma original.
 - **Apariencia:** claro (predeterminado), oscuro o sistema; temas Zafiro (predeterminado), Esmeralda, Amatista, Bosque, Océano y Ámbar.
-- **Espacios:** proyectos independientes con sus propias notas, carpetas, etiquetas, tareas, papelera e icono y, si se quiere, su propia carpeta en disco. [Cómo funcionan](documentacion/editor.md#espacios).
+- **Espacios:** proyectos independientes con sus propias notas, carpetas, etiquetas, tareas, papelera e icono y, si se quiere, su propia carpeta en disco. Las notas y las carpetas enteras se llevan de uno a otro desde su menú. [Cómo funcionan](documentacion/editor.md#espacios).
 - **Sincronización:** plugin opcional que se activa en **Opciones → Plugins**, mediante WebDAV, Google Drive (en compilaciones con credenciales) o una carpeta de escritorio/NAS montada. Automática y configurable, o manual. Comparación de versiones y copias de conflicto, sin descartar silenciosamente contenido.
 - **Lista de notas:** árbol de carpetas y subcarpetas plegables con sus notas debajo, que se arrastran con el ratón; las búsquedas, favoritas, etiquetas y la papelera se muestran como lista. En **Opciones → Apariencia** se puede volver a carpetas y notas separadas.
 - **Espacio de trabajo:** columna de notas ocultable y redimensionable arrastrando su borde derecho; doble clic en el separador restablece el ancho. La columna de detalles se oculta desde su botón de cierre o desde la cabecera. Se recuerdan el ancho y la visibilidad de ambas columnas. Carpetas y etiquetas son plegables. Opciones organiza apariencia, escritura, idiomas, bóveda, plugins, exportación, sincronización y acerca de en secciones independientes. Buscar, Todas las notas, Favoritas y Papelera son iconos en una línea. Se pueden soltar archivos Markdown en la columna para importarlos. En escritorio se recuerda el tamaño de la ventana.
@@ -104,7 +104,7 @@ Consulta [la configuración de sincronización](documentacion/sincronizacion.md)
 
 ## Exportación y plugins
 
-Consulta [el contrato y los formatos de exportación](documentacion/plugins.md). Además de los integrados, se pueden importar, crear y exportar plugins con plantillas, fragmentos y proyectos tipo. Describen su versión y autor en `plugin.xml` y no ejecutan código.
+Consulta [el contrato y los formatos de exportación](documentacion/plugins.md). Además de los integrados, se pueden importar, crear y exportar plugins con módulos, plantillas, fragmentos y proyectos tipo. Un módulo importado añade una entrada a la barra lateral que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con su plantilla: Recetas, Lecturas, Clientes… Los plugins describen su versión y autor en `plugin.xml` y no ejecutan código.
 
 ## Comprobar el proyecto
 
@@ -134,7 +134,7 @@ Las etiquetas `v*` repiten las verificaciones y publican automáticamente una Gi
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.6.0-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.7.0-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 

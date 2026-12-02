@@ -1,6 +1,6 @@
 # Plugins y exportación
 
-`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas`, `PluginCalendario` y `PluginPlanificacion`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Por ahora se compilan con la aplicación; no hay descarga ni ejecución dinámica de plugins externos.
+`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas`, `PluginCalendario` y `PluginPlanificacion`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Los integrados se compilan con la aplicación; no hay descarga ni ejecución dinámica de código externo. Los [plugins importados](#importar-exportar-y-crear-plugins) aportan textos y [módulos descritos en su ficha](#módulos-importados), sin código.
 
 ## Tareas avanzadas
 
@@ -23,11 +23,24 @@ Las tareas, los proyectos y los hitos [se comparten al sincronizar](sincronizaci
 
 En **Opciones → Plugins**:
 
-- **Importar plugin** admite un ZIP con `plugin.xml`. Antes de guardarlo muestra su ficha y, si ya estaba, de qué versión a cuál se pasa.
-- **Crear plugin** reúne notas (como plantillas o como fragmentos) y proyectos en un ZIP para compartir.
-- **Exportar** guarda cualquier plugin. El paquete de los incluidos en Notekat lleva su ficha y sus ajustes, nunca cuentas, direcciones, credenciales ni imágenes; al importarlo en otro dispositivo se aplican esos ajustes.
+- **Importar plugin**, en el apartado **Importados**, añade un plugin nuevo desde un ZIP con `plugin.xml`. Antes de guardarlo muestra su ficha y, si ya estaba, de qué versión a cuál se pasa. El comando **Plugins** de la paleta lleva a esta página.
+- **Crear plugin** reúne notas (como plantillas o como fragmentos) y proyectos en un ZIP para compartir. En su apartado **Módulo** se describe además un módulo: título, etiqueta, carpeta, icono y la nota que hace de plantilla.
+- **Exportar** guarda un plugin importado, tal como llegó.
+- **Exportar ajustes**, en los plugins incluidos en Notekat que tienen ajustes, guarda su ficha y esos ajustes, nunca cuentas, direcciones, credenciales ni imágenes. El plugin en sí no viaja en el paquete: ya está en la aplicación. Al importarlo en otro dispositivo se aplican los ajustes.
 
-Los plugins importados **no ejecutan código**: solo aportan textos. Sus plantillas aparecen en **Nueva nota con plantilla** (menú de la columna y de las carpetas), los fragmentos en **Insertar** del editor y los proyectos tipo en **Nuevo** de Tareas avanzadas. El formato está en la [guía de plugins](crear_plugin.md#paquetes-importables).
+Los plugins importados **no ejecutan código**: solo aportan textos y la descripción de sus módulos. Sus plantillas aparecen en **Nueva nota con plantilla** (menú de la columna y de las carpetas), los fragmentos en **Insertar** del editor y los proyectos tipo en **Nuevo** de Tareas avanzadas. El formato está en la [guía de plugins](crear_plugin.md#paquetes-importables).
+
+### Módulos importados
+
+Un plugin importado puede añadir módulos propios: Recetas, Lecturas, Clientes, Diario de sueños…
+
+- Cada módulo aparece en la barra lateral, bajo los de Notekat, con su icono; en el móvil está en el menú **Módulos**. También se abre desde la paleta de comandos, por su nombre. Si son tantos que no caben, la barra se desplaza.
+- Reúne las notas del espacio activo que llevan su etiqueta (o una que cuelga de ella, como `#receta/postres`) o que están en su carpeta o en una de sus subcarpetas. No distingue mayúsculas. Las notas siguen siendo notas normales: el módulo es otra forma de llegar a ellas.
+- **Nueva nota** pide el título y abre la nota en el editor, ya en la carpeta del módulo y con su plantilla. Si el módulo solo reúne una etiqueta y la plantilla no la lleva, se añade para que la nota aparezca en él.
+- Cada tarjeta abre su nota; con el botón derecho, la pulsación larga o su botón de opciones se llega a las mismas acciones que en la lista de notas. Con más de cinco notas aparece un buscador.
+- Al desactivar o desinstalar el plugin, el módulo se retira. Las notas y la carpeta se conservan.
+
+Los plugins importados se guardan en las preferencias del dispositivo y no se sincronizan: hay que importarlos en cada uno. Las notas de sus módulos sí viajan con las demás, de modo que el módulo las encuentra en cuanto el plugin está importado allí.
 
 ## Calendario y Google Calendar
 

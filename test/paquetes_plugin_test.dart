@@ -238,6 +238,50 @@ void main() {
       expect(p.takeException(), isNull);
     });
 
+    testWidgets('Importar está a la vista y los integrados exportan ajustes', (
+      p,
+    ) async {
+      final c = await abrir(p);
+      // Sin nada importado, el apartado ya explica qué se puede añadir.
+      final apartado = find.text('Importados');
+      final importar = find.byKey(const Key('importar-plugin'));
+      expect(apartado, findsOneWidget);
+      expect(
+        find.textContaining('aportan módulos, plantillas'),
+        findsOneWidget,
+      );
+      expect(p.widget(importar), isA<FilledButton>());
+      expect(
+        p.getTopLeft(importar).dy,
+        inInclusiveRange(
+          p.getTopLeft(apartado).dy,
+          p.getTopLeft(find.text('Incluidos en Notekat')).dy,
+        ),
+      );
+      expect(find.text('Exportar'), findsNothing);
+
+      // Un plugin de Notekat no viaja en el paquete: solo sus ajustes.
+      c.configurar('cal_lunes', false);
+      await p.pumpAndSettle();
+      final exportar = find.byKey(const Key('exportar-plugin-calendario'));
+      expect(
+        find.descendant(of: exportar, matching: find.text('Exportar ajustes')),
+        findsOneWidget,
+      );
+      await p.tap(exportar);
+      await p.pumpAndSettle();
+      final paquete = PaquetePlugin.leer(selector.archivos.single.bytes);
+      expect(paquete.manifiesto.tipo, TipoPlugin.integrado);
+      expect(paquete.manifiesto.ajustes['cal_lunes'], isFalse);
+      expect(paquete.archivos, isEmpty);
+      // Sin ajustes que compartir no hay nada que exportar.
+      expect(
+        find.byKey(const Key('exportar-plugin-sincronizacion')),
+        findsNothing,
+      );
+      expect(p.takeException(), isNull);
+    });
+
     testWidgets('Avisa si el paquete no sirve o suplanta a otro', (p) async {
       final c = await abrir(p);
       await importar(p, Uint8List.fromList(utf8.encode('x')));

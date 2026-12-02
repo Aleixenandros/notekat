@@ -20,9 +20,13 @@ class PanelPlugins extends StatefulWidget {
     super.key,
     required this.controlador,
     required this.alConfigurar,
+    this.alAbrirModulo,
   });
   final ControladorBoveda controlador;
   final ValueChanged<String> alConfigurar;
+
+  /// Lleva al módulo que acaba de traer un plugin, por su clave.
+  final ValueChanged<String>? alAbrirModulo;
 
   @override
   State<PanelPlugins> createState() => _EstadoPanelPlugins();
@@ -83,24 +87,58 @@ class _EstadoPanelPlugins extends State<PanelPlugins> {
       );
     }
     if (!mounted) return;
+    ModalRoute<Object?>? dialogo;
     final aceptado = await showDialog<bool>(
       context: context,
-      builder: (_) => DialogoImportarPlugin(
-        paquete: paquete,
-        ajustes: integrado == null
-            ? 0
-            : ajustesAdmitidos(integrado, ficha).length,
-        instalado: PluginsInstalados.desde(c.preferencias)
-            .where((p) => p.manifiesto.id == ficha.id)
-            .firstOrNull
-            ?.manifiesto,
-      ),
+      builder: (contexto) {
+        dialogo = ModalRoute.of(contexto);
+        return DialogoImportarPlugin(
+          paquete: paquete,
+          ajustes: integrado == null
+              ? 0
+              : ajustesAdmitidos(integrado, ficha).length,
+          instalado: PluginsInstalados.desde(c.preferencias)
+              .where((p) => p.manifiesto.id == ficha.id)
+              .firstOrNull
+              ?.manifiesto,
+        );
+      },
     );
-    if (aceptado != true || !mounted) return;
+    if (aceptado != true) return;
+    // La página crece con el plugin nuevo. Si lo hace mientras el diálogo
+    // todavía se cierra, Flutter falla al describirla a los lectores de
+    // pantalla: se espera a que haya terminado de irse.
+    await dialogo?.completed;
+    if (!mounted) return;
     c.importarPlugin(paquete);
+    // Un módulo nuevo aparece lejos de aquí: se dice y se ofrece abrirlo.
+    final modulos = integrado == null ? ficha.modulos : const <ModuloPlugin>[];
+    final abrir = widget.alAbrirModulo;
     mostrarAviso(
       context,
-      t(integrado == null ? 'Plugin importado.' : 'Ajustes aplicados.'),
+      integrado != null
+          ? t('Ajustes aplicados.')
+          : switch (modulos.length) {
+              0 => t('Plugin importado.'),
+              1 => t(
+                'Plugin importado. «{modulo}» ya está entre los módulos.',
+                {
+                  'modulo': modulos.single.tituloEn(
+                    GestorIdiomas.instancia.actual,
+                  ),
+                },
+              ),
+              _ => t('Plugin importado. Añade {cantidad} módulos.', {
+                'cantidad': modulos.length,
+              }),
+            },
+      accion: modulos.isEmpty || abrir == null
+          ? null
+          : SnackBarAction(
+              label: t('Abrir'),
+              onPressed: () =>
+                  abrir(ModuloInstalado(paquete, modulos.first).clave),
+            ),
     );
   });
 
@@ -190,12 +228,20 @@ class _EstadoPanelPlugins extends State<PanelPlugins> {
             color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
-        const SizedBox(height: 16),
+        // El apartado se ve también vacío: es donde se añaden los nuevos.
+        apartado('Importados'),
+        Text(
+          t(
+            'Los plugins importados aportan módulos, plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.',
+          ),
+          style: explicacion,
+        ),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
-            OutlinedButton.icon(
+            FilledButton.tonalIcon(
               key: const Key('importar-plugin'),
               onPressed: _ocupado ? null : _importar,
               icon: const Icon(Icons.file_upload_outlined, size: 18),
@@ -209,24 +255,16 @@ class _EstadoPanelPlugins extends State<PanelPlugins> {
             ),
           ],
         ),
-        if (importados.isNotEmpty) ...[
-          apartado('Importados'),
-          for (final paquete in importados) ...[
-            _tarjetaImportado(context, paquete),
-            const SizedBox(height: 14),
-          ],
+        const SizedBox(height: 14),
+        for (final paquete in importados) ...[
+          _tarjetaImportado(context, paquete),
+          const SizedBox(height: 14),
         ],
         apartado('Incluidos en Notekat'),
         for (final plugin in RegistroPlugins.integrados) ...[
           _tarjeta(context, plugin, explicacion),
           const SizedBox(height: 14),
         ],
-        Text(
-          t(
-            'Los plugins importados aportan plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.',
-          ),
-          style: explicacion,
-        ),
       ],
     );
   }
@@ -315,6 +353,9 @@ class _EstadoPanelPlugins extends State<PanelPlugins> {
   ) {
     final activo = c.pluginHabilitado(plugin.identificador);
     final ficha = _fichas[plugin.identificador];
+    // El paquete de un plugin integrado solo lleva sus ajustes: sin ajustes
+    // que compartir, no hay nada que exportar.
+    final exportable = plugin.ajustesExportables.isEmpty ? null : ficha;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
@@ -338,7 +379,7 @@ class _EstadoPanelPlugins extends State<PanelPlugins> {
               const SizedBox(height: 8),
               _credito(context, ficha),
             ],
-            if ((activo && plugin.tieneAjustes) || ficha != null) ...[
+            if ((activo && plugin.tieneAjustes) || exportable != null) ...[
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -351,13 +392,13 @@ class _EstadoPanelPlugins extends State<PanelPlugins> {
                       'Configurar',
                       () => widget.alConfigurar(plugin.identificador),
                     ),
-                  if (ficha != null)
+                  if (exportable != null)
                     _boton(
                       'exportar-plugin-${plugin.identificador}',
                       Icons.file_download_outlined,
-                      'Exportar',
+                      'Exportar ajustes',
                       () => _exportar(
-                        paqueteIntegrado(plugin, ficha, c.preferencias),
+                        paqueteIntegrado(plugin, exportable, c.preferencias),
                       ),
                     ),
                 ],

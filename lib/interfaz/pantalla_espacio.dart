@@ -30,6 +30,7 @@ import 'ventana_escritorio.dart';
 import '../idiomas/gestor_idiomas.dart';
 import 'modulos/panel_calendario.dart';
 import 'modulos/panel_casillas.dart';
+import 'modulos/panel_modulo_plugin.dart';
 import 'modulos/panel_tareas.dart';
 import 'modulos/planificacion/dialogos_plan.dart';
 import 'modulos/planificacion/panel_planificacion.dart';
@@ -471,58 +472,82 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     padding: EdgeInsets.symmetric(vertical: 10),
     child: Column(
       children: [
-        _botonLateral(
-          Icons.description_outlined,
-          t('Notas'),
-          _modulo == 'notas' && !c.mapaVisible,
-          () {
-            _cambiarModulo('notas');
-            c.mostrarMapa(false);
-          },
-        ),
-        SizedBox(height: 12),
-        _botonLateral(
-          Icons.search_rounded,
-          t('Abrir nota (Ctrl/Cmd+P)'),
-          false,
-          _aperturaRapida,
-        ),
-        SizedBox(height: 12),
-        _botonLateral(
-          Icons.hub_outlined,
-          t('Mapa de ideas'),
-          _modulo == 'notas' && c.mapaVisible,
-          () {
-            _cambiarModulo('notas');
-            c.mostrarMapa(true);
-          },
-        ),
-        SizedBox(height: 12),
-        _botonLateral(
-          Icons.checklist_rounded,
-          t('Tareas'),
-          _modulo == 'tareas',
-          () => _cambiarModulo('tareas'),
-        ),
-        if (c.casillasHabilitadas) ...[
-          SizedBox(height: 12),
-          _botonLateral(
-            Icons.fact_check_outlined,
-            t('Casillas'),
-            _modulo == 'casillas',
-            () => _cambiarModulo('casillas'),
+        // Los módulos importados pueden ser muchos: si no caben, se desplazan
+        // sin llevarse la ayuda ni las opciones.
+        Expanded(
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  _botonLateral(
+                    Icons.description_outlined,
+                    t('Notas'),
+                    _modulo == 'notas' && !c.mapaVisible,
+                    () {
+                      _cambiarModulo('notas');
+                      c.mostrarMapa(false);
+                    },
+                  ),
+                  SizedBox(height: 12),
+                  _botonLateral(
+                    Icons.search_rounded,
+                    t('Abrir nota (Ctrl/Cmd+P)'),
+                    false,
+                    _aperturaRapida,
+                  ),
+                  SizedBox(height: 12),
+                  _botonLateral(
+                    Icons.hub_outlined,
+                    t('Mapa de ideas'),
+                    _modulo == 'notas' && c.mapaVisible,
+                    () {
+                      _cambiarModulo('notas');
+                      c.mostrarMapa(true);
+                    },
+                  ),
+                  SizedBox(height: 12),
+                  _botonLateral(
+                    Icons.checklist_rounded,
+                    t('Tareas'),
+                    _modulo == 'tareas',
+                    () => _cambiarModulo('tareas'),
+                  ),
+                  if (c.casillasHabilitadas) ...[
+                    SizedBox(height: 12),
+                    _botonLateral(
+                      Icons.fact_check_outlined,
+                      t('Casillas'),
+                      _modulo == 'casillas',
+                      () => _cambiarModulo('casillas'),
+                    ),
+                  ],
+                  if (c.calendarioHabilitado) ...[
+                    SizedBox(height: 12),
+                    _botonLateral(
+                      Icons.calendar_month_outlined,
+                      t('Calendario'),
+                      _modulo == 'calendario',
+                      () => _cambiarModulo('calendario'),
+                    ),
+                  ],
+                  for (final instalado in c.modulosImportados) ...[
+                    SizedBox(height: 12),
+                    _botonLateral(
+                      iconoModulo(instalado.modulo),
+                      _tituloModulo(instalado),
+                      _modulo == instalado.clave,
+                      () => _cambiarModulo(instalado.clave),
+                      clave: ValueKey('modulo-${instalado.clave}'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-        ],
-        if (c.calendarioHabilitado) ...[
-          SizedBox(height: 12),
-          _botonLateral(
-            Icons.calendar_month_outlined,
-            t('Calendario'),
-            _modulo == 'calendario',
-            () => _cambiarModulo('calendario'),
-          ),
-        ],
-        Spacer(),
+        ),
+        SizedBox(height: 12),
         _botonLateral(
           Icons.help_outline_rounded,
           t('Ayuda y atajos'),
@@ -544,8 +569,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     IconData icon,
     String tooltip,
     bool selected,
-    VoidCallback onPressed,
-  ) => Container(
+    VoidCallback onPressed, {
+    Key? clave,
+  }) => Container(
+    key: clave,
     width: 38,
     height: 38,
     decoration: BoxDecoration(
@@ -764,7 +791,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                                 ? c.mapaVisible
                                       ? 'Mapa de ideas'
                                       : 'Notas'
-                                : _nombresModulos[_modulo]!,
+                                : _modulosDisponibles[_modulo] ?? 'Notas',
                           ),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -958,20 +985,34 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  static const _nombresModulos = {
+  /// Los módulos que se pueden abrir, con su nombre. Los importados ya lo
+  /// traen en el idioma de la aplicación.
+  Map<String, String> get _modulosDisponibles => {
     'notas': 'Notas',
     'tareas': 'Tareas',
-    'casillas': 'Casillas',
-    'calendario': 'Calendario',
+    if (c.casillasHabilitadas) 'casillas': 'Casillas',
+    if (c.calendarioHabilitado) 'calendario': 'Calendario',
+    for (final instalado in c.modulosImportados)
+      instalado.clave: _tituloModulo(instalado),
     'opciones': 'Opciones',
   };
 
-  Map<String, String> get _modulosDisponibles => {
-    for (final entrada in _nombresModulos.entries)
-      if ((entrada.key != 'casillas' || c.casillasHabilitadas) &&
-          (entrada.key != 'calendario' || c.calendarioHabilitado))
-        entrada.key: entrada.value,
-  };
+  String _tituloModulo(ModuloInstalado instalado) =>
+      instalado.modulo.tituloEn(GestorIdiomas.instancia.actual);
+
+  /// El módulo importado que está a la vista, si lo hay y sigue activo.
+  ModuloInstalado? get _moduloImportado =>
+      _modulo.startsWith(ModuloInstalado.prefijo)
+      ? c.modulosImportados.where((m) => m.clave == _modulo).firstOrNull
+      : null;
+
+  /// Pide el título y abre la nota nueva del módulo en el editor.
+  Future<void> _crearNotaDeModulo(ModuloInstalado instalado) =>
+      _dialogoNombre('Nueva nota', '', 'Título de la nota', (titulo) {
+        c.crearNotaDeModulo(instalado, titulo);
+        _cambiarModulo('notas');
+        return null;
+      });
 
   void _abrirEnPosicion(String notaId, int offset) {
     _cambiarModulo('notas');
@@ -1135,6 +1176,17 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       gestor: _calendario,
       alAbrirAjustes: () => _abrirOpciones('calendario'),
     ),
+    _ when _moduloImportado != null => PanelModuloPlugin(
+      key: ValueKey('$_modulo-${c.espacioActivo}'),
+      controlador: c,
+      instalado: _moduloImportado!,
+      alAbrirNota: (id) {
+        c.seleccionarNota(id);
+        _cambiarModulo('notas');
+      },
+      alCrear: () => _crearNotaDeModulo(_moduloImportado!),
+      accionesNota: (nota) => _accionesNotas([nota]),
+    ),
     'opciones' => PanelOpciones(
       key: ValueKey('opciones-$_aperturasOpciones'),
       controlador: c,
@@ -1144,6 +1196,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       alAbrirBoveda: widget.alAbrirBoveda,
       seccionInicial: _seccionOpciones,
       alAbrirNotas: () => _cambiarModulo('notas'),
+      alAbrirModulo: _cambiarModulo,
     ),
     _ => _estadoVacio(context),
   };
@@ -1330,6 +1383,26 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       if (nota.eliminada) nota.id,
   ]);
 
+  /// Los espacios a los que se puede llevar algo desde este.
+  List<Espacio> get _otrosEspacios => [
+    for (final espacio in c.espacios)
+      if (espacio.id != c.espacioActivo && c.espacioDisponible(espacio.id))
+        espacio,
+  ];
+
+  Widget _menuOtroEspacio(ValueChanged<Espacio> alElegir) => SubmenuButton(
+    leadingIcon: const Icon(Icons.workspaces_outlined, size: 18),
+    menuChildren: [
+      for (final espacio in _otrosEspacios)
+        MenuItemButton(
+          leadingIcon: Icon(iconoEspacio(espacio), size: 18),
+          onPressed: () => alElegir(espacio),
+          child: Text(nombreEspacio(espacio)),
+        ),
+    ],
+    child: Text(t('Mover a otro espacio')),
+  );
+
   void _moverAEspacio(List<String> ids, Espacio destino) {
     c.moverNotasAEspacio(ids, destino.id);
     mostrarAviso(
@@ -1339,6 +1412,32 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         label: t('Abrir'),
         onPressed: () => c.seleccionarNota(ids.first),
       ),
+    );
+  }
+
+  void _moverCarpetaAEspacio(String carpeta, Espacio destino) {
+    final error = c.moverCarpetaAEspacio(carpeta, destino.id);
+    if (error != null) return _mensaje(t(error));
+    mostrarAviso(
+      context,
+      t('Movido a «{espacio}».', {'espacio': nombreEspacio(destino)}),
+      accion: SnackBarAction(
+        label: t('Abrir'),
+        onPressed: () => c.cambiarEspacio(destino.id),
+      ),
+    );
+  }
+
+  /// `[[Título]]` es lo que enlaza una nota desde otra: el aviso lo enseña,
+  /// porque fuera de Notekat ese texto no dice nada.
+  void _copiarEnlace(Nota nota) {
+    final enlace = '[[${nota.titulo}]]';
+    Clipboard.setData(ClipboardData(text: enlace));
+    _estructura.currentState?.closeDrawer();
+    _mensaje(
+      t('Copiado {enlace}. Pégalo en otra nota para enlazarla con esta.', {
+        'enlace': enlace,
+      }),
     );
   }
 
@@ -1425,14 +1524,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         ),
         if (notas.length == 1)
           MenuItemButton(
+            key: const Key('copiar-enlace'),
             leadingIcon: const Icon(Icons.link, size: 18),
-            onPressed: () {
-              Clipboard.setData(
-                ClipboardData(text: '[[${notas.single.titulo}]]'),
-              );
-              _mensaje(t('Enlace copiado.'));
-            },
-            child: Text(t('Copiar enlace')),
+            onPressed: () => _copiarEnlace(notas.single),
+            child: Text(t('Copiar enlace interno')),
           ),
         if (notas.length == 1 && c.planificacionHabilitada)
           MenuItemButton(
@@ -1445,21 +1540,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           onPressed: () => _moverNotas(notas),
           child: Text(t('Mover a carpeta')),
         ),
-        if (c.espacios.length > 1)
-          SubmenuButton(
-            leadingIcon: const Icon(Icons.workspaces_outlined, size: 18),
-            menuChildren: [
-              for (final espacio in c.espacios)
-                if (espacio.id != c.espacioActivo &&
-                    c.espacioDisponible(espacio.id))
-                  MenuItemButton(
-                    leadingIcon: Icon(iconoEspacio(espacio), size: 18),
-                    onPressed: () => _moverAEspacio(ids, espacio),
-                    child: Text(nombreEspacio(espacio)),
-                  ),
-            ],
-            child: Text(t('Mover a otro espacio')),
-          ),
+        if (_otrosEspacios.isNotEmpty)
+          _menuOtroEspacio((espacio) => _moverAEspacio(ids, espacio)),
         MenuItemButton(
           leadingIcon: Icon(
             todasFavoritas ? Icons.star : Icons.star_border,
@@ -1533,6 +1615,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         onPressed: () => _moverCarpeta(carpeta, ''),
         child: Text(t('Mover a la raíz')),
       ),
+    if (_otrosEspacios.isNotEmpty)
+      _menuOtroEspacio((espacio) => _moverCarpetaAEspacio(carpeta, espacio)),
     MenuItemButton(
       leadingIcon: const Icon(Icons.edit_outlined, size: 18),
       onPressed: () => _dialogoNombre(
@@ -1781,6 +1865,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           'Mover a carpeta',
           () => _moverNotas([nota]),
         ),
+        for (final espacio in _otrosEspacios)
+          ComandoPaleta(
+            Icons.workspaces_outlined,
+            t('Mover la nota al espacio «{espacio}»', {
+              'espacio': nombreEspacio(espacio),
+            }),
+            () => _moverAEspacio([nota.id], espacio),
+          ),
+        comando(Icons.link, 'Copiar enlace interno', () => _copiarEnlace(nota)),
         comando(
           Icons.attach_file,
           'Adjuntos',
@@ -1843,10 +1936,21 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           'Calendario',
           () => _cambiarModulo('calendario'),
         ),
+      for (final instalado in c.modulosImportados)
+        ComandoPaleta(
+          iconoModulo(instalado.modulo),
+          _tituloModulo(instalado),
+          () => _cambiarModulo(instalado.clave),
+        ),
       comando(
         Icons.settings_outlined,
         'Opciones',
         () => _cambiarModulo('opciones'),
+      ),
+      comando(
+        Icons.extension_outlined,
+        'Plugins',
+        () => _abrirOpciones('plugins'),
       ),
       comando(Icons.help_outline_rounded, 'Ayuda y atajos', _ayuda),
       comando(

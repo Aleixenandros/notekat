@@ -134,6 +134,94 @@ void main() {
     expect(c.notas.single.titulo, 'Viajera');
   });
 
+  test(
+    'Mover una carpeta a otro espacio se lleva todo lo que contiene',
+    () async {
+      final c = await _abrir();
+      c.anadirCarpeta('Trabajo/Clientes/Acme');
+      c.anadirCarpeta('Trabajo/Clientes/Vacía');
+      final acta = c.crearNota(titulo: 'Acta', enCarpeta: 'Trabajo/Clientes');
+      final oferta = c.crearNota(
+        titulo: 'Oferta',
+        contenido: 'Texto de la oferta',
+        enCarpeta: 'Trabajo/Clientes/Acme',
+      );
+      final borrada = c.crearNota(
+        titulo: 'Descartada',
+        enCarpeta: 'Trabajo/Clientes/Acme',
+      );
+      c.enviarPapelera(borrada.id);
+      final ajena = c.crearNota(titulo: 'Ajena', enCarpeta: 'Trabajo');
+      c.alternarCarpeta('Trabajo/Clientes');
+      c.seleccionarNota(oferta.id);
+      c.crearEspacio('Archivo');
+      final destino = c.espacioActivo;
+      // Allí ya hay una nota con ese título y una carpeta con otras mayúsculas.
+      final previa = c.crearNota(titulo: 'Oferta', enCarpeta: 'clientes');
+      c.cambiarEspacio('');
+      expect(c.notaSeleccionada!.id, oferta.id);
+
+      expect(c.moverCarpetaAEspacio('Trabajo/Clientes', destino), isNull);
+
+      // Aquí queda la carpeta que la contenía, y nada abierto de lo que se fue.
+      expect(c.carpetas, ['Trabajo']);
+      expect(c.notasActivas.map((n) => n.id), [ajena.id]);
+      expect(c.notasAbiertas.map((n) => n.id), isNot(contains(oferta.id)));
+      expect(c.notaSeleccionada?.id, isNot(oferta.id));
+      expect(c.carpetasPlegadas, isEmpty);
+      // La que estaba en la papelera sigue en la de este espacio, sin carpeta
+      // que la haga reaparecer.
+      final enPapelera = c.notaPorId(borrada.id)!;
+      expect(enPapelera.espacio, '');
+      expect(enPapelera.eliminada, isTrue);
+      expect(enPapelera.carpeta, 'Trabajo');
+
+      c.cambiarEspacio(destino);
+      // Cuelga de la raíz y se reúne con la que ya existía, con su nombre.
+      expect(c.carpetas, ['clientes', 'clientes/Acme', 'clientes/Vacía']);
+      expect(c.notaPorId(acta.id)!.carpeta, 'clientes');
+      expect(c.notaPorId(oferta.id)!.carpeta, 'clientes/Acme');
+      expect(c.notaPorId(oferta.id)!.contenido, 'Texto de la oferta');
+      // Ninguna nota pisa a otra: la que llega cambia de título.
+      expect(c.notaPorId(previa.id)!.titulo, 'Oferta');
+      expect(c.notaPorId(oferta.id)!.titulo, 'Oferta (2)');
+      await c.guardarPendientes();
+      final guardada = (c.repositorio as RepositorioMemoria).guardada!;
+      expect(guardada.carpetas, ['Trabajo']);
+      expect(
+        guardada.espacios.singleWhere((e) => e.id == destino).carpetas,
+        containsAll(['clientes', 'clientes/Acme', 'clientes/Vacía']),
+      );
+    },
+  );
+
+  test('Mover una carpeta de espacio: filtro, destino y errores', () async {
+    final c = await _abrir();
+    c.anadirCarpeta('Recetas');
+    final pan = c.crearNota(titulo: 'Pan', enCarpeta: 'Recetas');
+    expect(c.moverCarpetaAEspacio('Recetas', ''), isNotNull);
+    expect(c.moverCarpetaAEspacio('Recetas', 'no-existe'), isNotNull);
+    c.crearEspacio('Cocina');
+    final cocina = c.espacioActivo;
+    c.cambiarEspacio('');
+    expect(c.moverCarpetaAEspacio('Otra', cocina), isNotNull);
+    expect(c.notaPorId(pan.id)!.espacio, '');
+
+    // Con la carpeta como filtro, el listado no se queda vacío al irse.
+    c.cambiarFiltro(FiltroNotas.todas, enCarpeta: 'Recetas');
+    expect(c.moverCarpetaAEspacio('Recetas', cocina), isNull);
+    expect(c.carpeta, isNull);
+    expect(c.carpetas, isEmpty);
+    expect(c.carpetasDe(cocina), ['Recetas']);
+    expect(c.notaPorId(pan.id)!.espacio, cocina);
+    // Y puede volver.
+    c.cambiarEspacio(cocina);
+    expect(c.moverCarpetaAEspacio('Recetas', ''), isNull);
+    expect(c.carpetas, isEmpty);
+    expect(c.carpetasDe(''), ['Recetas']);
+    expect(c.notaPorId(pan.id)!.carpeta, 'Recetas');
+  });
+
   test('Un espacio sin ficha se reconstruye y un id peligroso se rechaza', () {
     final json = Boveda(notas: [_nota('a', espacio: 'perdido')]).aJson();
     expect(
@@ -183,6 +271,37 @@ void main() {
     expect(b.carpetas, ['Clientes']);
     expect(b.tareas.single.titulo, 'Local de B');
   });
+
+  test(
+    'Una carpeta movida de espacio llega igual al otro dispositivo',
+    () async {
+      final nube = _Nube();
+      final servicio = ServicioSincronizacion();
+      final a = await _abrir();
+      final b = await _abrir();
+      Future<void> sinc(ControladorBoveda c) =>
+          servicio.sincronizar(c, nube, 'nube');
+      a.anadirCarpeta('Recetas/Postres');
+      final flan = a.crearNota(titulo: 'Flan', enCarpeta: 'Recetas/Postres');
+      a.crearEspacio('Cocina');
+      final cocina = a.espacioActivo;
+      a.cambiarEspacio('');
+      await sinc(a);
+      await sinc(b);
+      expect(b.carpetas, ['Recetas', 'Recetas/Postres']);
+
+      expect(a.moverCarpetaAEspacio('Recetas', cocina), isNull);
+      await sinc(a);
+      await sinc(b);
+      await sinc(a);
+      for (final c in [a, b]) {
+        expect(c.carpetasDe(''), isEmpty);
+        expect(c.carpetasDe(cocina), ['Recetas', 'Recetas/Postres']);
+        final nota = c.notaPorId(flan.id)!;
+        expect((nota.espacio, nota.carpeta), (cocina, 'Recetas/Postres'));
+      }
+    },
+  );
 
   group('Eliminar definitivamente', () {
     late _Nube nube;

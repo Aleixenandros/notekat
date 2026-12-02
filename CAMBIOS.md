@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## [0.7.0] — 2026-12-02
+
+- **Módulos importables**: un plugin importado puede añadir módulos a la barra lateral (en el móvil, al menú **Módulos**). Cada uno reúne las notas de una etiqueta o de una carpeta del espacio activo y crea las nuevas en su carpeta y con su plantilla: Recetas, Lecturas, Clientes… Siguen sin ejecutar código: el paquete solo describe el módulo.
+- **Crear plugin** incluye el apartado **Módulo**: título, etiqueta, carpeta, icono y la nota que sirve de plantilla. Al importar un plugin con módulos, el aviso ofrece abrirlos; también están en la paleta de comandos.
+- **Mover a otro espacio** también en el menú de las carpetas: la carpeta llega al otro proyecto con sus subcarpetas y sus notas. La paleta de comandos permite además llevar la nota abierta a otro espacio.
+- **Copiar enlace interno** sustituye a «Copiar enlace»: el aviso enseña el `[[Título]]` copiado y explica que sirve para enlazar la nota desde otra. También está en la paleta de comandos.
+- **Opciones → Plugins**: el apartado **Importados** se ve siempre, con **Importar plugin** destacado y lo que aporta un plugin importado. Los incluidos en Notekat ofrecen **Exportar ajustes**, que es lo que contiene su paquete. El comando **Plugins** abre esta página.
+
 ## [0.6.0] — 2026-12-02
 
 - En la lectura, un doble clic o doble toque sobre un texto marcado como código lo copia. Los bloques de código tienen además un botón de copiar.

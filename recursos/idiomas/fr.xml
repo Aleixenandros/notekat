@@ -513,8 +513,6 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Una carpeta no se puede mover dentro de sí misma.">Un dossier ne peut pas être déplacé dans lui-même.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">Le dossier « {carpeta} » sera supprimé. Ses notes et sous-dossiers seront conservés hors de celui-ci.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">Le dossier « {carpeta} » sera supprimé. Ses notes et sous-dossiers passeront dans « {destino} ».</texto>
-  <texto clave="Copiar enlace">Copier le lien</texto>
-  <texto clave="Enlace copiado.">Lien copié.</texto>
   <texto clave="Subrayado">Souligné</texto>
   <texto clave="Resaltado">Surligné</texto>
   <texto clave="Quitar formato">Effacer la mise en forme</texto>
@@ -671,8 +669,6 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Las tareas, los proyectos y los hitos se comparten al sincronizar las notas. Actualiza Notekat en todos los dispositivos.">Les tâches, projets et jalons sont partagés lors de la synchronisation des notes. Mettez Notekat à jour sur tous les appareils.</texto>
   <texto clave="Licencia">Licence</texto>
   <texto clave="Licencia (opcional)">Licence (facultative)</texto>
-  <texto clave="Los plugins importados aportan plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Les plugins importés apportent modèles, fragments et projets types. Aucun code tiers téléchargé n’est exécuté.</texto>
-  <texto clave="Los plugins importados solo aportan textos: no ejecutan código. El autor lo declara el propio paquete y Notekat no lo comprueba.">Les plugins importés n’apportent que des textes : ils n’exécutent pas de code. L’auteur est déclaré par le paquet et Notekat ne le vérifie pas.</texto>
   <texto clave="Línea base">Référence</texto>
   <texto clave="Línea base guardada.">Référence enregistrée.</texto>
   <texto clave="Marcar alcanzado">Marquer comme atteint</texto>
@@ -795,4 +791,29 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Sugerencias al escribir">Suggestions pendant la saisie</texto>
   <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Texte par lequel commence chaque note quotidienne. Vous pouvez utiliser {{fecha}}, {{hora}} et {{titulo}}.</texto>
   <texto clave="¿Qué quieres hacer?">Que voulez-vous faire ?</texto>
+  <texto clave="Copiado {enlace}. Pégalo en otra nota para enlazarla con esta.">Copié : {enlace}. Collez-le dans une autre note pour la relier à celle-ci.</texto>
+  <texto clave="Copiar enlace interno">Copier le lien interne</texto>
+  <texto clave="Exportar ajustes">Exporter les réglages</texto>
+  <texto clave="Mover la nota al espacio «{espacio}»">Déplacer la note vers l’espace « {espacio} »</texto>
+  <texto clave="Añade una entrada a la barra de módulos que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con una plantilla.">Ajoute à la barre des modules une entrée qui réunit les notes d’une étiquette ou d’un dossier et crée les nouvelles à partir d’un modèle.</texto>
+  <texto clave="Buscar en este módulo">Rechercher dans ce module</texto>
+  <texto clave="Carpeta">Dossier</texto>
+  <texto clave="El módulo no indica su título.">Le module n’indique pas son titre.</texto>
+  <texto clave="El plugin tiene demasiados módulos.">Le plugin a trop de modules.</texto>
+  <texto clave="Icono">Icône</texto>
+  <texto clave="La etiqueta o la carpeta de un módulo no es válida.">L’étiquette ou le dossier d’un module n’est pas valide.</texto>
+  <texto clave="Los plugins importados aportan módulos, plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Les plugins importés apportent modules, modèles, fragments et projets types. Aucun code tiers téléchargé n’est exécuté.</texto>
+  <texto clave="Los plugins importados no ejecutan código: solo aportan textos y la descripción de sus módulos. El autor lo declara el propio paquete y Notekat no lo comprueba.">Les plugins importés n’exécutent pas de code : ils n’apportent que des textes et la description de leurs modules. L’auteur est déclaré par le paquet et Notekat ne le vérifie pas.</texto>
+  <texto clave="Módulo">Module</texto>
+  <texto clave="Ninguna nota coincide con la búsqueda.">Aucune note ne correspond à la recherche.</texto>
+  <texto clave="Plantilla de sus notas nuevas">Modèle de ses nouvelles notes</texto>
+  <texto clave="Plugin importado. Añade {cantidad} módulos.">Plugin importé. Il ajoute {cantidad} modules.</texto>
+  <texto clave="Plugin importado. «{modulo}» ya está entre los módulos.">Plugin importé. « {modulo} » figure désormais parmi les modules.</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta} y las de la carpeta «{carpeta}».">Réunit les notes portant l’étiquette #{etiqueta} et celles du dossier « {carpeta} ».</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta}.">Réunit les notes portant l’étiquette #{etiqueta}.</texto>
+  <texto clave="Reúne las notas de la carpeta «{carpeta}».">Réunit les notes du dossier « {carpeta} ».</texto>
+  <texto clave="Sin plantilla">Sans modèle</texto>
+  <texto clave="Todavía no hay notas en este módulo.">Il n’y a pas encore de notes dans ce module.</texto>
+  <texto clave="Título del módulo">Titre du module</texto>
+  <texto clave="Un módulo necesita una etiqueta o una carpeta.">Un module a besoin d’une étiquette ou d’un dossier.</texto>
 </idioma>

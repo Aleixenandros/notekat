@@ -513,8 +513,6 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Una carpeta no se puede mover dentro de sí misma.">Ein Ordner kann nicht in sich selbst verschoben werden.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">Der Ordner „{carpeta}“ wird gelöscht. Seine Notizen und Unterordner bleiben außerhalb davon erhalten.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">Der Ordner „{carpeta}“ wird gelöscht. Seine Notizen und Unterordner werden nach „{destino}“ verschoben.</texto>
-  <texto clave="Copiar enlace">Link kopieren</texto>
-  <texto clave="Enlace copiado.">Link kopiert.</texto>
   <texto clave="Subrayado">Unterstrichen</texto>
   <texto clave="Resaltado">Hervorgehoben</texto>
   <texto clave="Quitar formato">Formatierung entfernen</texto>
@@ -671,8 +669,6 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Las tareas, los proyectos y los hitos se comparten al sincronizar las notas. Actualiza Notekat en todos los dispositivos.">Aufgaben, Projekte und Meilensteine werden beim Synchronisieren der Notizen geteilt. Aktualisiere Notekat auf allen Geräten.</texto>
   <texto clave="Licencia">Lizenz</texto>
   <texto clave="Licencia (opcional)">Lizenz (optional)</texto>
-  <texto clave="Los plugins importados aportan plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Importierte Plugins liefern Vorlagen, Textbausteine und Vorlagenprojekte. Es wird kein heruntergeladener Fremdcode ausgeführt.</texto>
-  <texto clave="Los plugins importados solo aportan textos: no ejecutan código. El autor lo declara el propio paquete y Notekat no lo comprueba.">Importierte Plugins liefern nur Texte und führen keinen Code aus. Den Autor gibt das Paket selbst an; Notekat prüft ihn nicht.</texto>
   <texto clave="Línea base">Basisplan</texto>
   <texto clave="Línea base guardada.">Basisplan gespeichert.</texto>
   <texto clave="Marcar alcanzado">Als erreicht markieren</texto>
@@ -795,4 +791,29 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Sugerencias al escribir">Vorschläge beim Schreiben</texto>
   <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Text, mit dem jede tägliche Notiz beginnt. Du kannst {{fecha}}, {{hora}} und {{titulo}} verwenden.</texto>
   <texto clave="¿Qué quieres hacer?">Was möchtest du tun?</texto>
+  <texto clave="Copiado {enlace}. Pégalo en otra nota para enlazarla con esta.">{enlace} kopiert. Füge es in eine andere Notiz ein, um sie mit dieser zu verknüpfen.</texto>
+  <texto clave="Copiar enlace interno">Internen Link kopieren</texto>
+  <texto clave="Exportar ajustes">Einstellungen exportieren</texto>
+  <texto clave="Mover la nota al espacio «{espacio}»">Notiz in den Bereich „{espacio}“ verschieben</texto>
+  <texto clave="Añade una entrada a la barra de módulos que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con una plantilla.">Fügt der Modulleiste einen Eintrag hinzu, der die Notizen eines Schlagworts oder eines Ordners sammelt und neue aus einer Vorlage erstellt.</texto>
+  <texto clave="Buscar en este módulo">In diesem Modul suchen</texto>
+  <texto clave="Carpeta">Ordner</texto>
+  <texto clave="El módulo no indica su título.">Das Modul nennt keinen Titel.</texto>
+  <texto clave="El plugin tiene demasiados módulos.">Das Plugin hat zu viele Module.</texto>
+  <texto clave="Icono">Symbol</texto>
+  <texto clave="La etiqueta o la carpeta de un módulo no es válida.">Das Schlagwort oder der Ordner eines Moduls ist ungültig.</texto>
+  <texto clave="Los plugins importados aportan módulos, plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Importierte Plugins liefern Module, Vorlagen, Textbausteine und Vorlagenprojekte. Es wird kein heruntergeladener Fremdcode ausgeführt.</texto>
+  <texto clave="Los plugins importados no ejecutan código: solo aportan textos y la descripción de sus módulos. El autor lo declara el propio paquete y Notekat no lo comprueba.">Importierte Plugins führen keinen Code aus: Sie liefern nur Texte und die Beschreibung ihrer Module. Den Autor gibt das Paket selbst an; Notekat prüft ihn nicht.</texto>
+  <texto clave="Módulo">Modul</texto>
+  <texto clave="Ninguna nota coincide con la búsqueda.">Keine Notiz passt zur Suche.</texto>
+  <texto clave="Plantilla de sus notas nuevas">Vorlage für seine neuen Notizen</texto>
+  <texto clave="Plugin importado. Añade {cantidad} módulos.">Plugin importiert. Es fügt {cantidad} Module hinzu.</texto>
+  <texto clave="Plugin importado. «{modulo}» ya está entre los módulos.">Plugin importiert. „{modulo}“ steht jetzt bei den Modulen.</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta} y las de la carpeta «{carpeta}».">Sammelt die Notizen mit dem Schlagwort #{etiqueta} und die im Ordner „{carpeta}“.</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta}.">Sammelt die Notizen mit dem Schlagwort #{etiqueta}.</texto>
+  <texto clave="Reúne las notas de la carpeta «{carpeta}».">Sammelt die Notizen im Ordner „{carpeta}“.</texto>
+  <texto clave="Sin plantilla">Ohne Vorlage</texto>
+  <texto clave="Todavía no hay notas en este módulo.">In diesem Modul gibt es noch keine Notizen.</texto>
+  <texto clave="Título del módulo">Titel des Moduls</texto>
+  <texto clave="Un módulo necesita una etiqueta o una carpeta.">Ein Modul braucht ein Schlagwort oder einen Ordner.</texto>
 </idioma>

@@ -986,6 +986,81 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  /// Lleva una carpeta a la raíz de otro espacio, con sus subcarpetas y sus
+  /// notas. Si allí ya hay una con ese nombre, se reúnen en ella. Las notas
+  /// de la papelera se quedan en la de este espacio, fuera de la carpeta.
+  String? moverCarpetaAEspacio(String origen, String destino) {
+    if (!carpetas.contains(origen)) return 'No se ha encontrado la carpeta.';
+    if (destino == _espacioActivo ||
+        !_nombresEspacios.containsKey(destino) ||
+        !espacioDisponible(destino)) {
+      return 'No se ha encontrado el espacio.';
+    }
+    // Las carpetas de allí mandan sobre las mayúsculas de las que llegan.
+    final alli = {
+      for (final carpeta in carpetasDe(destino)) carpeta.toLowerCase(): carpeta,
+    };
+    String llevar(String ruta) {
+      var nueva = '';
+      for (final nombre in [
+        RutaCarpeta.nombre(origen),
+        if (ruta != origen)
+          ...ruta.substring(origen.length + 1).split(RutaCarpeta.separador),
+      ]) {
+        final candidata = RutaCarpeta.unir(nueva, nombre);
+        nueva = alli[candidata.toLowerCase()] ?? candidata;
+      }
+      return nueva;
+    }
+
+    final guardadas = _carpetasEspacios[destino]!;
+    for (final carpeta in carpetas) {
+      if (!RutaCarpeta.contiene(origen, carpeta)) continue;
+      final nueva = llevar(carpeta);
+      if (!guardadas.contains(nueva)) guardadas.add(nueva);
+    }
+    final fuera = RutaCarpeta.padre(origen);
+    final ahora = _reloj();
+    final movidas = <String>{};
+    for (final nota in notas) {
+      if (!RutaCarpeta.contiene(origen, nota.carpeta)) continue;
+      if (nota.eliminada) {
+        _reemplazar(nota.copiar(carpeta: fuera, modificadaEl: ahora));
+        continue;
+      }
+      _reemplazar(
+        nota.copiar(
+          espacio: destino,
+          carpeta: llevar(nota.carpeta),
+          titulo: _tituloUnico(nota.titulo, espacio: destino),
+          modificadaEl: ahora,
+        ),
+      );
+      movidas.add(nota.id);
+    }
+    // Al llevarse lo último que contenía, la de fuera no debe desaparecer.
+    _carpetas
+      ..removeWhere((carpeta) => RutaCarpeta.contiene(origen, carpeta))
+      ..addAll([
+        for (final carpeta in RutaCarpeta.antecesoras(origen))
+          if (!_carpetas.contains(carpeta)) carpeta,
+      ]);
+    _preferencias[_clavePlegadas] =
+        carpetasPlegadas
+            .where((carpeta) => !RutaCarpeta.contiene(origen, carpeta))
+            .toList()
+          ..sort();
+    if (carpeta != null && RutaCarpeta.contiene(origen, carpeta!)) {
+      carpeta = null;
+    }
+    _idsAbiertas.removeWhere(movidas.contains);
+    if (movidas.contains(_idSeleccionada)) {
+      _idSeleccionada = _idsAbiertas.lastOrNull;
+    }
+    _cambio();
+    return null;
+  }
+
   void _aplicarEspacios(List<String> carpetas, List<Espacio> espacios) {
     final nombres = {
       Espacio.idPrincipal: '',
@@ -1399,6 +1474,52 @@ class ControladorBoveda extends ChangeNotifier {
       contenido: rellenar(plantillaDiario, hoy, titulo: titulo),
       enCarpeta: carpeta,
     );
+  }
+
+  /// Módulos de los plugins importados que están activos.
+  List<ModuloInstalado> get modulosImportados =>
+      PluginsInstalados.modulos(_preferencias);
+
+  /// Notas del espacio activo que reúne un módulo, las últimas tocadas antes.
+  List<Nota> notasDeModulo(ModuloPlugin modulo) =>
+      notasActivas.where(modulo.reune).toList()
+        ..sort((a, b) => b.modificadaEl.compareTo(a.modificadaEl));
+
+  /// Crea una nota de un módulo importado: en su carpeta y con su plantilla.
+  /// Si el módulo solo reúne una etiqueta y la plantilla no la lleva, se
+  /// añade, o la nota recién creada no aparecería en él.
+  Nota crearNotaDeModulo(ModuloInstalado instalado, String titulo) {
+    final modulo = instalado.modulo;
+    final ahora = _reloj();
+    final unico = _tituloUnico(titulo);
+    var contenido = rellenar(instalado.plantilla, ahora, titulo: unico);
+    // Se reutiliza la carpeta que ya exista, aunque cambien las mayúsculas.
+    var carpeta = '';
+    if (modulo.carpeta.isNotEmpty) {
+      for (final parte in RutaCarpeta.partes(modulo.carpeta)) {
+        final pedida = RutaCarpeta.unir(carpeta, parte);
+        carpeta = carpetas.firstWhere(
+          (c) => c.toLowerCase() == pedida.toLowerCase(),
+          orElse: () => pedida,
+        );
+      }
+      if (!_carpetas.contains(carpeta)) _carpetas.add(carpeta);
+      desplegarCarpeta(carpeta);
+    } else if (!modulo.reune(
+      Nota(
+        id: '',
+        titulo: unico,
+        contenido: contenido,
+        creadaEl: ahora,
+        modificadaEl: ahora,
+      ),
+    )) {
+      final etiqueta = '#${modulo.etiqueta}';
+      contenido = contenido.trim().isEmpty
+          ? '$etiqueta\n\n'
+          : '${contenido.trimRight()}\n\n$etiqueta\n';
+    }
+    return crearNota(titulo: unico, contenido: contenido, enCarpeta: carpeta);
   }
 
   void abrirEnlaceInterno(String titulo) {

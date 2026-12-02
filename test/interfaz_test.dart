@@ -179,6 +179,10 @@ void main() {
       probador.getTopLeft(find.byKey(const Key('opciones-acerca'))).dy,
       greaterThan(probador.getBottomLeft(sincronizacion).dy),
     );
+    await probador.ensureVisible(
+      find.byKey(const Key('configurar-exportacion')),
+    );
+    await probador.pumpAndSettle();
     await probador.tap(find.byKey(const Key('configurar-exportacion')));
     await probador.pumpAndSettle();
     expect(find.byKey(const Key('texto-marca')), findsNothing);

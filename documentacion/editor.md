@@ -4,7 +4,7 @@
 
 **Ctrl/Cmd+P**, o la lupa de la barra lateral, abre una nota escribiendo parte de su título o de su contenido. Las coincidencias en el título van primero; una nota hallada por su contenido se abre con la búsqueda puesta en el pasaje que coincide.
 
-**Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover o exportar la nota abierta, ir a otro módulo o a otro espacio, cambiar la apariencia, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
+**Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover (a una carpeta o a otro espacio), enlazar o exportar la nota abierta, ir a otro módulo o a otro espacio, abrir los plugins, cambiar la apariencia, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
 
 Estos atajos, y los de nueva nota, búsqueda y formato, responden aunque el cursor no esté en ningún texto.
 
@@ -75,7 +75,7 @@ En la papelera, **Eliminar definitivamente** borra una nota o una selección con
 
 ## Espacios
 
-Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tareas, enlaces `[[ ]]` y papelera no se mezclan con los demás. El selector está sobre la búsqueda y en Tareas. El espacio principal no se puede eliminar; al eliminar otro se elige entre pasar su contenido al principal o llevar las notas a su papelera y borrar las tareas. **Mover a otro espacio** está en el menú de cada nota.
+Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tareas, enlaces `[[ ]]` y papelera no se mezclan con los demás. El selector está sobre la búsqueda y en Tareas. El espacio principal no se puede eliminar; al eliminar otro se elige entre pasar su contenido al principal o llevar las notas a su papelera y borrar las tareas. **Mover a otro espacio**, en el menú de cada nota y de cada carpeta, lleva algo de un proyecto a otro. Una nota llega sin carpeta. Una carpeta llega a la raíz con sus subcarpetas y sus notas; si allí ya hay una con ese nombre, se reúnen en ella. Si un título ya existe en el destino, la nota que llega recibe un número. Las notas de esa carpeta que estén en la papelera se quedan en la papelera del espacio de origen. Los enlaces `[[ ]]` hacia lo que se ha ido dejan de resolverse, porque cada espacio enlaza solo sus notas.
 
 El icono se cambia desde el selector de espacios y se sincroniza.
 

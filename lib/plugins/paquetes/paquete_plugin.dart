@@ -78,7 +78,7 @@ class PaquetePlugin {
     }
 
     final manifiesto = ManifiestoPlugin.leer(extraer(ficha.first));
-    final buscados = {for (final a in manifiesto.aportes) a.archivo};
+    final buscados = manifiesto.archivos;
     return PaquetePlugin._comprobado(manifiesto, {
       // Lo que la ficha no menciona no se guarda.
       for (final entrada in entradas)
@@ -99,6 +99,12 @@ class PaquetePlugin {
       }
       if (aporte.tipo == TipoAporte.proyecto) {
         ProyectoTipo.leer(texto, DateTime(2000), () => '');
+      }
+    }
+    for (final modulo in manifiesto.modulos) {
+      if (modulo.plantilla.isNotEmpty &&
+          (archivos[modulo.plantilla] ?? '').trim().isEmpty) {
+        throw const FormatException('Faltan archivos que plugin.xml menciona.');
       }
     }
     return PaquetePlugin(manifiesto, archivos);
@@ -150,6 +156,20 @@ class PaquetePlugin {
   }
 }
 
+/// Un módulo importado, con el paquete del que sale su plantilla.
+class ModuloInstalado {
+  const ModuloInstalado(this.paquete, this.modulo);
+  final PaquetePlugin paquete;
+  final ModuloPlugin modulo;
+
+  /// Identifica el módulo entre los de la aplicación.
+  String get clave => '$prefijo${paquete.manifiesto.id}/${modulo.id}';
+  static const prefijo = 'plugin:';
+
+  /// Texto con el que empiezan sus notas; vacío si no tiene plantilla.
+  String get plantilla => paquete.archivos[modulo.plantilla] ?? '';
+}
+
 /// Plugins importados. Viven en las preferencias de este dispositivo.
 abstract final class PluginsInstalados {
   static const clave = 'plugins_importados';
@@ -183,6 +203,14 @@ abstract final class PluginsInstalados {
   ) => [
     for (final paquete in desde(preferencias))
       if (activo(paquete.manifiesto.id, preferencias)) ...paquete.aportes(tipo),
+  ];
+
+  /// Los módulos de los plugins activos, en el orden en que se importaron.
+  static List<ModuloInstalado> modulos(Map<String, dynamic> preferencias) => [
+    for (final paquete in desde(preferencias))
+      if (activo(paquete.manifiesto.id, preferencias))
+        for (final modulo in paquete.manifiesto.modulos)
+          ModuloInstalado(paquete, modulo),
   ];
 
   static List<Map<String, Object>> con(

@@ -513,8 +513,6 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Una carpeta no se puede mover dentro de sí misma.">A folder cannot be moved into itself.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">The folder “{carpeta}” will be deleted. Its notes and subfolders will be kept outside it.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">The folder “{carpeta}” will be deleted. Its notes and subfolders will move to “{destino}”.</texto>
-  <texto clave="Copiar enlace">Copy link</texto>
-  <texto clave="Enlace copiado.">Link copied.</texto>
   <texto clave="Subrayado">Underline</texto>
   <texto clave="Resaltado">Highlight</texto>
   <texto clave="Quitar formato">Clear formatting</texto>
@@ -671,8 +669,6 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Las tareas, los proyectos y los hitos se comparten al sincronizar las notas. Actualiza Notekat en todos los dispositivos.">Tasks, projects and milestones are shared when syncing notes. Update Notekat on all devices.</texto>
   <texto clave="Licencia">License</texto>
   <texto clave="Licencia (opcional)">License (optional)</texto>
-  <texto clave="Los plugins importados aportan plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Imported plugins provide templates, snippets and template projects. No downloaded third-party code is run.</texto>
-  <texto clave="Los plugins importados solo aportan textos: no ejecutan código. El autor lo declara el propio paquete y Notekat no lo comprueba.">Imported plugins only provide texts: they do not run code. The author is declared by the package itself and Notekat does not verify it.</texto>
   <texto clave="Línea base">Baseline</texto>
   <texto clave="Línea base guardada.">Baseline saved.</texto>
   <texto clave="Marcar alcanzado">Mark as reached</texto>
@@ -795,4 +791,29 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Sugerencias al escribir">Suggestions while typing</texto>
   <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Text each daily note starts with. You can use {{fecha}}, {{hora}} and {{titulo}}.</texto>
   <texto clave="¿Qué quieres hacer?">What do you want to do?</texto>
+  <texto clave="Copiado {enlace}. Pégalo en otra nota para enlazarla con esta.">Copied {enlace}. Paste it into another note to link it to this one.</texto>
+  <texto clave="Copiar enlace interno">Copy internal link</texto>
+  <texto clave="Exportar ajustes">Export settings</texto>
+  <texto clave="Mover la nota al espacio «{espacio}»">Move note to space “{espacio}”</texto>
+  <texto clave="Añade una entrada a la barra de módulos que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con una plantilla.">Adds an entry to the module bar that gathers the notes of a tag or a folder and creates new ones from a template.</texto>
+  <texto clave="Buscar en este módulo">Search in this module</texto>
+  <texto clave="Carpeta">Folder</texto>
+  <texto clave="El módulo no indica su título.">The module does not state its title.</texto>
+  <texto clave="El plugin tiene demasiados módulos.">The plugin has too many modules.</texto>
+  <texto clave="Icono">Icon</texto>
+  <texto clave="La etiqueta o la carpeta de un módulo no es válida.">The tag or the folder of a module is not valid.</texto>
+  <texto clave="Los plugins importados aportan módulos, plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Imported plugins provide modules, templates, snippets and template projects. No downloaded third-party code is run.</texto>
+  <texto clave="Los plugins importados no ejecutan código: solo aportan textos y la descripción de sus módulos. El autor lo declara el propio paquete y Notekat no lo comprueba.">Imported plugins do not run code: they only provide texts and the description of their modules. The author is declared by the package itself and Notekat does not verify it.</texto>
+  <texto clave="Módulo">Module</texto>
+  <texto clave="Ninguna nota coincide con la búsqueda.">No note matches the search.</texto>
+  <texto clave="Plantilla de sus notas nuevas">Template for its new notes</texto>
+  <texto clave="Plugin importado. Añade {cantidad} módulos.">Plugin imported. It adds {cantidad} modules.</texto>
+  <texto clave="Plugin importado. «{modulo}» ya está entre los módulos.">Plugin imported. “{modulo}” is now among the modules.</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta} y las de la carpeta «{carpeta}».">Gathers the notes tagged #{etiqueta} and those in the “{carpeta}” folder.</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta}.">Gathers the notes tagged #{etiqueta}.</texto>
+  <texto clave="Reúne las notas de la carpeta «{carpeta}».">Gathers the notes in the “{carpeta}” folder.</texto>
+  <texto clave="Sin plantilla">No template</texto>
+  <texto clave="Todavía no hay notas en este módulo.">There are no notes in this module yet.</texto>
+  <texto clave="Título del módulo">Module title</texto>
+  <texto clave="Un módulo necesita una etiqueta o una carpeta.">A module needs a tag or a folder.</texto>
 </idioma>

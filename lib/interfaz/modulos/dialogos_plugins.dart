@@ -5,12 +5,15 @@ import '../../actualizaciones/servicio_actualizaciones.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/proyecto.dart';
+import '../../dominio/ruta_carpeta.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/paquetes/manifiesto_plugin.dart';
 import '../../plugins/paquetes/paquete_plugin.dart';
 import '../../plugins/planificacion/plan.dart';
 import '../../plugins/planificacion/proyecto_tipo.dart';
+import '../componentes/icono_espacio.dart';
 import '../tema_aplicacion.dart';
+import 'panel_modulo_plugin.dart';
 
 const nombresAporte = {
   TipoAporte.plantilla: 'Plantillas de nota',
@@ -69,6 +72,16 @@ class FichaPlugin extends StatelessWidget {
         if (ficha.licencia.isNotEmpty) dato('Licencia', ficha.licencia),
         if (ficha.web.isNotEmpty) dato('Web', ficha.web),
         if (ficha.minima != null) dato('Necesita', 'Notekat ${ficha.minima}'),
+        if (ficha.modulos.isNotEmpty)
+          dato(
+            'Módulos',
+            ficha.modulos
+                .map(
+                  (m) =>
+                      '${m.tituloEn(GestorIdiomas.instancia.actual)}: ${alcanceModulo(m)}',
+                )
+                .join('\n'),
+          ),
         for (final tipo in TipoAporte.values)
           if (ficha.aportes.where((a) => a.tipo == tipo).toList()
               case final aportes when aportes.isNotEmpty)
@@ -158,7 +171,7 @@ class DialogoImportarPlugin extends StatelessWidget {
               ],
               Text(
                 t(
-                  'Los plugins importados solo aportan textos: no ejecutan código. El autor lo declara el propio paquete y Notekat no lo comprueba.',
+                  'Los plugins importados no ejecutan código: solo aportan textos y la descripción de sus módulos. El autor lo declara el propio paquete y Notekat no lo comprueba.',
                 ),
                 style: TextStyle(
                   fontSize: 12.5,
@@ -220,11 +233,19 @@ class _EstadoDialogoCrearPlugin extends State<DialogoCrearPlugin> {
   final _plantillas = <String>{};
   final _fragmentos = <String>{};
   final _proyectos = <String>{};
+
+  /// El módulo que el plugin añade a la barra lateral, si se rellena.
+  final _modulo = {
+    for (final clave in const ['titulo', 'etiqueta', 'carpeta'])
+      clave: TextEditingController(),
+  };
+  String _iconoModulo = '';
+  String? _plantillaModulo;
   String? _error;
 
   @override
   void dispose() {
-    for (final campo in _campos.values) {
+    for (final campo in [..._campos.values, ..._modulo.values]) {
       campo.dispose();
     }
     super.dispose();
@@ -287,6 +308,41 @@ class _EstadoDialogoCrearPlugin extends State<DialogoCrearPlugin> {
           'xml',
         );
       }
+      final modulos = <ModuloPlugin>[];
+      final titulo = _modulo['titulo']!.text.trim();
+      final etiqueta = _modulo['etiqueta']!.text.trim().replaceFirst('#', '');
+      final carpeta = RutaCarpeta.normalizar(_modulo['carpeta']!.text);
+      final plantilla = c.notaPorId(_plantillaModulo ?? '');
+      if (titulo.isNotEmpty ||
+          etiqueta.isNotEmpty ||
+          carpeta.isNotEmpty ||
+          plantilla != null) {
+        if (titulo.isEmpty) {
+          throw const FormatException('El módulo no indica su título.');
+        }
+        const ruta = 'modulos/1.md';
+        if (plantilla != null) {
+          if (plantilla.contenido.trim().isEmpty) {
+            throw const FormatException(
+              'Una de las notas elegidas está vacía.',
+            );
+          }
+          archivos[ruta] = plantilla.contenido;
+        }
+        final id = _simplificar(titulo);
+        modulos.add(
+          ModuloPlugin(
+            // Un título de una letra, o solo con signos, no da para un
+            // identificador.
+            id: ManifiestoPlugin.idValido(id) ? id : 'modulo',
+            titulo: titulo,
+            icono: _iconoModulo,
+            etiqueta: etiqueta,
+            carpeta: carpeta,
+            plantilla: plantilla == null ? '' : ruta,
+          ),
+        );
+      }
       final paquete = PaquetePlugin(
         ManifiestoPlugin(
           id: campo('id'),
@@ -298,6 +354,7 @@ class _EstadoDialogoCrearPlugin extends State<DialogoCrearPlugin> {
           web: campo('web'),
           minima: VersionPlugin.leer(versionAplicacion),
           aportes: aportes,
+          modulos: modulos,
         ),
         archivos,
       );
@@ -389,6 +446,120 @@ class _EstadoDialogoCrearPlugin extends State<DialogoCrearPlugin> {
     ],
   );
 
+  Widget _campoModulo(
+    String clave,
+    String rotulo, {
+    int? maximo,
+    String? pre,
+  }) => TextField(
+    key: Key('plugin-modulo-$clave'),
+    controller: _modulo[clave],
+    maxLength: maximo,
+    decoration: InputDecoration(
+      labelText: t(rotulo),
+      prefixText: pre,
+      counterText: '',
+    ),
+    // El rótulo cuenta si hay módulo: cambia al escribir el título.
+    onChanged: clave == 'titulo' ? (_) => setState(() {}) : null,
+  );
+
+  Widget _seccionModulo(List<Nota> notas) {
+    final primario = Theme.of(context).colorScheme.primary;
+    final conTitulo = _modulo['titulo']!.text.trim().isNotEmpty;
+    return ExpansionTile(
+      key: const Key('plugin-lista-Módulo'),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      shape: const Border(),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      title: Text(
+        conTitulo ? '${t('Módulo')} · 1' : t('Módulo'),
+        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      ),
+      children: [
+        Text(
+          t(
+            'Añade una entrada a la barra de módulos que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con una plantilla.',
+          ),
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.5,
+            color: TemaAplicacion.tenue(context),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _campoModulo('titulo', 'Título del módulo', maximo: 40),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _campoModulo('etiqueta', 'Etiqueta', maximo: 60, pre: '#'),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: _campoModulo('carpeta', 'Carpeta', maximo: 120)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          key: const Key('plugin-modulo-plantilla'),
+          initialValue: _plantillaModulo ?? '',
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: t('Plantilla de sus notas nuevas'),
+          ),
+          items: [
+            DropdownMenuItem(value: '', child: Text(t('Sin plantilla'))),
+            for (final nota in notas)
+              DropdownMenuItem(
+                value: nota.id,
+                child: Text(nota.titulo, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (id) =>
+              setState(() => _plantillaModulo = (id ?? '').isEmpty ? null : id),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          t('Icono'),
+          style: TextStyle(
+            fontSize: 12.5,
+            color: TemaAplicacion.tenue(context),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 2,
+          runSpacing: 2,
+          children: [
+            for (final (indice, entrada) in [
+              const MapEntry('', Icons.extension_outlined),
+              ...iconosEspacio.entries,
+            ].indexed)
+              IconButton(
+                key: ValueKey('plugin-modulo-icono-${entrada.key}'),
+                tooltip: t('Icono {numero}', {'numero': indice + 1}),
+                isSelected: entrada.key == _iconoModulo,
+                visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(
+                  backgroundColor: entrada.key == _iconoModulo
+                      ? primario.withValues(alpha: .14)
+                      : null,
+                ),
+                icon: Icon(
+                  entrada.value,
+                  size: 20,
+                  color: entrada.key == _iconoModulo ? primario : null,
+                ),
+                onPressed: () => setState(() => _iconoModulo = entrada.key),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final notas = c.notasActivas.toList()
@@ -410,6 +581,7 @@ class _EstadoDialogoCrearPlugin extends State<DialogoCrearPlugin> {
             _campo('descripcion', 'Descripción', lineas: 3, maximo: 1000),
             _campo('licencia', 'Licencia (opcional)', maximo: 80),
             _campo('web', 'Web (opcional)', maximo: 300),
+            _seccionModulo(notas),
             _lista<Nota>(
               'Plantillas de nota',
               'No hay notas en este espacio.',

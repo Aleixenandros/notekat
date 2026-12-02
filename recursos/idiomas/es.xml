@@ -513,8 +513,6 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Una carpeta no se puede mover dentro de sí misma.">Una carpeta no se puede mover dentro de sí misma.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.">Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas se conservarán, fuera de ella.</texto>
   <texto clave="Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».">Se eliminará la carpeta «{carpeta}». Sus notas y subcarpetas pasarán a «{destino}».</texto>
-  <texto clave="Copiar enlace">Copiar enlace</texto>
-  <texto clave="Enlace copiado.">Enlace copiado.</texto>
   <texto clave="Subrayado">Subrayado</texto>
   <texto clave="Resaltado">Resaltado</texto>
   <texto clave="Quitar formato">Quitar formato</texto>
@@ -671,8 +669,6 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Las tareas, los proyectos y los hitos se comparten al sincronizar las notas. Actualiza Notekat en todos los dispositivos.">Las tareas, los proyectos y los hitos se comparten al sincronizar las notas. Actualiza Notekat en todos los dispositivos.</texto>
   <texto clave="Licencia">Licencia</texto>
   <texto clave="Licencia (opcional)">Licencia (opcional)</texto>
-  <texto clave="Los plugins importados aportan plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Los plugins importados aportan plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.</texto>
-  <texto clave="Los plugins importados solo aportan textos: no ejecutan código. El autor lo declara el propio paquete y Notekat no lo comprueba.">Los plugins importados solo aportan textos: no ejecutan código. El autor lo declara el propio paquete y Notekat no lo comprueba.</texto>
   <texto clave="Línea base">Línea base</texto>
   <texto clave="Línea base guardada.">Línea base guardada.</texto>
   <texto clave="Marcar alcanzado">Marcar alcanzado</texto>
@@ -795,4 +791,29 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Sugerencias al escribir">Sugerencias al escribir</texto>
   <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.</texto>
   <texto clave="¿Qué quieres hacer?">¿Qué quieres hacer?</texto>
+  <texto clave="Copiado {enlace}. Pégalo en otra nota para enlazarla con esta.">Copiado {enlace}. Pégalo en otra nota para enlazarla con esta.</texto>
+  <texto clave="Copiar enlace interno">Copiar enlace interno</texto>
+  <texto clave="Exportar ajustes">Exportar ajustes</texto>
+  <texto clave="Mover la nota al espacio «{espacio}»">Mover la nota al espacio «{espacio}»</texto>
+  <texto clave="Añade una entrada a la barra de módulos que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con una plantilla.">Añade una entrada a la barra de módulos que reúne las notas de una etiqueta o de una carpeta y crea las nuevas con una plantilla.</texto>
+  <texto clave="Buscar en este módulo">Buscar en este módulo</texto>
+  <texto clave="Carpeta">Carpeta</texto>
+  <texto clave="El módulo no indica su título.">El módulo no indica su título.</texto>
+  <texto clave="El plugin tiene demasiados módulos.">El plugin tiene demasiados módulos.</texto>
+  <texto clave="Icono">Icono</texto>
+  <texto clave="La etiqueta o la carpeta de un módulo no es válida.">La etiqueta o la carpeta de un módulo no es válida.</texto>
+  <texto clave="Los plugins importados aportan módulos, plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.">Los plugins importados aportan módulos, plantillas, fragmentos y proyectos tipo. No se ejecuta código descargado de terceros.</texto>
+  <texto clave="Los plugins importados no ejecutan código: solo aportan textos y la descripción de sus módulos. El autor lo declara el propio paquete y Notekat no lo comprueba.">Los plugins importados no ejecutan código: solo aportan textos y la descripción de sus módulos. El autor lo declara el propio paquete y Notekat no lo comprueba.</texto>
+  <texto clave="Módulo">Módulo</texto>
+  <texto clave="Ninguna nota coincide con la búsqueda.">Ninguna nota coincide con la búsqueda.</texto>
+  <texto clave="Plantilla de sus notas nuevas">Plantilla de sus notas nuevas</texto>
+  <texto clave="Plugin importado. Añade {cantidad} módulos.">Plugin importado. Añade {cantidad} módulos.</texto>
+  <texto clave="Plugin importado. «{modulo}» ya está entre los módulos.">Plugin importado. «{modulo}» ya está entre los módulos.</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta} y las de la carpeta «{carpeta}».">Reúne las notas con la etiqueta #{etiqueta} y las de la carpeta «{carpeta}».</texto>
+  <texto clave="Reúne las notas con la etiqueta #{etiqueta}.">Reúne las notas con la etiqueta #{etiqueta}.</texto>
+  <texto clave="Reúne las notas de la carpeta «{carpeta}».">Reúne las notas de la carpeta «{carpeta}».</texto>
+  <texto clave="Sin plantilla">Sin plantilla</texto>
+  <texto clave="Todavía no hay notas en este módulo.">Todavía no hay notas en este módulo.</texto>
+  <texto clave="Título del módulo">Título del módulo</texto>
+  <texto clave="Un módulo necesita una etiqueta o una carpeta.">Un módulo necesita una etiqueta o una carpeta.</texto>
 </idioma>

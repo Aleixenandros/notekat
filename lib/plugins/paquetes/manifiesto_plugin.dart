@@ -1,5 +1,8 @@
 import 'package:xml/xml.dart';
 
+import '../../dominio/nota.dart';
+import '../../dominio/ruta_carpeta.dart';
+
 /// Versión «mayor.menor.revisión» comparable.
 class VersionPlugin implements Comparable<VersionPlugin> {
   const VersionPlugin(this.mayor, this.menor, this.revision);
@@ -33,7 +36,8 @@ enum TipoPlugin {
   /// Incluido en Notekat: su paquete solo lleva la ficha y sus ajustes.
   integrado,
 
-  /// Aporta plantillas, fragmentos o proyectos tipo. No ejecuta código.
+  /// Aporta plantillas, fragmentos, proyectos tipo o módulos. No ejecuta
+  /// código.
   contenido,
 }
 
@@ -55,6 +59,73 @@ class AportePlugin {
   final String archivo;
 }
 
+/// Un módulo que el plugin añade a la barra lateral: reúne las notas de una
+/// etiqueta o de una carpeta y crea las nuevas con su plantilla. Es una
+/// descripción, no código: lo que hace lo decide Notekat.
+class ModuloPlugin {
+  const ModuloPlugin({
+    required this.id,
+    required this.titulo,
+    this.titulos = const {},
+    this.descripcion = '',
+    this.descripciones = const {},
+    this.icono = '',
+    this.etiqueta = '',
+    this.carpeta = '',
+    this.plantilla = '',
+  });
+
+  static const maximoPorPlugin = 8;
+
+  /// Único dentro de su plugin.
+  final String id;
+  final String titulo;
+  final Map<String, String> titulos;
+  final String descripcion;
+  final Map<String, String> descripciones;
+
+  /// Clave de un icono de Notekat; si no se conoce, se usa el genérico.
+  final String icono;
+
+  /// Sin almohadilla. Vacía si el módulo solo reúne una carpeta.
+  final String etiqueta;
+
+  /// Vacía si el módulo solo reúne una etiqueta.
+  final String carpeta;
+
+  /// Ruta de la plantilla dentro del paquete; vacía si no tiene.
+  final String plantilla;
+
+  String tituloEn(String idioma) => titulos[idioma] ?? titulo;
+  String descripcionEn(String idioma) => descripciones[idioma] ?? descripcion;
+
+  static final _etiqueta = RegExp(r'^[\p{L}\p{N}_/-]{1,60}$', unicode: true);
+
+  static bool etiquetaValida(String etiqueta) => _etiqueta.hasMatch(etiqueta);
+
+  static bool carpetaValida(String carpeta) =>
+      carpeta.length <= 120 &&
+      RutaCarpeta.normalizar(carpeta) == carpeta &&
+      !carpeta.contains(RegExp(r'[\x00-\x1f]'));
+
+  /// La nota lleva la etiqueta, o una que cuelga de ella, o está en la
+  /// carpeta o en una de sus subcarpetas. No distingue mayúsculas.
+  bool reune(Nota nota) {
+    if (etiqueta.isNotEmpty) {
+      final buscada = etiqueta.toLowerCase();
+      for (final suya in nota.etiquetas) {
+        final actual = suya.toLowerCase();
+        if (actual == buscada || actual.startsWith('$buscada/')) return true;
+      }
+    }
+    if (carpeta.isEmpty) return false;
+    return RutaCarpeta.contiene(
+      carpeta.toLowerCase(),
+      nota.carpeta.toLowerCase(),
+    );
+  }
+}
+
 /// Contenido de `plugin.xml`: quién es el plugin y qué aporta.
 class ManifiestoPlugin {
   const ManifiestoPlugin({
@@ -71,6 +142,7 @@ class ManifiestoPlugin {
     this.novedades = '',
     this.minima,
     this.aportes = const [],
+    this.modulos = const [],
     this.ajustes = const {},
   });
 
@@ -94,6 +166,14 @@ class ManifiestoPlugin {
   /// Versión de Notekat a partir de la cual funciona.
   final VersionPlugin? minima;
   final List<AportePlugin> aportes;
+  final List<ModuloPlugin> modulos;
+
+  /// Los archivos del paquete que la ficha menciona.
+  Set<String> get archivos => {
+    for (final aporte in aportes) aporte.archivo,
+    for (final modulo in modulos)
+      if (modulo.plantilla.isNotEmpty) modulo.plantilla,
+  };
 
   /// Preferencias que acompañan al paquete de un plugin integrado.
   final Map<String, Object> ajustes;
@@ -149,8 +229,8 @@ class ManifiestoPlugin {
       return hallado ?? '';
     }
 
-    Map<String, String> traducciones(String elemento) => {
-      for (final e in raiz.findElements(elemento))
+    Map<String, String> traducciones(String elemento, {XmlElement? en}) => {
+      for (final e in (en ?? raiz).findElements(elemento))
         if (e.getAttribute('idioma') case final idioma?
             when RegExp(r'^[a-z]{2}$').hasMatch(idioma) &&
                 e.innerText.trim().isNotEmpty &&
@@ -169,6 +249,7 @@ class ManifiestoPlugin {
     final minima = raiz.getElement('notekat')?.getAttribute('minima');
 
     final aportes = <AportePlugin>[];
+    final modulos = <ModuloPlugin>[];
     final ajustes = <String, Object>{};
     for (final e
         in raiz.getElement('contenido')?.childElements ??
@@ -184,6 +265,39 @@ class ManifiestoPlugin {
           'texto' => valor,
           _ => _fallo('El plugin tiene ajustes no válidos.'),
         };
+        continue;
+      }
+      if (e.name.local == 'modulo') {
+        final modulo = ModuloPlugin(
+          id: e.getAttribute('id') ?? '',
+          titulo: texto('titulo', maximo: 40, en: e),
+          titulos: traducciones('titulo', en: e),
+          descripcion: texto('descripcion', maximo: 400, en: e),
+          descripciones: traducciones('descripcion', en: e),
+          icono: e.getAttribute('icono') ?? '',
+          etiqueta: (e.getAttribute('etiqueta') ?? '').replaceFirst('#', ''),
+          carpeta: e.getAttribute('carpeta') ?? '',
+          plantilla: e.getAttribute('plantilla') ?? '',
+        );
+        if (!idValido(modulo.id) ||
+            modulo.titulo.isEmpty ||
+            modulo.icono.length > 30 ||
+            modulos.any((otro) => otro.id == modulo.id) ||
+            (modulo.plantilla.isNotEmpty && !rutaValida(modulo.plantilla))) {
+          _fallo('El plugin describe mal su contenido.');
+        }
+        if (modulo.etiqueta.isEmpty && modulo.carpeta.isEmpty) {
+          _fallo('Un módulo necesita una etiqueta o una carpeta.');
+        }
+        if ((modulo.etiqueta.isNotEmpty &&
+                !ModuloPlugin.etiquetaValida(modulo.etiqueta)) ||
+            !ModuloPlugin.carpetaValida(modulo.carpeta)) {
+          _fallo('La etiqueta o la carpeta de un módulo no es válida.');
+        }
+        if (modulos.length == ModuloPlugin.maximoPorPlugin) {
+          _fallo('El plugin tiene demasiados módulos.');
+        }
+        modulos.add(modulo);
         continue;
       }
       final clase = TipoAporte.values
@@ -210,8 +324,10 @@ class ManifiestoPlugin {
       if (ajustes.isNotEmpty) {
         _fallo('Un plugin importado no puede cambiar los ajustes de Notekat.');
       }
-      if (aportes.isEmpty) _fallo('El plugin no aporta ningún contenido.');
-    } else if (aportes.isNotEmpty) {
+      if (aportes.isEmpty && modulos.isEmpty) {
+        _fallo('El plugin no aporta ningún contenido.');
+      }
+    } else if (aportes.isNotEmpty || modulos.isNotEmpty) {
       _fallo('El plugin describe mal su contenido.');
     }
     return ManifiestoPlugin(
@@ -228,6 +344,7 @@ class ManifiestoPlugin {
       novedades: texto('novedades', maximo: 4000),
       minima: minima == null ? null : VersionPlugin.leer(minima),
       aportes: aportes,
+      modulos: modulos,
       ajustes: ajustes,
     );
   }
@@ -255,6 +372,7 @@ class ManifiestoPlugin {
         novedades: novedades,
         minima: minima ?? this.minima,
         aportes: aportes,
+        modulos: modulos,
         ajustes: ajustes ?? this.ajustes,
       );
 
@@ -290,7 +408,7 @@ class ManifiestoPlugin {
         if (minima != null) {
           b.element('notekat', attributes: {'minima': '$minima'});
         }
-        if (aportes.isEmpty && ajustes.isEmpty) return;
+        if (aportes.isEmpty && modulos.isEmpty && ajustes.isEmpty) return;
         b.element(
           'contenido',
           nest: () {
@@ -301,6 +419,27 @@ class ManifiestoPlugin {
                 nest: () {
                   texto('titulo', aporte.titulo);
                   texto('descripcion', aporte.descripcion);
+                },
+              );
+            }
+            for (final modulo in modulos) {
+              b.element(
+                'modulo',
+                attributes: {
+                  'id': modulo.id,
+                  if (modulo.icono.isNotEmpty) 'icono': modulo.icono,
+                  if (modulo.etiqueta.isNotEmpty) 'etiqueta': modulo.etiqueta,
+                  if (modulo.carpeta.isNotEmpty) 'carpeta': modulo.carpeta,
+                  if (modulo.plantilla.isNotEmpty)
+                    'plantilla': modulo.plantilla,
+                },
+                nest: () {
+                  traducido('titulo', modulo.titulo, modulo.titulos);
+                  traducido(
+                    'descripcion',
+                    modulo.descripcion,
+                    modulo.descripciones,
+                  );
                 },
               );
             }

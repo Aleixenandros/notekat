@@ -136,8 +136,11 @@ jobs:
         env:
           IOS_ID: ${{ vars.NOTEKAT_GOOGLE_IOS_ID }}
         run: echo "NOTEKAT_GOOGLE_IOS_ESQUEMA=com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}" > ios/Flutter/Google.xcconfig
+      # Maven Central corta a veces a los ejecutores con un 429 al descargar las
+      # dependencias de Gradle: solo entonces se repite la compilación.
       - name: Compilar aplicación
         run: >-
+          ${{ matrix.plataforma == 'android' && 'python3 herramientas/reintentar_red.py' || '' }}
           ${{ matrix.comando }}
           --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_ID=${{ vars.NOTEKAT_GOOGLE_ESCRITORIO_ID }}
           --dart-define=NOTEKAT_GOOGLE_ESCRITORIO_SECRETO=${{ contains(fromJSON('["linux","windows","macos"]'), matrix.plataforma) && secrets.NOTEKAT_GOOGLE_ESCRITORIO_SECRETO || '' }}
