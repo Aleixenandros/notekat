@@ -202,7 +202,9 @@ Choisissez Modifier pour écrire la vôtre.</texto>
   <texto clave="Ámbar">Ambre</texto>
   <texto clave="Última sincronización: {fecha}">Dernière synchronisation : {fecha}</texto>
   <texto clave="ayuda_contenido">Ctrl / Cmd + N : nouvelle note
+Ctrl / Cmd + D : note du jour
 Ctrl / Cmd + P : rechercher et ouvrir
+Ctrl / Cmd + Maj + P : commandes
 Ctrl / Cmd + S : enregistrer
 Ctrl / Cmd + B : gras
 Ctrl / Cmd + I : italique
@@ -234,6 +236,8 @@ Ctrl / Cmd + Maj + D : dupliquer la ligne
 Alt + ↑ / Alt + ↓ : déplacer la ligne
 Tab / Maj + Tab : augmenter / diminuer le retrait
 Les listes et citations s’appliquent à toutes les lignes sélectionnées.
+Saisir [[ ou # propose des notes et des étiquettes. Choisissez avec les flèches et insérez avec Entrée ou Tab.
+En lecture, un double-clic sur un texte marqué comme code le copie.
 Triez ou dupliquez les notes depuis la liste. Ajoutez les nouveaux exemples humoristiques dans Options.
 
 Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
@@ -769,4 +773,26 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="{titulo} (copia)">{titulo} (copie)</texto>
   <texto clave="«{titulo}»: {periodo}">« {titulo} » : {periodo}</texto>
   <texto clave="¿Qué hacer con las tareas y los hitos de «{titulo}»? Puedes conservarlos sin proyecto o eliminarlos también.">Que faire des tâches et jalons de « {titulo} » ? Vous pouvez les conserver sans projet ou les supprimer aussi.</texto>
+  <texto clave="Cambiar a apariencia clara">Passer à l’apparence claire</texto>
+  <texto clave="Cambiar a apariencia oscura">Passer à l’apparence sombre</texto>
+  <texto clave="Cambiar al espacio «{espacio}»">Passer à l’espace « {espacio} »</texto>
+  <texto clave="Carpeta de las notas diarias">Dossier des notes quotidiennes</texto>
+  <texto clave="Comandos">Commandes</texto>
+  <texto clave="Copiar código">Copier le code</texto>
+  <texto clave="Código copiado.">Code copié.</texto>
+  <texto clave="Déjala vacía para no usar ninguna carpeta.">Laissez-le vide pour n’utiliser aucun dossier.</texto>
+  <texto clave="Ejecutar">Exécuter</texto>
+  <texto clave="Escritura">Écriture</texto>
+  <texto clave="Este enlace no se puede abrir. Usa [[Título]] para enlazar una nota.">Ce lien ne peut pas être ouvert. Utilisez [[Titre]] pour lier une note.</texto>
+  <texto clave="Exportar a {formato}">Exporter en {formato}</texto>
+  <texto clave="La nota de hoy lleva la fecha como título. Se abre con el botón del calendario, junto al de nueva nota, o desde los comandos; si no existe, se crea.">La note du jour a la date pour titre. Ouvrez-la avec le bouton du calendrier, à côté de celui de nouvelle note, ou depuis les commandes ; elle est créée si elle n’existe pas.</texto>
+  <texto clave="Modo sin distracciones">Mode sans distraction</texto>
+  <texto clave="No hay ningún comando con ese nombre.">Aucune commande ne porte ce nom.</texto>
+  <texto clave="Nota de hoy">Note du jour</texto>
+  <texto clave="Nota diaria">Note quotidienne</texto>
+  <texto clave="Plantilla de la nota diaria">Modèle de la note quotidienne</texto>
+  <texto clave="Propone notas al escribir [[ y etiquetas al escribir #. Se eligen con las flechas y se insertan con Intro o Tab.">Propose des notes quand vous saisissez [[ et des étiquettes quand vous saisissez #. Choisissez avec les flèches et insérez avec Entrée ou Tab.</texto>
+  <texto clave="Sugerencias al escribir">Suggestions pendant la saisie</texto>
+  <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Texte par lequel commence chaque note quotidienne. Vous pouvez utiliser {{fecha}}, {{hora}} et {{titulo}}.</texto>
+  <texto clave="¿Qué quieres hacer?">Que voulez-vous faire ?</texto>
 </idioma>

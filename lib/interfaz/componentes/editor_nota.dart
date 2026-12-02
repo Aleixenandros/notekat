@@ -6,9 +6,14 @@ import '../../idiomas/gestor_idiomas.dart';
 
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
+
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../edicion/autocompletado.dart';
 import '../edicion/controlador_texto_nota.dart';
 import '../edicion/operaciones_markdown.dart';
 import '../edicion/historial_edicion.dart';
@@ -71,10 +76,23 @@ class EstadoEditorNota extends State<EditorNota> {
   final _foco = FocusNode();
   final _desplazamientoEditor = ScrollController();
 
+  final _capaSugerencias = OverlayPortalController();
+  DisparoSugerencia? _disparo;
+  List<String> _sugerencias = const [];
+  int _indiceSugerencia = 0;
+
+  /// Dónde empieza lo que se completa, en coordenadas de la ventana.
+  Rect? _anclaSugerencias;
+
+  /// Principio del disparo cerrado a mano: no vuelve a abrirse solo.
+  int? _disparoDescartado;
+
   @override
   void initState() {
     super.initState();
     _prepararTexto();
+    _foco.addListener(_actualizarSugerencias);
+    _desplazamientoEditor.addListener(_situarSugerencias);
   }
 
   void _prepararTexto() {
@@ -91,6 +109,7 @@ class EstadoEditorNota extends State<EditorNota> {
 
   void _alEditarTexto() {
     if (!_restaurandoHistorial) _historial.registrar(_texto.value);
+    _actualizarSugerencias();
     if (_texto.text == _ultimoContenido) return;
     _ultimoContenido = _texto.text;
     if (!widget.nota.eliminada) {
@@ -108,6 +127,8 @@ class EstadoEditorNota extends State<EditorNota> {
       anterior.removeListener(_alEditarTexto);
       _prepararTexto();
       _coincidencia = 0;
+      _disparoDescartado = null;
+      _actualizarSugerencias();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         anterior.dispose();
         historialAnterior.dispose();
@@ -158,6 +179,20 @@ class EstadoEditorNota extends State<EditorNota> {
         !widget.nota.eliminada) {
       _foco.requestFocus();
     }
+  }
+
+  /// Deja el cursor al final del texto, con el teclado en él, para seguir
+  /// escribiendo donde se dejó. En lectura no hace nada.
+  void escribirAlFinal() {
+    if (widget.controller.modoEditor == ModoEditor.leer ||
+        widget.nota.eliminada) {
+      return;
+    }
+    _texto.selection = TextSelection.collapsed(offset: _texto.text.length);
+    _foco.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _campo?.bringIntoView(_texto.selection.extent);
+    });
   }
 
   Future<void> abrirAdjuntos() async {
@@ -272,12 +307,12 @@ class EstadoEditorNota extends State<EditorNota> {
       format('[[', ']]', 'Título de la nota');
       return;
     }
-    final elegida = await showDialog<String>(
+    final elegida = await showDialog<ResultadoPaleta>(
       context: context,
       builder: (_) => AperturaRapida(notas: otras),
     );
     if (elegida == null || !mounted || widget.nota.id != id) return;
-    final titulo = widget.controller.notaPorId(elegida)?.titulo;
+    final titulo = widget.controller.notaPorId(elegida.nota)?.titulo;
     if (titulo == null) return;
     _aplicar(OperacionesMarkdown.insertar(_texto.value, '[[$titulo]]'));
   }
@@ -573,6 +608,13 @@ class EstadoEditorNota extends State<EditorNota> {
     });
   }
 
+  /// Abre la búsqueda con [consulta] ya escrita y va a su primera aparición.
+  void buscarTexto(String consulta) {
+    _texto.selection = const TextSelection.collapsed(offset: 0);
+    _consulta.text = consulta;
+    abrirBusqueda();
+  }
+
   void _cerrarBusqueda() {
     _texto.buscar('', distinguirMayusculas: _distinguirMayusculas);
     setState(() {
@@ -596,6 +638,235 @@ class EstadoEditorNota extends State<EditorNota> {
     _seleccionarCoincidencia(_coincidencia + (anterior ? -1 : 1));
   }
 
+  /// El campo de edición, que sabe dónde está cada carácter.
+  EditableTextState? get _campo {
+    EditableTextState? hallado;
+    void visitar(Element elemento) {
+      if (hallado != null) return;
+      if (elemento is StatefulElement && elemento.state is EditableTextState) {
+        hallado = elemento.state as EditableTextState;
+      } else {
+        elemento.visitChildElements(visitar);
+      }
+    }
+
+    _campoEdicion.currentContext?.visitChildElements(visitar);
+    return hallado;
+  }
+
+  bool get _sugerenciasActivas => _disparo != null && _sugerencias.isNotEmpty;
+
+  /// Fuera de la construcción de la pantalla, el cambio se aplica al momento.
+  void _trasConstruir(VoidCallback cambio) {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) cambio();
+      });
+    } else {
+      cambio();
+    }
+  }
+
+  /// Ofrece notas tras `[[` y etiquetas tras `#`, según se escribe.
+  void _actualizarSugerencias() {
+    final c = widget.controller;
+    var disparo =
+        c.sugerenciasEditor &&
+            !widget.nota.eliminada &&
+            c.modoEditor != ModoEditor.leer &&
+            _foco.hasFocus
+        ? Autocompletado.disparo(_texto.value)
+        : null;
+    if (disparo == null) {
+      _disparoDescartado = null;
+    } else if (disparo.inicio == _disparoDescartado) {
+      disparo = null;
+    }
+    var sugerencias = const <String>[];
+    if (disparo != null) {
+      final consulta = disparo.consulta;
+      sugerencias = switch (disparo.tipo) {
+        TipoSugerencia.nota => Autocompletado.filtrar([
+          for (final nota
+              in c.notasActivas
+                  .where((nota) => nota.id != widget.nota.id)
+                  .toList()
+                ..sort((a, b) => b.modificadaEl.compareTo(a.modificadaEl)))
+            nota.titulo,
+        ], consulta),
+        // La etiqueta a medio escribir ya figura entre las de la bóveda.
+        TipoSugerencia.etiqueta => Autocompletado.filtrar(
+          c.etiquetas.where((etiqueta) => etiqueta != consulta),
+          consulta,
+        ),
+      };
+    }
+    if (sugerencias.isEmpty) disparo = null;
+    final mismas =
+        disparo == _disparo &&
+        sugerencias.length == _sugerencias.length &&
+        Iterable<int>.generate(sugerencias.length)
+            .every((i) => sugerencias[i] == _sugerencias[i]);
+    if (mismas) return;
+    final elegida = _sugerencias.elementAtOrNull(_indiceSugerencia);
+    _trasConstruir(() {
+      setState(() {
+        if (disparo?.inicio != _disparo?.inicio) _anclaSugerencias = null;
+        _disparo = disparo;
+        _sugerencias = sugerencias;
+        // La elegida se conserva mientras siga en la lista.
+        final indice = elegida == null ? -1 : sugerencias.indexOf(elegida);
+        _indiceSugerencia = indice < 0 ? 0 : indice;
+      });
+      if (_sugerenciasActivas) {
+        _capaSugerencias.show();
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _situarSugerencias(),
+        );
+      } else {
+        _capaSugerencias.hide();
+      }
+    });
+  }
+
+  void _situarSugerencias() {
+    if (!mounted || !_sugerenciasActivas) return;
+    final caja = _campo?.renderEditable;
+    if (caja == null || !caja.attached) return;
+    final cursor = caja.getLocalRectForCaret(
+      TextPosition(offset: _disparo!.inicio.clamp(0, _texto.text.length)),
+    );
+    final ancla = Rect.fromPoints(
+      caja.localToGlobal(cursor.topLeft),
+      caja.localToGlobal(cursor.bottomRight),
+    );
+    if (ancla != _anclaSugerencias) setState(() => _anclaSugerencias = ancla);
+  }
+
+  void _moverSugerencia(int paso) {
+    if (!_sugerenciasActivas) return;
+    setState(
+      () =>
+          _indiceSugerencia = (_indiceSugerencia + paso) % _sugerencias.length,
+    );
+  }
+
+  void _aceptarSugerencia([int? indice]) {
+    final disparo = _disparo;
+    if (disparo == null || _sugerencias.isEmpty) return;
+    final elegida =
+        _sugerencias[(indice ?? _indiceSugerencia).clamp(
+          0,
+          _sugerencias.length - 1,
+        )];
+    // Tras elegir no se ofrece otra vez en el mismo sitio.
+    _disparoDescartado = disparo.inicio;
+    _aplicar(Autocompletado.aceptar(_texto.value, disparo, elegida));
+  }
+
+  void _descartarSugerencias() {
+    _disparoDescartado = _disparo?.inicio;
+    _actualizarSugerencias();
+  }
+
+  Widget _listaSugerencias(BuildContext contexto) {
+    final ancla = _anclaSugerencias;
+    final disparo = _disparo;
+    final capa = Overlay.maybeOf(contexto)?.context.findRenderObject();
+    if (ancla == null ||
+        disparo == null ||
+        _sugerencias.isEmpty ||
+        capa is! RenderBox) {
+      return const SizedBox.shrink();
+    }
+    final tema = Theme.of(context);
+    return CustomSingleChildLayout(
+      delegate: _SitioSugerencias(
+        Rect.fromPoints(
+          capa.globalToLocal(ancla.topLeft),
+          capa.globalToLocal(ancla.bottomRight),
+        ),
+      ),
+      // Pulsar una sugerencia no quita el cursor del texto.
+      child: TextFieldTapRegion(
+        child: Material(
+          key: const Key('sugerencias-editor'),
+          elevation: 6,
+          color: TemaAplicacion.elevada(context),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: tema.dividerColor),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (indice, texto) in _sugerencias.indexed)
+                  Semantics(
+                    button: true,
+                    selected: indice == _indiceSugerencia,
+                    child: Material(
+                      color: indice == _indiceSugerencia
+                          ? tema.colorScheme.primary.withValues(alpha: .12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      child: InkWell(
+                        key: ValueKey('sugerencia-$indice'),
+                        canRequestFocus: false,
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => _aceptarSugerencia(indice),
+                        onHover: (encima) {
+                          if (encima && _indiceSugerencia != indice) {
+                            setState(() => _indiceSugerencia = indice);
+                          }
+                        },
+                        child: SizedBox(
+                          height: 34,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 9),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  disparo.tipo == TipoSugerencia.nota
+                                      ? Icons.description_outlined
+                                      : Icons.tag,
+                                  size: 15,
+                                  color: indice == _indiceSugerencia
+                                      ? tema.colorScheme.primary
+                                      : TemaAplicacion.tenue(context),
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    texto,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: tema.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _seleccionarCoincidencia(int indice) {
     final coincidencias = _texto.coincidencias;
     if (coincidencias.isEmpty) return;
@@ -608,18 +879,9 @@ class EstadoEditorNota extends State<EditorNota> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // EditableText expone el desplazamiento exacto al cursor, también con líneas largas.
-      void visitar(Element elemento) {
-        if (elemento is StatefulElement &&
-            elemento.state is EditableTextState) {
-          (elemento.state as EditableTextState).bringIntoView(
-            TextPosition(offset: rango.start.clamp(0, _texto.text.length)),
-          );
-        } else {
-          elemento.visitChildElements(visitar);
-        }
-      }
-
-      _campoEdicion.currentContext?.visitChildElements(visitar);
+      _campo?.bringIntoView(
+        TextPosition(offset: rango.start.clamp(0, _texto.text.length)),
+      );
     });
   }
 
@@ -772,22 +1034,11 @@ class EstadoEditorNota extends State<EditorNota> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _foco.requestFocus();
-      var desplazado = false;
-      void visitar(Element elemento) {
-        if (desplazado) return;
-        if (elemento is StatefulElement &&
-            elemento.state is EditableTextState) {
-          (elemento.state as EditableTextState).bringIntoView(
-            TextPosition(offset: posicion.clamp(0, _texto.text.length)),
-          );
-          desplazado = true;
-        } else {
-          elemento.visitChildElements(visitar);
-        }
-      }
-
-      _campoEdicion.currentContext?.visitChildElements(visitar);
-      if (!desplazado && _desplazamientoEditor.hasClients) {
+      final campo = _campo;
+      campo?.bringIntoView(
+        TextPosition(offset: posicion.clamp(0, _texto.text.length)),
+      );
+      if (campo == null && _desplazamientoEditor.hasClients) {
         final fraction =
             posicion / (_texto.text.isEmpty ? 1 : _texto.text.length);
         _desplazamientoEditor.animateTo(
@@ -1421,6 +1672,21 @@ class EstadoEditorNota extends State<EditorNota> {
                   // la nota debe recibirlos también después de un reemplazo.
                   bindings: {
                     if (!widget.nota.eliminada) ..._atajos,
+                    // Con sugerencias a la vista, estas teclas las recorren.
+                    if (_sugerenciasActivas) ...{
+                      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                          _moverSugerencia(1),
+                      const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                          _moverSugerencia(-1),
+                      const SingleActivator(LogicalKeyboardKey.enter):
+                          _aceptarSugerencia,
+                      const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                          _aceptarSugerencia,
+                      const SingleActivator(LogicalKeyboardKey.tab):
+                          _aceptarSugerencia,
+                      const SingleActivator(LogicalKeyboardKey.escape):
+                          _descartarSugerencias,
+                    },
                     const SingleActivator(
                       LogicalKeyboardKey.keyZ,
                       control: true,
@@ -1461,42 +1727,46 @@ class EstadoEditorNota extends State<EditorNota> {
                       ),
                     },
                     child: _conNumeros(
-                      TextField(
-                        key: Key('markdown-editor'),
-                        readOnly: widget.nota.eliminada,
-                        controller: _texto,
-                        focusNode: _foco,
-                        contextMenuBuilder: _menuTexto,
-                        // Ocupa lo que se ve para poder pulsar en cualquier parte.
-                        minLines:
-                            ((limites.maxHeight - 130) /
-                                    (_estiloEdicion.fontSize! *
-                                        _estiloEdicion.height!))
-                                .floor()
-                                .clamp(1, 200),
-                        maxLines: null,
-                        inputFormatters: const [ContinuadorListas()],
-                        textAlignVertical: TextAlignVertical.top,
-                        keyboardType: TextInputType.multiline,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        smartDashesType: SmartDashesType.disabled,
-                        smartQuotesType: SmartQuotesType.disabled,
-                        style: _estiloEdicion.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: t(
-                            'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                      OverlayPortal(
+                        controller: _capaSugerencias,
+                        overlayChildBuilder: _listaSugerencias,
+                        child: TextField(
+                          key: Key('markdown-editor'),
+                          readOnly: widget.nota.eliminada,
+                          controller: _texto,
+                          focusNode: _foco,
+                          contextMenuBuilder: _menuTexto,
+                          // Ocupa lo que se ve para poder pulsar en cualquier parte.
+                          minLines:
+                              ((limites.maxHeight - 130) /
+                                      (_estiloEdicion.fontSize! *
+                                          _estiloEdicion.height!))
+                                  .floor()
+                                  .clamp(1, 200),
+                          maxLines: null,
+                          inputFormatters: const [ContinuadorListas()],
+                          textAlignVertical: TextAlignVertical.top,
+                          keyboardType: TextInputType.multiline,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          style: _estiloEdicion.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
-                          hintStyle: _estiloEdicion.copyWith(
-                            color: TemaAplicacion.tenue(context),
+                          decoration: InputDecoration(
+                            hintText: t(
+                              'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                            ),
+                            hintStyle: _estiloEdicion.copyWith(
+                              color: TemaAplicacion.tenue(context),
+                            ),
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.zero,
                           ),
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
                         ),
                       ),
                     ),
@@ -1570,6 +1840,16 @@ class EstadoEditorNota extends State<EditorNota> {
                     ),
                     'u': const TextStyle(decoration: TextDecoration.underline),
                   }, _abrirEnlace);
+                  final codigo = CodigoCopiable(
+                    estiloBloque: TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 13.5,
+                      height: 1.6,
+                      letterSpacing: 0,
+                      color: color.onSurface,
+                    ),
+                    alCopiar: _copiarCodigo,
+                  );
                   return MarkdownBody(
                     data: widget.nota.contenido,
                     selectable: true,
@@ -1580,15 +1860,8 @@ class EstadoEditorNota extends State<EditorNota> {
                     builders: {
                       'mark': marcado,
                       'u': marcado,
-                      'pre': CodigoAjustado(
-                        TextStyle(
-                          fontFamily: 'JetBrainsMono',
-                          fontSize: 13.5,
-                          height: 1.6,
-                          letterSpacing: 0,
-                          color: color.onSurface,
-                        ),
-                      ),
+                      'pre': codigo,
+                      'code': codigo,
                     },
                     inlineSyntaxes: FormatosMarkdown.enLinea,
                     checkboxBuilder: (marcada) =>
@@ -1813,10 +2086,48 @@ class EstadoEditorNota extends State<EditorNota> {
     }
   }
 
-  void _mensaje(String text) {
-    if (mounted) mostrarAviso(context, text);
+  void _mensaje(String clave) {
+    if (mounted) mostrarAviso(context, t(clave));
+  }
+
+  Future<void> _copiarCodigo(String codigo) async {
+    if (codigo.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: codigo));
+    _mensaje('Código copiado.');
   }
 
   String _fecha(DateTime fecha) =>
       MaterialLocalizations.of(context).formatMediumDate(fecha.toLocal());
+}
+
+/// Sitúa las sugerencias bajo el texto que completan, o encima si no caben, y
+/// siempre dentro de la ventana.
+class _SitioSugerencias extends SingleChildLayoutDelegate {
+  const _SitioSugerencias(this.ancla);
+  final Rect ancla;
+
+  static const _margen = 8.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints limites) =>
+      BoxConstraints(
+        maxWidth: math.max(0, math.min(320, limites.maxWidth - _margen * 2)),
+        maxHeight: math.max(0, limites.maxHeight - _margen * 2),
+      );
+
+  @override
+  Offset getPositionForChild(Size espacio, Size lista) {
+    final debajo = ancla.bottom + 4;
+    final cabeDebajo = debajo + lista.height <= espacio.height - _margen;
+    return Offset(
+      ancla.left.clamp(
+        _margen,
+        math.max(_margen, espacio.width - lista.width - _margen),
+      ),
+      cabeDebajo ? debajo : math.max(_margen, ancla.top - 4 - lista.height),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_SitioSugerencias anterior) => anterior.ancla != ancla;
 }

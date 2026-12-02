@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## [0.6.0] — 2026-12-02
+
+- En la lectura, un doble clic o doble toque sobre un texto marcado como código lo copia. Los bloques de código tienen además un botón de copiar.
+- Paleta de comandos: **Ctrl/Cmd+Mayús+P**, o «>» en la apertura rápida, busca por su nombre lo que la aplicación sabe hacer: crear, cambiar de modo, exportar, cambiar de espacio o de apariencia…
+- **Nota de hoy**: el botón del calendario, **Ctrl/Cmd+D** o su comando abren la nota del día, titulada con la fecha y lista para escribir; si no existe, se crea. La carpeta y la plantilla se eligen en **Opciones → Escritura**.
+- Al escribir `[[` o `#`, el editor sugiere notas y etiquetas. Se eligen con las flechas y se insertan con Intro o Tab; se desactiva en **Opciones → Escritura**.
+- Una nota hallada por su contenido en la apertura rápida se abre en el pasaje que coincide.
+- Los atajos de nueva nota, apertura rápida, búsqueda y formato responden aunque el cursor no esté en ningún texto.
+- Las listas de notas y de etiquetas no se recalculan mientras nada cambia: las bóvedas grandes responden mejor.
+- El extracto de cada nota en la lista muestra el nombre de los adjuntos en lugar de su identificador.
+
 ## [0.5.0] — 2026-12-02
 
 - Plugin **Tareas avanzadas**, opcional: proyectos, hitos, fechas, dependencias, prioridades, responsables, horas, repeticiones y notas vinculadas, con seis vistas: resumen, lista, tablero, Gantt, hoja de ruta e hitos. Usa las mismas tareas; al desactivarlo vuelve la lista sencilla sin perder nada.

@@ -202,7 +202,9 @@ Choose Edit to write yours.</texto>
   <texto clave="Ámbar">Amber</texto>
   <texto clave="Última sincronización: {fecha}">Last sync: {fecha}</texto>
   <texto clave="ayuda_contenido">Ctrl / Cmd + N: new note
+Ctrl / Cmd + D: today’s note
 Ctrl / Cmd + P: find and open
+Ctrl / Cmd + Shift + P: commands
 Ctrl / Cmd + S: save
 Ctrl / Cmd + B: bold
 Ctrl / Cmd + I: italic
@@ -234,6 +236,8 @@ Ctrl / Cmd + Shift + D: duplicate the line
 Alt + ↑ / Alt + ↓: move the line
 Tab / Shift + Tab: increase / decrease indent
 Lists and quotes apply to all selected lines.
+Typing [[ or # suggests notes and tags. Pick with the arrow keys and insert with Enter or Tab.
+While reading, double-click text marked as code to copy it.
 Sort or duplicate notes from the list. Add the new humorous samples in Settings.
 
 Ctrl / Cmd + Shift + F: toggle distraction-free mode
@@ -769,4 +773,26 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="{titulo} (copia)">{titulo} (copy)</texto>
   <texto clave="«{titulo}»: {periodo}">“{titulo}”: {periodo}</texto>
   <texto clave="¿Qué hacer con las tareas y los hitos de «{titulo}»? Puedes conservarlos sin proyecto o eliminarlos también.">What should happen to the tasks and milestones of “{titulo}”? You can keep them without a project or delete them too.</texto>
+  <texto clave="Cambiar a apariencia clara">Switch to light appearance</texto>
+  <texto clave="Cambiar a apariencia oscura">Switch to dark appearance</texto>
+  <texto clave="Cambiar al espacio «{espacio}»">Switch to space “{espacio}”</texto>
+  <texto clave="Carpeta de las notas diarias">Folder for daily notes</texto>
+  <texto clave="Comandos">Commands</texto>
+  <texto clave="Copiar código">Copy code</texto>
+  <texto clave="Código copiado.">Code copied.</texto>
+  <texto clave="Déjala vacía para no usar ninguna carpeta.">Leave it empty to use no folder.</texto>
+  <texto clave="Ejecutar">Run</texto>
+  <texto clave="Escritura">Writing</texto>
+  <texto clave="Este enlace no se puede abrir. Usa [[Título]] para enlazar una nota.">This link cannot be opened. Use [[Title]] to link a note.</texto>
+  <texto clave="Exportar a {formato}">Export to {formato}</texto>
+  <texto clave="La nota de hoy lleva la fecha como título. Se abre con el botón del calendario, junto al de nueva nota, o desde los comandos; si no existe, se crea.">Today’s note uses the date as its title. Open it with the calendar button next to the new note button, or from the commands; it is created if it does not exist.</texto>
+  <texto clave="Modo sin distracciones">Distraction-free mode</texto>
+  <texto clave="No hay ningún comando con ese nombre.">No command matches that name.</texto>
+  <texto clave="Nota de hoy">Today's note</texto>
+  <texto clave="Nota diaria">Daily note</texto>
+  <texto clave="Plantilla de la nota diaria">Daily note template</texto>
+  <texto clave="Propone notas al escribir [[ y etiquetas al escribir #. Se eligen con las flechas y se insertan con Intro o Tab.">Suggests notes when you type [[ and tags when you type #. Pick with the arrow keys and insert with Enter or Tab.</texto>
+  <texto clave="Sugerencias al escribir">Suggestions while typing</texto>
+  <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Text each daily note starts with. You can use {{fecha}}, {{hora}} and {{titulo}}.</texto>
+  <texto clave="¿Qué quieres hacer?">What do you want to do?</texto>
 </idioma>

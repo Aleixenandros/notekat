@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -35,6 +36,43 @@ enum OrdenNotas { modificadas, creadas, tituloAscendente, tituloDescendente }
 /// Fila del árbol: una carpeta, con el total de sus notas, o una nota.
 typedef EntradaArbol = ({String? carpeta, Nota? nota, int nivel, int cantidad});
 
+/// Las notas, con la cuenta de sus cambios: lo que se calcula a partir de
+/// ellas se guarda mientras esa cuenta no se mueva.
+class _ListaNotas extends ListBase<Nota> {
+  final _notas = <Nota>[];
+  int cambios = 0;
+
+  @override
+  int get length => _notas.length;
+
+  @override
+  set length(int valor) {
+    _notas.length = valor;
+    cambios++;
+  }
+
+  @override
+  Nota operator [](int indice) => _notas[indice];
+
+  @override
+  void operator []=(int indice, Nota nota) {
+    _notas[indice] = nota;
+    cambios++;
+  }
+
+  @override
+  void add(Nota element) {
+    _notas.add(element);
+    cambios++;
+  }
+
+  @override
+  void addAll(Iterable<Nota> iterable) {
+    _notas.addAll(iterable);
+    cambios++;
+  }
+}
+
 class ControladorBoveda extends ChangeNotifier {
   ControladorBoveda(this._repositorio, {DateTime Function()? reloj})
     : _reloj = reloj ?? DateTime.now;
@@ -43,7 +81,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   RepositorioBoveda _repositorio;
   RepositorioBoveda get repositorio => _repositorio;
-  final List<Nota> _notas = [];
+  final _notas = _ListaNotas();
 
   /// Nombre y carpetas de cada espacio, con el principal siempre el primero.
   final Map<String, String> _nombresEspacios = {Espacio.idPrincipal: ''};
@@ -142,6 +180,10 @@ class ControladorBoveda extends ChangeNotifier {
       RegistroPlugins.exportacion.estaHabilitado(_preferencias);
 
   bool get numerosLinea => _preferencias['numeros_linea'] as bool? ?? false;
+
+  /// Notas tras `[[` y etiquetas tras `#` mientras se escribe.
+  bool get sugerenciasEditor =>
+      _preferencias['sugerencias_editor'] as bool? ?? true;
 
   /// Desactivada de fábrica; quien ya la usaba la conserva.
   bool get sincronizacionHabilitada =>
@@ -966,8 +1008,19 @@ class ControladorBoveda extends ChangeNotifier {
       });
   }
 
-  List<String> get etiquetas =>
-      notasActivas.expand((nota) => nota.etiquetas).toSet().toList()..sort();
+  (int, String)? _marcaEtiquetas;
+  List<String> _etiquetas = const [];
+  List<String> get etiquetas {
+    final marca = (_notas.cambios, _espacioActivo);
+    if (marca != _marcaEtiquetas) {
+      _marcaEtiquetas = marca;
+      _etiquetas = List.unmodifiable(
+        notasActivas.expand((nota) => nota.etiquetas).toSet().toList()..sort(),
+      );
+    }
+    return _etiquetas;
+  }
+
   Nota? get notaSeleccionada => notaPorId(_idSeleccionada);
   List<Nota> get notasAbiertas =>
       _idsAbiertas.map(notaPorId).whereType<Nota>().toList();
@@ -1005,11 +1058,17 @@ class ControladorBoveda extends ChangeNotifier {
     _notificar();
   }
 
+  int? _marcaIndice;
+  final Map<String, Nota> _indice = {};
   Nota? notaPorId(String? id) {
-    for (final nota in _notas) {
-      if (nota.id == id) return nota;
+    if (_marcaIndice != _notas.cambios) {
+      _marcaIndice = _notas.cambios;
+      _indice.clear();
+      for (final nota in _notas) {
+        _indice.putIfAbsent(nota.id, () => nota);
+      }
     }
-    return null;
+    return _indice[id];
   }
 
   /// Los títulos son únicos dentro de cada espacio.
@@ -1024,8 +1083,30 @@ class ControladorBoveda extends ChangeNotifier {
     return null;
   }
 
+  Object? _marcaVisibles;
+  List<Nota> _visibles = const [];
+
+  /// Se pide varias veces por pantalla: solo se rehace si cambia algo de lo
+  /// que depende.
   List<Nota> get notasVisibles {
-    final palabras = busqueda.toLowerCase().trim().split(RegExp(r'\s+'));
+    final orden = ordenNotas;
+    final marca = (
+      _notas.cambios,
+      _espacioActivo,
+      filtro,
+      carpeta,
+      tag,
+      busqueda,
+      orden,
+    );
+    if (marca == _marcaVisibles) return _visibles;
+    // Sin búsqueda no hace falta recorrer el texto de ninguna nota.
+    final palabras = busqueda
+        .toLowerCase()
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((palabra) => palabra.isNotEmpty)
+        .toList();
     final visibles = notas.where((nota) {
       if (nota.eliminada != (filtro == FiltroNotas.papelera)) return false;
       if (filtro == FiltroNotas.favoritas && !nota.favorita) return false;
@@ -1033,14 +1114,14 @@ class ControladorBoveda extends ChangeNotifier {
         return false;
       }
       if (tag != null && !nota.etiquetas.contains(tag)) return false;
+      if (palabras.isEmpty) return true;
       final textoBuscable = '${nota.titulo}\n${nota.contenido}'.toLowerCase();
       return palabras.every(textoBuscable.contains);
     }).toList();
-    final orden = ordenNotas;
     final titulos = {
       for (final nota in visibles) nota.id: _claveTitulo(nota.titulo),
     };
-    return visibles..sort((a, b) {
+    visibles.sort((a, b) {
       final comparacion = switch (orden) {
         OrdenNotas.modificadas => b.modificadaEl.compareTo(a.modificadaEl),
         OrdenNotas.creadas => b.creadaEl.compareTo(a.creadaEl),
@@ -1053,6 +1134,8 @@ class ControladorBoveda extends ChangeNotifier {
       final titulo = titulos[a.id]!.compareTo(titulos[b.id]!);
       return titulo != 0 ? titulo : a.id.compareTo(b.id);
     });
+    _marcaVisibles = marca;
+    return _visibles = List.unmodifiable(visibles);
   }
 
   static const _letrasOrden = {
@@ -1254,7 +1337,7 @@ class ControladorBoveda extends ChangeNotifier {
     String contenido = '',
     String? enCarpeta,
   }) {
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     final nota = Nota(
       id: const Uuid().v4(),
       titulo: _tituloUnico(titulo),
@@ -1279,6 +1362,45 @@ class ControladorBoveda extends ChangeNotifier {
     return nota;
   }
 
+  /// Carpeta de las notas diarias; vacía si van sueltas.
+  String get carpetaDiario => RutaCarpeta.normalizar(
+    _preferencias['diario_carpeta'] as String? ?? 'Diario',
+  );
+
+  /// Texto con el que nace cada nota diaria.
+  String get plantillaDiario =>
+      _preferencias['diario_plantilla'] as String? ?? '';
+
+  /// Abre la nota de hoy, que se titula con la fecha. Si no existe, la crea
+  /// en la carpeta del diario con su plantilla. Se abre para apuntar algo,
+  /// así que nunca queda en lectura.
+  Nota abrirNotaDiaria() {
+    final hoy = _reloj();
+    final titulo = rellenar('{{fecha}}', hoy);
+    final existente = notaPorTitulo(titulo);
+    if (existente != null) {
+      if (existente.carpeta.isNotEmpty) desplegarCarpeta(existente.carpeta);
+      if (modoEditor == ModoEditor.leer) modoEditor = ModoEditor.editar;
+      seleccionarNota(existente.id);
+      return existente;
+    }
+    // Se reutiliza la carpeta que ya exista, aunque cambien las mayúsculas.
+    final pedida = carpetaDiario;
+    final carpeta = carpetas.firstWhere(
+      (c) => c.toLowerCase() == pedida.toLowerCase(),
+      orElse: () => pedida,
+    );
+    if (carpeta.isNotEmpty) {
+      if (!_carpetas.contains(carpeta)) _carpetas.add(carpeta);
+      desplegarCarpeta(carpeta);
+    }
+    return crearNota(
+      titulo: titulo,
+      contenido: rellenar(plantillaDiario, hoy, titulo: titulo),
+      enCarpeta: carpeta,
+    );
+  }
+
   void abrirEnlaceInterno(String titulo) {
     final existente = notaPorTitulo(titulo);
     if (existente != null) {
@@ -1294,7 +1416,7 @@ class ControladorBoveda extends ChangeNotifier {
         .where((nota) => seleccion.contains(nota.id))
         .toList();
     final nuevas = <Nota>[];
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     for (final original in originales) {
       final copia = Nota(
         id: const Uuid().v4(),
@@ -1374,7 +1496,7 @@ class ControladorBoveda extends ChangeNotifier {
     if (existente != null && existente.id != id) {
       return 'Ya existe una nota con ese título.';
     }
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       final actual = _notas[i];
       if (actual.espacio != nota.espacio) continue;
@@ -1437,7 +1559,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   void moverNotas(Iterable<String> ids, String destino) {
     final seleccion = ids.toSet();
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       if (seleccion.contains(_notas[i].id) && !_notas[i].eliminada) {
         _notas[i] = _notas[i].copiar(carpeta: destino, modificadaEl: ahora);
@@ -1506,7 +1628,7 @@ class ControladorBoveda extends ChangeNotifier {
     _carpetas
       ..clear()
       ..addAll(nuevas);
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       final nota = _notas[i];
       if (nota.espacio != _espacioActivo) continue;
@@ -1541,7 +1663,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   void marcarFavoritas(Iterable<String> ids, bool favorita) {
     final seleccion = ids.toSet();
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       if (seleccion.contains(_notas[i].id) && !_notas[i].eliminada) {
         _notas[i] = _notas[i].copiar(favorita: favorita, modificadaEl: ahora);
@@ -1556,7 +1678,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   void enviarNotasPapelera(Iterable<String> ids) {
     final seleccion = ids.toSet();
-    final ahora = DateTime.now();
+    final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       if (seleccion.contains(_notas[i].id)) {
         _notas[i] = _notas[i].copiar(eliminada: true, modificadaEl: ahora);
@@ -1612,7 +1734,7 @@ class ControladorBoveda extends ChangeNotifier {
         nota.copiar(
           titulo: _tituloUnico(nota.titulo, espacio: nota.espacio),
           eliminada: false,
-          modificadaEl: DateTime.now(),
+          modificadaEl: _reloj(),
         ),
       );
       ultima = id;

@@ -202,7 +202,9 @@ Pulsa Editar para escribir la tuya.</texto>
   <texto clave="Ámbar">Ámbar</texto>
   <texto clave="Última sincronización: {fecha}">Última sincronización: {fecha}</texto>
   <texto clave="ayuda_contenido">Ctrl / Cmd + N: nueva nota
+Ctrl / Cmd + D: nota de hoy
 Ctrl / Cmd + P: buscar y abrir
+Ctrl / Cmd + Mayús + P: comandos
 Ctrl / Cmd + S: guardar
 Ctrl / Cmd + B: negrita
 Ctrl / Cmd + I: cursiva
@@ -234,6 +236,8 @@ Ctrl / Cmd + Mayús + D: duplicar la línea
 Alt + ↑ / Alt + ↓: mover la línea
 Tab / Mayús + Tab: aumentar / reducir la sangría
 Las listas y citas se aplican a todas las líneas seleccionadas.
+Al escribir [[ o # se sugieren notas y etiquetas. Elige con las flechas e inserta con Intro o Tab.
+En la lectura, un doble clic sobre un texto marcado como código lo copia.
 Ordena o duplica notas desde el listado. En Opciones puedes añadir los nuevos ejemplos con humor.
 
 Ctrl / Cmd + Mayús + F: activar o salir del modo sin distracciones
@@ -769,4 +773,26 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="{titulo} (copia)">{titulo} (copia)</texto>
   <texto clave="«{titulo}»: {periodo}">«{titulo}»: {periodo}</texto>
   <texto clave="¿Qué hacer con las tareas y los hitos de «{titulo}»? Puedes conservarlos sin proyecto o eliminarlos también.">¿Qué hacer con las tareas y los hitos de «{titulo}»? Puedes conservarlos sin proyecto o eliminarlos también.</texto>
+  <texto clave="Cambiar a apariencia clara">Cambiar a apariencia clara</texto>
+  <texto clave="Cambiar a apariencia oscura">Cambiar a apariencia oscura</texto>
+  <texto clave="Cambiar al espacio «{espacio}»">Cambiar al espacio «{espacio}»</texto>
+  <texto clave="Carpeta de las notas diarias">Carpeta de las notas diarias</texto>
+  <texto clave="Comandos">Comandos</texto>
+  <texto clave="Copiar código">Copiar código</texto>
+  <texto clave="Código copiado.">Código copiado.</texto>
+  <texto clave="Déjala vacía para no usar ninguna carpeta.">Déjala vacía para no usar ninguna carpeta.</texto>
+  <texto clave="Ejecutar">Ejecutar</texto>
+  <texto clave="Escritura">Escritura</texto>
+  <texto clave="Este enlace no se puede abrir. Usa [[Título]] para enlazar una nota.">Este enlace no se puede abrir. Usa [[Título]] para enlazar una nota.</texto>
+  <texto clave="Exportar a {formato}">Exportar a {formato}</texto>
+  <texto clave="La nota de hoy lleva la fecha como título. Se abre con el botón del calendario, junto al de nueva nota, o desde los comandos; si no existe, se crea.">La nota de hoy lleva la fecha como título. Se abre con el botón del calendario, junto al de nueva nota, o desde los comandos; si no existe, se crea.</texto>
+  <texto clave="Modo sin distracciones">Modo sin distracciones</texto>
+  <texto clave="No hay ningún comando con ese nombre.">No hay ningún comando con ese nombre.</texto>
+  <texto clave="Nota de hoy">Nota de hoy</texto>
+  <texto clave="Nota diaria">Nota diaria</texto>
+  <texto clave="Plantilla de la nota diaria">Plantilla de la nota diaria</texto>
+  <texto clave="Propone notas al escribir [[ y etiquetas al escribir #. Se eligen con las flechas y se insertan con Intro o Tab.">Propone notas al escribir [[ y etiquetas al escribir #. Se eligen con las flechas y se insertan con Intro o Tab.</texto>
+  <texto clave="Sugerencias al escribir">Sugerencias al escribir</texto>
+  <texto clave="Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.">Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.</texto>
+  <texto clave="¿Qué quieres hacer?">¿Qué quieres hacer?</texto>
 </idioma>

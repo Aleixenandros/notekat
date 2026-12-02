@@ -1,6 +1,7 @@
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -9,23 +10,229 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
-/// Bloques de código que pasan a la línea siguiente en lugar de recortarse.
-class CodigoAjustado extends MarkdownElementBuilder {
-  CodigoAjustado(this.estilo);
-  final TextStyle estilo;
+import '../../idiomas/gestor_idiomas.dart';
+import 'elementos_comunes.dart';
+
+/// Dos toques seguidos en el mismo sitio. Solo observa: no disputa el gesto
+/// con la selección del texto, que sigue funcionando igual, ni exige una pausa
+/// entre los toques, así que un doble clic muy rápido también cuenta.
+class DobleToque {
+  DobleToque(this.alRepetir);
+  final VoidCallback alRepetir;
+
+  int? _puntero;
+  Offset? _inicio;
+  bool _segundo = false;
+
+  /// Dónde se dio el toque anterior, mientras aún puede repetirse.
+  Offset? _primero;
+  Timer? _plazo;
+
+  void abajo(PointerDownEvent toque) {
+    final primero = _primero;
+    _segundo =
+        primero != null &&
+        (toque.position - primero).distance <= kDoubleTapSlop;
+    _olvidar();
+    _puntero = toque.pointer;
+    _inicio = toque.position;
+  }
+
+  void arriba(PointerUpEvent toque) {
+    if (toque.pointer != _puntero) return;
+    final quieto = (toque.position - _inicio!).distance <= kDoubleTapTouchSlop;
+    final segundo = _segundo;
+    cancelar();
+    // Arrastrar para seleccionar o para desplazar no es un toque.
+    if (!quieto) return;
+    if (segundo) return alRepetir();
+    _primero = toque.position;
+    _plazo = Timer(kDoubleTapTimeout, _olvidar);
+  }
+
+  void cancelar() {
+    _puntero = null;
+    _inicio = null;
+    _segundo = false;
+  }
+
+  void _olvidar() {
+    _plazo?.cancel();
+    _plazo = null;
+    _primero = null;
+  }
+
+  void liberar() => _olvidar();
+}
+
+/// [DobleToque] para un tramo de texto. El texto solo admite los
+/// reconocedores que conoce, de modo que se presenta como el doble toque de
+/// Flutter (y así lo anuncian los lectores de pantalla), pero cuenta por su
+/// cuenta y no entra en la disputa de gestos.
+class GestoDobleToque extends DoubleTapGestureRecognizer {
+  GestoDobleToque(VoidCallback alRepetir) : _toques = DobleToque(alRepetir) {
+    onDoubleTap = alRepetir;
+  }
+  final DobleToque _toques;
 
   @override
-  Widget visitText(md.Text text, TextStyle? preferredStyle) => Padding(
-    padding: const EdgeInsets.all(16),
-    child: SizedBox(
-      width: double.infinity,
-      child: SelectableText(
-        text.text.endsWith('\n')
-            ? text.text.substring(0, text.text.length - 1)
-            : text.text,
-        style: estilo,
+  void addAllowedPointer(PointerDownEvent event) {
+    _toques.abajo(event);
+    GestureBinding.instance.pointerRouter.addRoute(event.pointer, _seguir);
+  }
+
+  void _seguir(PointerEvent evento) {
+    if (evento is PointerUpEvent) {
+      _toques.arriba(evento);
+    } else if (evento is PointerCancelEvent) {
+      _toques.cancelar();
+    } else {
+      return;
+    }
+    GestureBinding.instance.pointerRouter.removeRoute(evento.pointer, _seguir);
+  }
+
+  @override
+  void dispose() {
+    _toques.liberar();
+    super.dispose();
+  }
+}
+
+/// Código que se copia con un doble clic o un doble toque. Atiende las dos
+/// etiquetas: `pre` para los bloques y `code` para el código dentro del texto.
+class CodigoCopiable extends MarkdownElementBuilder {
+  CodigoCopiable({required this.estiloBloque, required this.alCopiar});
+  final TextStyle estiloBloque;
+  final ValueChanged<String> alCopiar;
+
+  /// El `code` de un bloque ya lo pinta [visitText].
+  bool _enBloque = false;
+
+  @override
+  void visitElementBefore(md.Element element) {
+    if (element.tag == 'pre') _enBloque = true;
+  }
+
+  @override
+  Widget visitText(md.Text text, TextStyle? preferredStyle) => BloqueCodigo(
+    codigo: text.text.endsWith('\n')
+        ? text.text.substring(0, text.text.length - 1)
+        : text.text,
+    estilo: estiloBloque,
+    alCopiar: alCopiar,
+  );
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    if (element.tag == 'pre') {
+      _enBloque = false;
+      return null;
+    }
+    if (_enBloque) return null;
+    final codigo = element.textContent;
+    // Un texto con su gesto: el renderizador lo une al resto del párrafo.
+    return Text.rich(
+      TextSpan(
+        text: codigo,
+        style: parentStyle?.merge(preferredStyle) ?? preferredStyle,
+        recognizer: GestoDobleToque(() => alCopiar(codigo)),
       ),
-    ),
+    );
+  }
+}
+
+/// Bloque de código que pasa a la línea siguiente en lugar de recortarse. Se
+/// copia entero con un doble clic o con su botón.
+class BloqueCodigo extends StatefulWidget {
+  const BloqueCodigo({
+    super.key,
+    required this.codigo,
+    required this.estilo,
+    required this.alCopiar,
+  });
+  final String codigo;
+  final TextStyle estilo;
+  final ValueChanged<String> alCopiar;
+
+  @override
+  State<BloqueCodigo> createState() => _EstadoBloqueCodigo();
+}
+
+class _EstadoBloqueCodigo extends State<BloqueCodigo> {
+  late final _toques = DobleToque(() => widget.alCopiar(widget.codigo));
+
+  @override
+  void dispose() {
+    _toques.liberar();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RevelarAlPasar(
+    construir: (context, visible) {
+      final codigo = widget.codigo;
+      // Con ratón el botón aparece al pasar; sin él se le reserva su sitio.
+      final fijo = !RendererBinding.instance.mouseTracker.mouseIsConnected;
+      // El botón queda fuera: pulsarlo dos veces no cuenta como doble clic.
+      return Stack(
+        children: [
+          Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (toque) {
+              if (toque.buttons == kPrimaryButton) _toques.abajo(toque);
+            },
+            onPointerUp: _toques.arriba,
+            onPointerCancel: (_) => _toques.cancelar(),
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                16,
+                16,
+                fijo ? 44 : 16,
+                16,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: SelectableText(codigo, style: widget.estilo),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: 6,
+            end: 6,
+            child: Visibility(
+              visible: visible,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: IconButton(
+                key: const Key('copiar-codigo'),
+                tooltip: t('Copiar código'),
+                icon: const Icon(Icons.copy_outlined, size: 15),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 30,
+                  height: 30,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  side: BorderSide(color: Theme.of(context).dividerColor),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                ),
+                onPressed: () => widget.alCopiar(codigo),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 

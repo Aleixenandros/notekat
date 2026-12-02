@@ -103,6 +103,73 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     }
   }
 
+  final _focoPantalla = FocusNode(debugLabel: 'pantalla');
+
+  Map<ShortcutActivator, VoidCallback> _atajos() => {
+    SingleActivator(LogicalKeyboardKey.keyN, control: true): _crearNota,
+    SingleActivator(LogicalKeyboardKey.keyN, meta: true): _crearNota,
+    SingleActivator(LogicalKeyboardKey.keyD, control: true): _abrirNotaDiaria,
+    SingleActivator(LogicalKeyboardKey.keyD, meta: true): _abrirNotaDiaria,
+    SingleActivator(LogicalKeyboardKey.keyP, control: true): _aperturaRapida,
+    SingleActivator(LogicalKeyboardKey.keyP, meta: true): _aperturaRapida,
+    SingleActivator(LogicalKeyboardKey.keyP, control: true, shift: true): () =>
+        _aperturaRapida(comandos: true),
+    SingleActivator(LogicalKeyboardKey.keyP, meta: true, shift: true): () =>
+        _aperturaRapida(comandos: true),
+    if (_modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null) ...{
+      SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true):
+          _alternarConcentracion,
+      SingleActivator(LogicalKeyboardKey.keyF, meta: true, shift: true):
+          _alternarConcentracion,
+      if (_concentracionActiva)
+        SingleActivator(LogicalKeyboardKey.escape): _alternarConcentracion,
+      SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+          _editor.currentState?.abrirBusqueda(),
+      SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
+          _editor.currentState?.abrirBusqueda(),
+      SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
+          _editor.currentState?.abrirBusqueda(reemplazar: true),
+      SingleActivator(LogicalKeyboardKey.keyF, meta: true, alt: true): () =>
+          _editor.currentState?.abrirBusqueda(reemplazar: true),
+      SingleActivator(LogicalKeyboardKey.f3): () =>
+          _editor.currentState?.siguienteCoincidencia(),
+      SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
+          _editor.currentState?.siguienteCoincidencia(anterior: true),
+    },
+    SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+        unawaited(c.guardarPendientes()),
+    SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
+        unawaited(c.guardarPendientes()),
+    SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
+        _editor.currentState?.format('**', '**', 'texto'),
+    SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
+        _editor.currentState?.format('**', '**', 'texto'),
+    SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
+        _editor.currentState?.format('*', '*', 'texto'),
+    SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
+        _editor.currentState?.format('*', '*', 'texto'),
+  };
+
+  /// Los atajos viven en el árbol del foco. Si nada lo tiene —en el
+  /// escritorio basta pulsar fuera de un texto—, las teclas no les llegan:
+  /// aquí se atienden entonces.
+  bool _teclaSinFoco(KeyEvent tecla) {
+    if (!mounted || !c.cargada) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    final foco = FocusManager.instance.primaryFocus;
+    if (foco == _focoPantalla ||
+        (foco?.ancestors.contains(_focoPantalla) ?? false)) {
+      return false;
+    }
+    for (final atajo in _atajos().entries) {
+      if (ShortcutActivator.isActivatedBy(atajo.key, tecla)) {
+        atajo.value();
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -119,6 +186,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     };
     if (c.cargada) unawaited(_sincronizacion.iniciar());
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_teclaSinFoco);
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
   }
 
@@ -127,6 +195,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _sincronizacion.dispose();
     _calendario.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_teclaSinFoco);
+    _focoPantalla.dispose();
     // Al abrir otra bóveda, la pantalla nueva ya ha puesto el suyo.
     if (VentanaEscritorio.instancia.antesDeCerrar == _guardarAntesDeCerrar) {
       VentanaEscritorio.instancia.antesDeCerrar = null;
@@ -213,48 +283,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       );
     }
     return CallbackShortcuts(
-      bindings: {
-        SingleActivator(LogicalKeyboardKey.keyN, control: true): _crearNota,
-        SingleActivator(LogicalKeyboardKey.keyN, meta: true): _crearNota,
-        SingleActivator(LogicalKeyboardKey.keyP, control: true):
-            _aperturaRapida,
-        SingleActivator(LogicalKeyboardKey.keyP, meta: true): _aperturaRapida,
-        if (_modulo == 'notas' &&
-            !c.mapaVisible &&
-            c.notaSeleccionada != null) ...{
-          SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true):
-              _alternarConcentracion,
-          SingleActivator(LogicalKeyboardKey.keyF, meta: true, shift: true):
-              _alternarConcentracion,
-          if (_concentracionActiva)
-            SingleActivator(LogicalKeyboardKey.escape): _alternarConcentracion,
-          SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-              _editor.currentState?.abrirBusqueda(),
-          SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
-              _editor.currentState?.abrirBusqueda(),
-          SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
-              _editor.currentState?.abrirBusqueda(reemplazar: true),
-          SingleActivator(LogicalKeyboardKey.keyF, meta: true, alt: true): () =>
-              _editor.currentState?.abrirBusqueda(reemplazar: true),
-          SingleActivator(LogicalKeyboardKey.f3): () =>
-              _editor.currentState?.siguienteCoincidencia(),
-          SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
-              _editor.currentState?.siguienteCoincidencia(anterior: true),
-        },
-        SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
-            unawaited(c.guardarPendientes()),
-        SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
-            unawaited(c.guardarPendientes()),
-        SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            _editor.currentState?.format('**', '**', 'texto'),
-        SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
-            _editor.currentState?.format('**', '**', 'texto'),
-        SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
-            _editor.currentState?.format('*', '*', 'texto'),
-        SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
-            _editor.currentState?.format('*', '*', 'texto'),
-      },
+      bindings: _atajos(),
       child: Focus(
+        focusNode: _focoPantalla,
         autofocus: true,
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -284,6 +315,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               controller: c,
               mostrarCabecera: !amplio,
               alCrear: _crearNota,
+              alAbrirDiaria: _abrirNotaDiaria,
               accionesNotas: _accionesNotas,
               accionesCarpeta: _accionesCarpeta,
               accionesColumna: _accionesColumna(),
@@ -707,7 +739,11 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           if (mostrarBoveda)
             SizedBox(
               width: anchoBoveda + 6,
-              child: CabeceraBoveda(compacta: true, alCrear: _crearNota),
+              child: CabeceraBoveda(
+                compacta: true,
+                alCrear: _crearNota,
+                alAbrirDiaria: _abrirNotaDiaria,
+              ),
             ),
           Expanded(
             child: conPestanas
@@ -909,6 +945,19 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     c.crearNota(titulo: titulo, contenido: contenido, enCarpeta: enCarpeta);
   }
 
+  void _abrirNotaDiaria() {
+    _cambiarModulo('notas');
+    _estructura.currentState?.closeDrawer();
+    final nota = c.abrirNotaDiaria();
+    // Se abre para apuntar algo: el cursor espera al final.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && c.notaSeleccionada?.id == nota.id) {
+        _editor.currentState?.escribirAlFinal();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   static const _nombresModulos = {
     'notas': 'Notas',
     'tareas': 'Tareas',
@@ -992,6 +1041,11 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       leadingIcon: const Icon(Icons.note_add_outlined, size: 18),
       onPressed: _crearNota,
       child: Text(t('Nueva nota')),
+    ),
+    MenuItemButton(
+      leadingIcon: const Icon(Icons.today_outlined, size: 18),
+      onPressed: _abrirNotaDiaria,
+      child: Text(t('Nota de hoy')),
     ),
     ..._accionesPlantilla(),
     ..._accionesCrear(dentroDe: c.carpeta ?? ''),
@@ -1624,14 +1678,217 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     }
   }
 
-  Future<void> _aperturaRapida() async {
-    final id = await showDialog<String>(
+  Future<void> _aperturaRapida({bool comandos = false}) async {
+    final elegido = await showDialog<ResultadoPaleta>(
       context: context,
-      builder: (_) => AperturaRapida(notas: c.notasActivas),
+      builder: (_) => AperturaRapida(
+        notas: c.notasActivas,
+        comandos: _comandos(),
+        soloComandos: comandos,
+      ),
     );
-    if (id == null || !mounted) return;
+    if (elegido == null || !mounted) return;
+    if (elegido.comando case final comando?) {
+      comando.accion();
+      return;
+    }
+    final nota = c.notaPorId(elegido.nota);
+    if (nota == null) return;
     _cambiarModulo('notas');
-    c.seleccionarNota(id);
+    c.seleccionarNota(nota.id);
+    // Hallada por su contenido, se abre en el pasaje que coincide.
+    final consulta = elegido.consulta;
+    if (consulta.isEmpty ||
+        nota.titulo.toLowerCase().contains(consulta.toLowerCase()) ||
+        !nota.contenido.toLowerCase().contains(consulta.toLowerCase())) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && c.notaSeleccionada?.id == nota.id) {
+        _editor.currentState?.buscarTexto(consulta);
+      }
+    });
+  }
+
+  Future<void> _sincronizarAhora() async {
+    if (!_sincronizacion.configurada || _sincronizacion.faltaContrasena) {
+      _abrirOpciones('sincronizacion');
+      return;
+    }
+    await _sincronizacion.sincronizar();
+    final mensaje = _sincronizacion.mensaje;
+    if (mensaje != null) _mensaje(mensaje);
+  }
+
+  /// Lo que se puede pedir desde la paleta, según lo que hay a la vista.
+  List<ComandoPaleta> _comandos() {
+    ComandoPaleta comando(
+      IconData icono,
+      String titulo,
+      VoidCallback accion, {
+      String? atajo,
+    }) => ComandoPaleta(icono, t(titulo), accion, atajo: atajo);
+    final amplio = MediaQuery.sizeOf(context).width >= 900;
+    final enNotas = _modulo == 'notas' && !c.mapaVisible;
+    final nota = enNotas ? c.notaSeleccionada : null;
+    final editable = nota != null && !nota.eliminada;
+    final mayus = t('Mayús');
+    return [
+      comando(
+        Icons.note_add_outlined,
+        'Nueva nota',
+        _crearNota,
+        atajo: 'Ctrl/Cmd+N',
+      ),
+      comando(
+        Icons.today_outlined,
+        'Nota de hoy',
+        _abrirNotaDiaria,
+        atajo: 'Ctrl/Cmd+D',
+      ),
+      comando(Icons.create_new_folder_outlined, 'Nueva carpeta', _crearCarpeta),
+      comando(Icons.add_task, 'Nueva tarea', _crearTarea),
+      comando(
+        Icons.workspaces_outlined,
+        'Nuevo espacio',
+        () => crearEspacio(context, c),
+      ),
+      comando(
+        Icons.file_upload_outlined,
+        'Importar Markdown',
+        _importarMarkdown,
+      ),
+      if (editable) ...[
+        for (final (icono, titulo, modo) in const [
+          (Icons.edit_outlined, 'Editar', ModoEditor.editar),
+          (Icons.vertical_split_outlined, 'Dividir', ModoEditor.dividir),
+          (Icons.chrome_reader_mode_outlined, 'Leer', ModoEditor.leer),
+        ])
+          if (c.modoEditor != modo && (amplio || modo != ModoEditor.dividir))
+            comando(icono, titulo, () => c.cambiarModoEditor(modo)),
+        comando(
+          Icons.edit_note_outlined,
+          'Renombrar nota',
+          () => _renombrarNota(nota),
+        ),
+        comando(
+          nota.favorita ? Icons.star : Icons.star_border,
+          nota.favorita ? 'Quitar de favoritas' : 'Añadir a favoritas',
+          () => c.alternarFavorita(nota.id),
+        ),
+        comando(
+          Icons.drive_file_move_outline,
+          'Mover a carpeta',
+          () => _moverNotas([nota]),
+        ),
+        comando(
+          Icons.attach_file,
+          'Adjuntos',
+          () => _editor.currentState?.abrirAdjuntos(),
+        ),
+        comando(
+          Icons.delete_outline,
+          'Mover a la papelera',
+          () => _enviarPapelera([nota]),
+        ),
+      ],
+      if (nota != null) ...[
+        comando(
+          Icons.search,
+          'Buscar en esta nota',
+          () => _editor.currentState?.abrirBusqueda(),
+          atajo: 'Ctrl/Cmd+F',
+        ),
+        comando(Icons.history, 'Historial', () => _abrirHistorial(nota.id)),
+        comando(
+          Icons.center_focus_strong,
+          'Modo sin distracciones',
+          _alternarConcentracion,
+          atajo: 'Ctrl/Cmd+$mayus+F',
+        ),
+        if (c.exportacionHabilitada)
+          for (final formato in FormatoExportacion.values)
+            ComandoPaleta(
+              Icons.file_download_outlined,
+              t('Exportar a {formato}', {
+                'formato': formato == FormatoExportacion.markdown
+                    ? 'Markdown'
+                    : formato.name.toUpperCase(),
+              }),
+              () => _exportarNotas([nota.id], formato),
+            ),
+      ],
+      comando(Icons.description_outlined, 'Notas', () {
+        _cambiarModulo('notas');
+        c.mostrarMapa(false);
+      }),
+      comando(Icons.hub_outlined, 'Mapa de ideas', () {
+        _cambiarModulo('notas');
+        c.mostrarMapa(true);
+      }),
+      comando(
+        Icons.checklist_rounded,
+        'Tareas',
+        () => _cambiarModulo('tareas'),
+      ),
+      if (c.casillasHabilitadas)
+        comando(
+          Icons.fact_check_outlined,
+          'Casillas',
+          () => _cambiarModulo('casillas'),
+        ),
+      if (c.calendarioHabilitado)
+        comando(
+          Icons.calendar_month_outlined,
+          'Calendario',
+          () => _cambiarModulo('calendario'),
+        ),
+      comando(
+        Icons.settings_outlined,
+        'Opciones',
+        () => _cambiarModulo('opciones'),
+      ),
+      comando(Icons.help_outline_rounded, 'Ayuda y atajos', _ayuda),
+      comando(
+        c.modoOscuro ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        c.modoOscuro
+            ? 'Cambiar a apariencia clara'
+            : 'Cambiar a apariencia oscura',
+        c.alternarTema,
+      ),
+      if (amplio && _modulo == 'notas')
+        comando(
+          Icons.vertical_split_outlined,
+          _bovedaVisible ? 'Ocultar bóveda' : 'Mostrar bóveda',
+          _alternarBoveda,
+        ),
+      if (amplio && nota != null)
+        comando(
+          Icons.view_sidebar_outlined,
+          _inspector ? 'Ocultar detalles' : 'Mostrar detalles',
+          _alternarInspector,
+        ),
+      if (c.sincronizacionHabilitada)
+        comando(Icons.sync_rounded, 'Sincronizar ahora', _sincronizarAhora),
+      if (c.notas.any((n) => n.eliminada))
+        comando(
+          Icons.delete_forever_outlined,
+          'Vaciar papelera',
+          _vaciarPapelera,
+        ),
+      for (final espacio in c.espacios)
+        if (espacio.id != c.espacioActivo && c.espacioDisponible(espacio.id))
+          ComandoPaleta(
+            iconoEspacio(espacio),
+            t('Cambiar al espacio «{espacio}»', {
+              'espacio': nombreEspacio(espacio),
+            }),
+            () {
+              _cambiarModulo('notas');
+              c.cambiarEspacio(espacio.id);
+            },
+          ),
+    ];
   }
 
   void _mostrarDetalles() {

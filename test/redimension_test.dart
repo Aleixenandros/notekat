@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/apertura_rapida.dart';
 import 'package:notekat/interfaz/ventana_escritorio.dart';
 
 import 'soporte/repositorio_memoria.dart';
@@ -135,6 +136,20 @@ void main() {
           'dividir',
           () async => c.cambiarModoEditor(ModoEditor.dividir),
         );
+        // La paleta, buscando notas y buscando comandos.
+        await en('paleta', () async {
+          await p.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await p.sendKeyEvent(LogicalKeyboardKey.keyP);
+          await p.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        });
+        expect(find.byType(AperturaRapida), findsOneWidget);
+        await en(
+          'comandos',
+          () => p.tap(find.byKey(const Key('alternar-comandos'))),
+        );
+        await p.sendKeyEvent(LogicalKeyboardKey.escape);
+        await p.pumpAndSettle();
+        expect(find.byType(AperturaRapida), findsNothing);
         await en('separado', () async => c.cambiarListado(enArbol: false));
         await en('etiquetas', () => p.tap(find.text(t('ETIQUETAS')).first));
         await en('seleccion', () async => c.marcarTodasVisibles());
@@ -149,6 +164,7 @@ void main() {
           await en(clave, () => p.tap(find.byTooltip(t(clave)).first));
         }
         for (final seccion in [
+          'escritura',
           'idiomas',
           'boveda',
           'plugins',

@@ -1,5 +1,14 @@
 import 'package:markdown/markdown.dart' as md;
 
+/// Lo que se deduce del contenido se calcula una vez por nota. Las notas no
+/// cambian: al editarlas se sustituyen por otra, que empieza sin nada anotado.
+final _palabras = Expando<int>();
+final _etiquetas = Expando<List<String>>();
+final _enlaces = Expando<List<String>>();
+final _adjuntos = Expando<Set<String>>();
+final _encabezados = Expando<List<({String text, int level, int offset})>>();
+final _extractos = Expando<String>();
+
 class Nota {
   const Nota({
     required this.id,
@@ -25,39 +34,48 @@ class Nota {
   /// Identificador del espacio; vacío en el principal.
   final String espacio;
 
-  int get numeroPalabras => RegExp(r'\S+').allMatches(contenido).length;
+  int get numeroPalabras =>
+      _palabras[this] ??= RegExp(r'\S+').allMatches(contenido).length;
 
-  List<String> get etiquetas =>
-      RegExp(r'(?:^|\s)#([\p{L}\p{N}_/-]+)', unicode: true)
-          .allMatches(_sinCodigo(contenido))
-          .map((match) => match[1]!)
-          .toSet()
-          .toList()
-        ..sort();
+  List<String> get etiquetas => _etiquetas[this] ??= List.unmodifiable(
+    RegExp(r'(?:^|\s)#([\p{L}\p{N}_/-]+)', unicode: true)
+        .allMatches(_sinCodigo(contenido))
+        .map((match) => match[1]!)
+        .toSet()
+        .toList()
+      ..sort(),
+  );
 
-  List<String> get enlaces => SintaxisEnlaceInterno.destinos(contenido);
+  List<String> get enlaces => _enlaces[this] ??= List.unmodifiable(
+    SintaxisEnlaceInterno.destinos(contenido),
+  );
 
-  Set<String> get idsAdjuntos =>
-      RegExp(r'adjunto:([a-f0-9]{64})(?![a-f0-9])')
-          .allMatches(contenido)
-          .map((coincidencia) => coincidencia[1]!)
-          .toSet();
+  Set<String> get idsAdjuntos => _adjuntos[this] ??= Set.unmodifiable(
+    RegExp(r'adjunto:([a-f0-9]{64})(?![a-f0-9])')
+        .allMatches(contenido)
+        .map((coincidencia) => coincidencia[1]!),
+  );
 
-  List<({String text, int level, int offset})> get encabezados {
-    final fuente = _sinCodigo(contenido);
-    return RegExp(r'^(#{1,6}) +(.+)$', multiLine: true)
-        .allMatches(fuente)
-        .map(
-          (match) => (
-            text: match[2]!.replaceFirst(RegExp(r' +#+\s*$'), ''),
-            level: match[1]!.length,
-            offset: match.start,
-          ),
-        )
-        .toList();
-  }
+  List<({String text, int level, int offset})> get encabezados =>
+      _encabezados[this] ??= List.unmodifiable(
+        RegExp(r'^(#{1,6}) +(.+)$', multiLine: true)
+            .allMatches(_sinCodigo(contenido))
+            .map(
+              (match) => (
+                text: match[2]!.replaceFirst(RegExp(r' +#+\s*$'), ''),
+                level: match[1]!.length,
+                offset: match.start,
+              ),
+            ),
+      );
 
-  String get extracto => contenido
+  /// Texto llano para la lista: sin marcas y con el nombre de cada adjunto en
+  /// lugar de su identificador.
+  String get extracto => _extractos[this] ??= contenido
+      .replaceAllMapped(
+        RegExp(r'!?\[((?:\\.|[^\]\\])*)\]\(adjunto:[a-f0-9]{64}\)'),
+        (enlace) => enlace[1]!,
+      )
       .replaceAll(RegExp(r'</?u>|==', caseSensitive: false), '')
       .replaceAll(RegExp(r'[#*_>`\[\]]'), '')
       .replaceAll(RegExp(r'\s+'), ' ')

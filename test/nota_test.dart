@@ -53,6 +53,52 @@ void main() {
     );
   });
 
+  test(
+    'El extracto muestra el nombre de los adjuntos, no su identificador',
+    () {
+      final sha = 'a1b2c3d4' * 8;
+      final nota = Nota(
+        id: 'extracto',
+        titulo: 'Extracto',
+        creadaEl: DateTime(2026),
+        modificadaEl: DateTime(2026),
+        contenido:
+            '## Acta\n\nVer [informe final.pdf](adjunto:$sha) y '
+            '![foto](adjunto:$sha), además de ==esto== y <u>aquello</u>.',
+      );
+      expect(
+        nota.extracto,
+        'Acta Ver informe final.pdf y foto, además de esto y aquello.',
+      );
+      expect(nota.extracto, isNot(contains('adjunto:')));
+      expect(nota.idsAdjuntos, {sha});
+    },
+  );
+
+  test(
+    'Lo calculado a partir del contenido se guarda y no se puede alterar',
+    () {
+      final nota = Nota(
+        id: 'memoria',
+        titulo: 'Memoria',
+        creadaEl: DateTime(2026),
+        modificadaEl: DateTime(2026),
+        contenido: '# Uno\n[[Otra]] #etiqueta dos tres',
+      );
+      expect(identical(nota.etiquetas, nota.etiquetas), isTrue);
+      expect(identical(nota.enlaces, nota.enlaces), isTrue);
+      expect(identical(nota.encabezados, nota.encabezados), isTrue);
+      expect(() => nota.etiquetas.add('otra'), throwsUnsupportedError);
+      expect(() => nota.enlaces.clear(), throwsUnsupportedError);
+      // Una copia con otro texto calcula lo suyo.
+      final copia = nota.copiar(contenido: '[[Distinta]] #nueva');
+      expect(copia.enlaces, ['Distinta']);
+      expect(copia.etiquetas, ['nueva']);
+      expect(nota.enlaces, ['Otra']);
+      expect(nota.numeroPalabras, greaterThan(copia.numeroPalabras));
+    },
+  );
+
   test('Rechaza identificadores que intentan salir de la bóveda', () {
     expect(
       () => Nota.desdeJson({'id': '../../secreto'}),

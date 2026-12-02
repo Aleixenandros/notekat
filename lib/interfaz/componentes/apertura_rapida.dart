@@ -7,13 +7,43 @@ import 'package:flutter/services.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import '../../idiomas/gestor_idiomas.dart';
+import '../edicion/autocompletado.dart';
 import '../tema_aplicacion.dart';
 import 'elementos_comunes.dart';
 
-/// Paleta para abrir una nota sin soltar el teclado. Devuelve su identificador.
+/// Algo que la aplicación sabe hacer y se puede pedir por su nombre.
+class ComandoPaleta {
+  const ComandoPaleta(this.icono, this.titulo, this.accion, {this.atajo});
+  final IconData icono;
+
+  /// En el idioma de la interfaz.
+  final String titulo;
+  final VoidCallback accion;
+  final String? atajo;
+}
+
+/// Lo elegido en la paleta: una nota, junto al texto con el que se encontró,
+/// o un comando.
+typedef ResultadoPaleta = ({
+  String? nota,
+  String consulta,
+  ComandoPaleta? comando,
+});
+
+/// Paleta para abrir una nota sin soltar el teclado. Si recibe [comandos],
+/// al empezar por «>» los busca a ellos.
 class AperturaRapida extends StatefulWidget {
-  const AperturaRapida({super.key, required this.notas});
+  const AperturaRapida({
+    super.key,
+    required this.notas,
+    this.comandos = const [],
+    this.soloComandos = false,
+  });
   final List<Nota> notas;
+  final List<ComandoPaleta> comandos;
+
+  /// Se abre ya con «>» escrito.
+  final bool soloComandos;
 
   @override
   State<AperturaRapida> createState() => _EstadoAperturaRapida();
@@ -21,16 +51,66 @@ class AperturaRapida extends StatefulWidget {
 
 class _EstadoAperturaRapida extends State<AperturaRapida> {
   static const _altoFila = 52.0;
+  static const _altoComando = 40.0;
   static const _maximo = 60;
+  static const _prefijo = '>';
   final _desplazamiento = ScrollController();
-  String _busqueda = '';
+  late final _texto = TextEditingController(
+    text: widget.soloComandos && widget.comandos.isNotEmpty ? _prefijo : '',
+  );
+  late String _busqueda = _texto.text;
   int _indice = 0;
   late List<Nota> _coincidencias = _buscar();
+  late List<ComandoPaleta> _comandos = _buscarComandos();
+
+  bool get _enComandos =>
+      widget.comandos.isNotEmpty && _busqueda.trimLeft().startsWith(_prefijo);
+  int get _total => _enComandos ? _comandos.length : _coincidencias.length;
+  double get _alto => _enComandos ? _altoComando : _altoFila;
 
   @override
   void dispose() {
     _desplazamiento.dispose();
+    _texto.dispose();
     super.dispose();
+  }
+
+  void _alEscribir(String valor) => setState(() {
+    _busqueda = valor;
+    _indice = 0;
+    _coincidencias = _buscar();
+    _comandos = _buscarComandos();
+    if (_desplazamiento.hasClients) _desplazamiento.jumpTo(0);
+  });
+
+  void _alternarComandos() {
+    final texto = _enComandos ? '' : _prefijo;
+    _texto.value = TextEditingValue(
+      text: texto,
+      selection: TextSelection.collapsed(offset: texto.length),
+    );
+    _alEscribir(texto);
+  }
+
+  /// Los que empiezan por lo escrito preceden a los que solo lo contienen.
+  List<ComandoPaleta> _buscarComandos() {
+    if (!_enComandos) return const [];
+    final consulta = Autocompletado.clave(
+      _busqueda.trimLeft().substring(_prefijo.length).trim(),
+    );
+    if (consulta.isEmpty) return widget.comandos;
+    final palabras = consulta.split(RegExp(r'\s+'));
+    final alPrincipio = <ComandoPaleta>[];
+    final dentro = <ComandoPaleta>[];
+    for (final comando in widget.comandos) {
+      final titulo = Autocompletado.clave(comando.titulo);
+      if (titulo.startsWith(consulta)) {
+        alPrincipio.add(comando);
+      } else if (palabras.every(titulo.contains)) {
+        dentro.add(comando);
+      }
+    }
+    return [...alPrincipio, ...dentro];
   }
 
   /// Las coincidencias en el título preceden a las del contenido.
@@ -63,22 +143,30 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
   }
 
   void _mover(int paso) {
-    if (_coincidencias.isEmpty) return;
-    setState(() => _indice = (_indice + paso) % _coincidencias.length);
+    if (_total == 0) return;
+    setState(() => _indice = (_indice + paso) % _total);
     if (!_desplazamiento.hasClients) return;
     final posicion = _desplazamiento.position;
-    final inicio = _indice * _altoFila;
+    final inicio = _indice * _alto;
     final destino = inicio < posicion.pixels
         ? inicio
-        : inicio + _altoFila > posicion.pixels + posicion.viewportDimension
-        ? inicio + _altoFila - posicion.viewportDimension
+        : inicio + _alto > posicion.pixels + posicion.viewportDimension
+        ? inicio + _alto - posicion.viewportDimension
         : posicion.pixels;
     _desplazamiento.jumpTo(destino.clamp(0, posicion.maxScrollExtent));
   }
 
   void _abrir([int? indice]) {
-    if (_coincidencias.isEmpty) return;
-    Navigator.pop(context, _coincidencias[indice ?? _indice].id);
+    if (_total == 0) return;
+    final elegido = indice ?? _indice;
+    final ResultadoPaleta resultado = _enComandos
+        ? (nota: null, consulta: '', comando: _comandos[elegido])
+        : (
+            nota: _coincidencias[elegido].id,
+            consulta: _busqueda.trim(),
+            comando: null,
+          );
+    Navigator.pop(context, resultado);
   }
 
   @override
@@ -86,7 +174,7 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
     final tema = Theme.of(context);
     final tamano = MediaQuery.sizeOf(context);
     final altoLista = math.min(
-      _coincidencias.length * _altoFila,
+      _total * _alto,
       math.max(_altoFila * 2, tamano.height * .5),
     );
     return Dialog(
@@ -112,37 +200,60 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
             children: [
               TextField(
                 key: const Key('apertura-rapida'),
+                controller: _texto,
                 autofocus: true,
                 style: const TextStyle(fontSize: 15),
                 decoration: InputDecoration(
-                  hintText: t('¿Qué idea estás buscando?'),
+                  hintText: t(
+                    _enComandos
+                        ? '¿Qué quieres hacer?'
+                        : '¿Qué idea estás buscando?',
+                  ),
                   hintStyle: TextStyle(
                     fontSize: 15,
                     color: TemaAplicacion.tenue(context),
                   ),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  prefixIcon: Icon(
+                    _enComandos ? Icons.bolt_outlined : Icons.search_rounded,
+                    size: 20,
+                  ),
+                  // Sin teclado físico, «>» queda lejos: un botón lo escribe.
+                  suffixIcon: widget.comandos.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const Key('alternar-comandos'),
+                          tooltip: t(_enComandos ? 'Buscar nota' : 'Comandos'),
+                          isSelected: _enComandos,
+                          icon: const Icon(Icons.bolt_outlined, size: 18),
+                          selectedIcon: Icon(
+                            Icons.bolt,
+                            size: 18,
+                            color: tema.colorScheme.primary,
+                          ),
+                          onPressed: _alternarComandos,
+                        ),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 18),
                 ),
-                onChanged: (valor) => setState(() {
-                  _busqueda = valor;
-                  _indice = 0;
-                  _coincidencias = _buscar();
-                }),
+                onChanged: _alEscribir,
                 onSubmitted: (_) => _abrir(),
               ),
               const Divider(),
-              if (_coincidencias.isEmpty)
+              if (_total == 0)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
                     vertical: 30,
                   ),
                   child: Text(
-                    t('No se han encontrado notas.'),
+                    t(
+                      _enComandos
+                          ? 'No hay ningún comando con ese nombre.'
+                          : 'No se han encontrado notas.',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -154,12 +265,15 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
                 SizedBox(
                   height: altoLista + 12,
                   child: ListView.builder(
+                    // Cada lista empieza arriba y con su propia altura de fila.
+                    key: ValueKey(_enComandos),
                     controller: _desplazamiento,
                     padding: const EdgeInsets.all(6),
-                    itemExtent: _altoFila,
-                    itemCount: _coincidencias.length,
-                    itemBuilder: (context, indice) =>
-                        _fila(context, indice, tema),
+                    itemExtent: _alto,
+                    itemCount: _total,
+                    itemBuilder: (context, indice) => _enComandos
+                        ? _filaComando(context, indice, tema)
+                        : _fila(context, indice, tema),
                   ),
                 ),
               if (tamano.width >= 520) ...[
@@ -169,19 +283,24 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
                     horizontal: 16,
                     vertical: 10,
                   ),
-                  child: Row(
+                  // En los idiomas de palabras largas pasa a otra línea.
+                  child: Wrap(
+                    spacing: 16,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Tecla('↑'),
-                      const SizedBox(width: 4),
-                      const Tecla('↓'),
-                      const SizedBox(width: 16),
-                      const Tecla('Enter'),
-                      const SizedBox(width: 8),
-                      _pista(context, t('Abrir nota')),
-                      const SizedBox(width: 16),
-                      const Tecla('Esc'),
-                      const SizedBox(width: 8),
-                      _pista(context, t('Cerrar')),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [Tecla('↑'), SizedBox(width: 4), Tecla('↓')],
+                      ),
+                      _pista(
+                        context,
+                        'Enter',
+                        t(_enComandos ? 'Ejecutar' : 'Abrir nota'),
+                      ),
+                      if (widget.comandos.isNotEmpty && !_enComandos)
+                        _pista(context, _prefijo, t('Comandos')),
+                      _pista(context, 'Esc', t('Cerrar')),
                     ],
                   ),
                 ),
@@ -193,10 +312,67 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
     );
   }
 
-  Widget _pista(BuildContext context, String texto) => Text(
-    texto,
-    style: TextStyle(fontSize: 12, color: TemaAplicacion.tenue(context)),
+  Widget _pista(BuildContext context, String tecla, String texto) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Tecla(tecla),
+      const SizedBox(width: 8),
+      Text(
+        texto,
+        style: TextStyle(fontSize: 12, color: TemaAplicacion.tenue(context)),
+      ),
+    ],
   );
+
+  Widget _filaComando(BuildContext context, int indice, ThemeData tema) {
+    final comando = _comandos[indice];
+    final activa = indice == _indice;
+    return Semantics(
+      selected: activa,
+      child: Material(
+        color: activa
+            ? tema.colorScheme.primary.withValues(alpha: .12)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _abrir(indice),
+          onHover: (encima) {
+            if (encima && _indice != indice) setState(() => _indice = indice);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(
+                  comando.icono,
+                  size: 17,
+                  color: activa ? tema.colorScheme.primary : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    comando.titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: tema.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (comando.atajo != null) ...[
+                  const SizedBox(width: 12),
+                  Tecla(comando.atajo!),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _fila(BuildContext context, int indice, ThemeData tema) {
     final nota = _coincidencias[indice];

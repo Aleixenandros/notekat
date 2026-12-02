@@ -47,6 +47,12 @@ class PanelOpciones extends StatefulWidget {
 class _EstadoPanelOpciones extends State<PanelOpciones> {
   late String _seccion = widget.seccionInicial;
   final _xml = TextEditingController();
+  late final _carpetaDiario = TextEditingController(
+    text: widget.controlador.carpetaDiario,
+  );
+  late final _plantillaDiario = TextEditingController(
+    text: widget.controlador.plantillaDiario,
+  );
   String _catalogo = GestorIdiomas.instancia.actual;
   String? _mensaje;
   bool _modificado = false;
@@ -61,6 +67,8 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   @override
   void dispose() {
     _xml.dispose();
+    _carpetaDiario.dispose();
+    _plantillaDiario.dispose();
     super.dispose();
   }
 
@@ -152,6 +160,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
 
   static const _secciones = {
     'apariencia': (Icons.palette_outlined, 'Apariencia'),
+    'escritura': (Icons.edit_note_outlined, 'Escritura'),
     'idiomas': (Icons.translate_rounded, 'Idiomas'),
     'boveda': (Icons.folder_outlined, 'Almacenamiento'),
     'plugins': (Icons.extension_outlined, 'Plugins'),
@@ -178,6 +187,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
       final compacto = limites.maxWidth < 700;
       final seccion = _visibles.contains(_seccion) ? _seccion : 'apariencia';
       final contenido = switch (seccion) {
+        'escritura' => _escritura(),
         'idiomas' => _idiomas(),
         'boveda' => _boveda(),
         'plugins' => _pagina([
@@ -461,6 +471,68 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         color: elegida ? Theme.of(context).colorScheme.primary : null,
       ),
     );
+  }
+
+  Widget _escritura() {
+    final c = widget.controlador;
+    return _pagina([
+      _titulo('Escritura'),
+      SwitchListTile(
+        key: const Key('sugerencias-editor-opcion'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t('Sugerencias al escribir')),
+        subtitle: Text(
+          t(
+            'Propone notas al escribir [[ y etiquetas al escribir #. Se eligen con las flechas y se insertan con Intro o Tab.',
+          ),
+        ),
+        value: c.sugerenciasEditor,
+        onChanged: (valor) => c.configurar('sugerencias_editor', valor),
+      ),
+      const SizedBox(height: 28),
+      _apartado('Nota diaria'),
+      Text(
+        t(
+          'La nota de hoy lleva la fecha como título. Se abre con el botón del calendario, junto al de nueva nota, o desde los comandos; si no existe, se crea.',
+        ),
+        style: _explicacion,
+      ),
+      const SizedBox(height: 22),
+      TextField(
+        key: const Key('carpeta-diario'),
+        controller: _carpetaDiario,
+        decoration: InputDecoration(
+          labelText: t('Carpeta de las notas diarias'),
+          helperText: t('Déjala vacía para no usar ninguna carpeta.'),
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+        onChanged: (texto) => c.configurar('diario_carpeta', texto),
+      ),
+      // La etiqueta del campo siguiente sobresale por arriba.
+      const SizedBox(height: 28),
+      TextField(
+        key: const Key('plantilla-diario'),
+        controller: _plantillaDiario,
+        minLines: 4,
+        maxLines: 10,
+        style: const TextStyle(
+          fontFamily: 'JetBrainsMono',
+          fontSize: 13,
+          height: 1.6,
+          letterSpacing: 0,
+        ),
+        decoration: InputDecoration(
+          labelText: t('Plantilla de la nota diaria'),
+          helperText: t(
+            'Texto con el que empieza cada nota diaria. Puedes usar {{fecha}}, {{hora}} y {{titulo}}.',
+          ),
+          helperMaxLines: 3,
+          alignLabelWithHint: true,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+        onChanged: (texto) => c.configurar('diario_plantilla', texto),
+      ),
+    ]);
   }
 
   Widget _apariencia() {

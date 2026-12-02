@@ -1,5 +1,27 @@
 # Editor y organización de notas
 
+## Apertura rápida y comandos
+
+**Ctrl/Cmd+P**, o la lupa de la barra lateral, abre una nota escribiendo parte de su título o de su contenido. Las coincidencias en el título van primero; una nota hallada por su contenido se abre con la búsqueda puesta en el pasaje que coincide.
+
+**Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover o exportar la nota abierta, ir a otro módulo o a otro espacio, cambiar la apariencia, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
+
+Estos atajos, y los de nueva nota, búsqueda y formato, responden aunque el cursor no esté en ningún texto.
+
+## Nota de hoy
+
+El botón del calendario, junto al de nueva nota, **Ctrl/Cmd+D** o el comando **Nota de hoy** abren la nota del día. Se titula con la fecha (`2026-12-02`) y, si no existe, se crea. Se abre para apuntar algo: pasa a edición si se estaba leyendo y deja el cursor al final de lo escrito.
+
+**Opciones → Escritura** permite elegir la carpeta en la que se crean (de fábrica, «Diario»; vacía para dejarlas sueltas) y una plantilla con la que empieza cada una, que admite `{{fecha}}`, `{{hora}}` y `{{titulo}}`. Cada espacio tiene sus propias notas diarias.
+
+## Sugerencias al escribir
+
+Al escribir `[[`, el editor propone las notas del espacio, las más recientes primero, y las va filtrando con lo que se escribe; al elegir una, cierra el enlace. Tras `#` y una letra propone las etiquetas que ya se usan. Las flechas eligen, **Intro** o **Tab** insertan y **Esc** cierra la lista para seguir escribiendo. Dentro del código no se sugiere nada. Se desactivan en **Opciones → Escritura**.
+
+## Copiar código
+
+En la lectura, un doble clic o un doble toque sobre un texto marcado como código lo copia entero, tanto el código escrito dentro de una frase como los bloques. Los bloques muestran además un botón de copiar, al pasar el ratón o siempre en pantallas táctiles. El texto se sigue pudiendo seleccionar como el resto.
+
 ## Modo sin distracciones
 
 Actívalo con el botón de enfoque de la cabecera o **Ctrl/Cmd+Mayús+F** mientras tienes una nota abierta. La nota queda centrada y se ocultan navegación, columnas, pestañas, herramientas de formato y estadísticas. En la cabecera permanecen el estado de guardado, el selector de lectura/edición, **Salir** y los controles de ventana de escritorio.

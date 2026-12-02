@@ -34,6 +34,7 @@ class PanelBoveda extends StatefulWidget {
     this.mostrarCabecera = true,
     required this.controller,
     required this.alCrear,
+    this.alAbrirDiaria,
     required this.alCrearCarpeta,
     required this.alImportar,
     required this.alSoltar,
@@ -49,6 +50,7 @@ class PanelBoveda extends StatefulWidget {
   final bool mostrarCabecera;
   final ControladorBoveda controller;
   final VoidCallback alCrear;
+  final VoidCallback? alAbrirDiaria;
   final VoidCallback alCrearCarpeta;
   final VoidCallback alImportar;
   final Future<void> Function(
@@ -175,7 +177,11 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.mostrarCabecera) CabeceraBoveda(alCrear: widget.alCrear),
+          if (widget.mostrarCabecera)
+            CabeceraBoveda(
+              alCrear: widget.alCrear,
+              alAbrirDiaria: widget.alAbrirDiaria,
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
             child: SelectorEspacio(controlador: c),

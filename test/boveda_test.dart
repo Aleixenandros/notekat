@@ -306,4 +306,52 @@ void main() {
       }
     },
   );
+
+  test(
+    'Los listados se guardan mientras no cambia nada y se rehacen después',
+    () {
+      final uno = controlador.crearNota(
+        titulo: 'Uno',
+        contenido: 'pan #cocina',
+      );
+      final dos = controlador.crearNota(
+        titulo: 'Dos',
+        contenido: 'sal #cocina',
+      );
+      final visibles = controlador.notasVisibles;
+      expect(identical(controlador.notasVisibles, visibles), isTrue);
+      expect(identical(controlador.etiquetas, controlador.etiquetas), isTrue);
+      expect(() => visibles.clear(), throwsUnsupportedError);
+      expect(() => controlador.etiquetas.add('otra'), throwsUnsupportedError);
+      expect(controlador.etiquetas, contains('cocina'));
+
+      // Buscar, editar, mover a la papelera y cambiar el orden lo rehacen.
+      controlador.cambiarBusqueda('pan');
+      expect(controlador.notasVisibles.map((nota) => nota.id), [uno.id]);
+      controlador.cambiarBusqueda('');
+      controlador.actualizarContenido(dos.id, 'pan de centeno #horno');
+      controlador.cambiarBusqueda('pan');
+      expect(controlador.notasVisibles.map((nota) => nota.id).toSet(), {
+        uno.id,
+        dos.id,
+      });
+      expect(controlador.etiquetas, containsAll(['cocina', 'horno']));
+      controlador.cambiarBusqueda('');
+      controlador.enviarPapelera(uno.id);
+      expect(
+        controlador.notasVisibles.any((nota) => nota.id == uno.id),
+        isFalse,
+      );
+      controlador.cambiarOrdenNotas(OrdenNotas.tituloAscendente);
+      final titulos = controlador.notasVisibles.map((nota) => nota.titulo);
+      expect(titulos, [...titulos]..sort());
+
+      // El índice por identificador sigue a la lista.
+      expect(controlador.notaPorId(uno.id)!.eliminada, isTrue);
+      expect(controlador.notaPorId(dos.id)!.contenido, contains('centeno'));
+      controlador.eliminarDefinitivamente([uno.id]);
+      expect(controlador.notaPorId(uno.id), isNull);
+      expect(controlador.notaPorId(null), isNull);
+    },
+  );
 }

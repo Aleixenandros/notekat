@@ -10,10 +10,14 @@ class CabeceraBoveda extends StatelessWidget {
   const CabeceraBoveda({
     super.key,
     required this.alCrear,
+    this.alAbrirDiaria,
     this.compacta = false,
   });
   final bool compacta;
   final VoidCallback alCrear;
+
+  /// Abre o crea la nota del día.
+  final VoidCallback? alAbrirDiaria;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -45,6 +49,25 @@ class CabeceraBoveda extends StatelessWidget {
               ),
             ),
           ),
+          if (alAbrirDiaria != null) ...[
+            IconButton(
+              key: const Key('nota-de-hoy'),
+              tooltip: t('Nota de hoy'),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                minimumSize: Size.square(compacta ? 26 : 34),
+                fixedSize: Size.square(compacta ? 26 : 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(7),
+                ),
+              ),
+              onPressed: alAbrirDiaria,
+              icon: const Icon(Icons.today_outlined, size: 17),
+            ),
+            const SizedBox(width: 4),
+          ],
           IconButton.filled(
             tooltip: t('Nueva nota'),
             padding: EdgeInsets.zero,
