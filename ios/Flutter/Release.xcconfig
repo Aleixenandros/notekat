@@ -1,3 +1,4 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
 // Esquema de retorno de Google; Google.xcconfig no se versiona.
 NOTEKAT_GOOGLE_IOS_ESQUEMA=io.github.aleixenandros.notekat
