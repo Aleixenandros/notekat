@@ -845,4 +845,6 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Texto más grande">Texto maior</texto>
   <texto clave="Texto más pequeño">Texto mais pequeno</texto>
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">As atualizações chegam pela loja de aplicações.</texto>
+  <texto clave="Cerrar las de la derecha">Fechar os da direita</texto>
+  <texto clave="Cerrar las demás">Fechar os outros</texto>
 </idioma>

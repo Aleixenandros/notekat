@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/espacio.dart';
 import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
 import 'package:notekat/interfaz/componentes/pestanas_notas.dart';
@@ -19,21 +20,20 @@ void main() {
 
   const titulos = {'a': 'Alfa', 'b': 'Beta', 'c': 'Gamma', 'd': 'Delta'};
 
+  List<Nota> notas() => [
+    for (final MapEntry(key: id, value: titulo) in titulos.entries)
+      Nota(
+        id: id,
+        titulo: titulo,
+        contenido: 'Texto de $titulo',
+        creadaEl: DateTime(2026),
+        modificadaEl: DateTime(2026),
+      ),
+  ];
+
   Future<ControladorBoveda> abrir({int cuantas = 3}) async {
     final repositorio = RepositorioMemoria()
-      ..guardada = Boveda(
-        notas: [
-          for (final MapEntry(key: id, value: titulo) in titulos.entries)
-            Nota(
-              id: id,
-              titulo: titulo,
-              contenido: 'Texto de $titulo',
-              creadaEl: DateTime(2026),
-              modificadaEl: DateTime(2026),
-            ),
-        ],
-        idSeleccionada: 'a',
-      );
+      ..guardada = Boveda(notas: notas(), idSeleccionada: 'a');
     final c = ControladorBoveda(repositorio);
     await c.inicializar();
     for (final id in titulos.keys.take(cuantas)) {
@@ -304,4 +304,181 @@ void main() {
     expect(find.byType(PestanasNotas), findsOneWidget);
     expect(p.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  test('Las pestañas abiertas vuelven en la sesión siguiente', () async {
+    final repositorio = RepositorioMemoria()
+      ..guardada = Boveda(notas: notas(), idSeleccionada: 'a');
+    final c = ControladorBoveda(repositorio);
+    addTearDown(c.dispose);
+    await c.inicializar();
+    for (final id in ['b', 'c', 'd']) {
+      c.seleccionarNota(id);
+    }
+    c
+      ..moverPestana(3, 0)
+      ..seleccionarNota('b');
+    expect(orden(c), ['d', 'a', 'b', 'c']);
+    final principal = c.espacioActivo;
+    expect(c.crearEspacio('Trabajo'), isNull);
+    final trabajo = c.espacioActivo;
+    final acta = c.crearNota(titulo: 'Acta').id;
+    final plan = c.crearNota(titulo: 'Plan').id;
+    c
+      ..seleccionarNota(acta)
+      ..cambiarEspacio(principal);
+    await c.guardarPendientes();
+
+    final otra = ControladorBoveda(repositorio);
+    addTearDown(otra.dispose);
+    await otra.inicializar();
+    expect(otra.errorLectura, isNull);
+    expect(otra.espacioActivo, principal);
+    expect(orden(otra), ['d', 'a', 'b', 'c']);
+    expect(otra.notaSeleccionada!.id, 'b');
+    // Las de los demás espacios esperan en el suyo.
+    otra.cambiarEspacio(trabajo);
+    expect(orden(otra), [acta, plan]);
+    expect(otra.notaSeleccionada!.id, acta);
+
+    // Cerrar una pestaña también se recuerda.
+    otra
+      ..cambiarEspacio(principal)
+      ..cerrarPestana('a');
+    await otra.guardarPendientes();
+    final tercera = ControladorBoveda(repositorio);
+    addTearDown(tercera.dispose);
+    await tercera.inicializar();
+    expect(orden(tercera), ['d', 'b', 'c']);
+    expect(tercera.notaSeleccionada!.id, 'b');
+  });
+
+  test('Una pestaña guardada que ya no existe no vuelve ni estorba', () async {
+    Future<ControladorBoveda> con(Object? pestanas) async {
+      final c = ControladorBoveda(
+        RepositorioMemoria()
+          ..guardada = Boveda(
+            notas: notas(),
+            idSeleccionada: 'b',
+            preferencias: {'pestanas': pestanas},
+          ),
+      );
+      addTearDown(c.dispose);
+      await c.inicializar();
+      expect(c.errorLectura, isNull);
+      expect(c.notaSeleccionada!.id, 'b');
+      return c;
+    }
+
+    // Notas borradas, repetidas, de un espacio que ya no está o datos que
+    // no son lo que se espera: se abre lo que queda, y la nota elegida.
+    final c = await con({
+      Espacio.idPrincipal: {
+        'abiertas': ['c', 'borrada', 'c', 7, 'a'],
+        'seleccionada': 'borrada',
+      },
+      'espacio-borrado': {
+        'abiertas': ['a'],
+      },
+      'otro': 'roto',
+    });
+    expect(orden(c), ['c', 'a', 'b']);
+    expect(orden(await con('roto')), ['b']);
+    expect(
+      orden(
+        await con({
+          Espacio.idPrincipal: {'abiertas': 'roto'},
+        }),
+      ),
+      ['b'],
+    );
+    expect(orden(await con(null)), ['b']);
+  });
+
+  test('Se cierran las demás pestañas o las de la derecha', () async {
+    final c = await abrir(cuantas: 4);
+    addTearDown(c.dispose);
+    c.seleccionarNota('d');
+    var avisos = 0;
+    c.addListener(() => avisos++);
+
+    // La nota a la vista sigue siéndolo si su pestaña queda abierta.
+    c.seleccionarNota('a');
+    c.cerrarPestanasALaDerecha('c');
+    expect(orden(c), ['a', 'b', 'c']);
+    expect(c.notaSeleccionada!.id, 'a');
+    // Si se cierra, se queda a la vista la que se ha señalado.
+    c.seleccionarNota('c');
+    c.cerrarPestanasALaDerecha('b');
+    expect(orden(c), ['a', 'b']);
+    expect(c.notaSeleccionada!.id, 'b');
+    avisos = 0;
+    // A la derecha de la última no hay nada.
+    c
+      ..cerrarPestanasALaDerecha('b')
+      ..cerrarPestanasALaDerecha('no-abierta');
+    expect(avisos, 0);
+
+    c.cerrarOtrasPestanas('a');
+    expect(orden(c), ['a']);
+    expect(c.notaSeleccionada!.id, 'a');
+    expect(avisos, 1);
+    c
+      ..cerrarOtrasPestanas('a')
+      ..cerrarOtrasPestanas('no-abierta');
+    expect(orden(c), ['a']);
+    expect(avisos, 1);
+  });
+
+  testWidgets('El botón central cierra la pestaña y el derecho abre su menú', (
+    p,
+  ) async {
+    final c = await preparar(p, cuantas: 4);
+    expect(c.notaSeleccionada!.id, 'd');
+
+    Future<void> pulsar(String id, int boton) async {
+      final gesto = await p.startGesture(
+        p.getCenter(pestana(id)),
+        kind: PointerDeviceKind.mouse,
+        buttons: boton,
+      );
+      await gesto.up();
+      await p.pumpAndSettle();
+    }
+
+    MenuItemButton entrada(String texto) =>
+        p.widget<MenuItemButton>(find.widgetWithText(MenuItemButton, texto));
+
+    // Como en un navegador: el botón central cierra sin elegir la pestaña.
+    await pulsar('b', kMiddleMouseButton);
+    expect(orden(c), ['a', 'c', 'd']);
+    expect(pintadas(p), ['a', 'c', 'd']);
+    expect(c.notaSeleccionada!.id, 'd');
+
+    // El derecho tampoco la elige: abre el menú.
+    await pulsar('c', kSecondaryMouseButton);
+    expect(c.notaSeleccionada!.id, 'd');
+    expect(entrada('Cerrar').onPressed, isNotNull);
+    expect(entrada('Cerrar las demás').onPressed, isNotNull);
+    await p.tap(find.text('Cerrar las de la derecha'));
+    await p.pumpAndSettle();
+    expect(orden(c), ['a', 'c']);
+    expect(c.notaSeleccionada!.id, 'c');
+    expect(find.text('Cerrar las demás'), findsNothing);
+
+    // A la derecha de la última no queda nada que cerrar.
+    await pulsar('c', kSecondaryMouseButton);
+    expect(entrada('Cerrar las de la derecha').onPressed, isNull);
+    await p.tap(find.text('Cerrar las demás'));
+    await p.pumpAndSettle();
+    expect(orden(c), ['c']);
+    expect(pintadas(p), ['c']);
+
+    await pulsar('c', kSecondaryMouseButton);
+    expect(entrada('Cerrar las demás').onPressed, isNull);
+    expect(entrada('Cerrar las de la derecha').onPressed, isNull);
+    await p.tap(find.widgetWithText(MenuItemButton, 'Cerrar'));
+    await p.pumpAndSettle();
+    expect(orden(c), isEmpty);
+    expect(p.takeException(), isNull);
+  }, variant: TargetPlatformVariant.desktop());
 }

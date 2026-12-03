@@ -15,6 +15,8 @@ class PestanasNotas extends StatefulWidget {
     required this.alSeleccionar,
     required this.alCerrar,
     this.alMover,
+    this.alCerrarOtras,
+    this.alCerrarDerecha,
   });
   final List<Nota> notas;
   final String? seleccionada;
@@ -24,6 +26,11 @@ class PestanasNotas extends StatefulWidget {
   /// Posición de la pestaña arrastrada y la que pasa a ocupar. Sin él, las
   /// pestañas no se pueden reordenar.
   final void Function(int desde, int hasta)? alMover;
+
+  /// Cerrar todas menos una, o las que quedan a su derecha. Sin ellos, el
+  /// botón derecho no ofrece esas acciones.
+  final ValueChanged<String>? alCerrarOtras;
+  final ValueChanged<String>? alCerrarDerecha;
 
   @override
   State<PestanasNotas> createState() => _EstadoPestanasNotas();
@@ -219,19 +226,32 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
             ),
           );
           final clave = ValueKey('orden-${nota.id}');
+          final conMenu = _MenuPestana(
+            alCerrar: () => widget.alCerrar(nota.id),
+            alCerrarOtras:
+                widget.alCerrarOtras == null || widget.notas.length < 2
+                ? null
+                : () => widget.alCerrarOtras!(nota.id),
+            alCerrarDerecha:
+                widget.alCerrarDerecha == null ||
+                    indice == widget.notas.length - 1
+                ? null
+                : () => widget.alCerrarDerecha!(nota.id),
+            child: pestana,
+          );
           if (!movibles) {
-            return KeyedSubtree(key: clave, child: pestana);
+            return KeyedSubtree(key: clave, child: conMenu);
           }
           return tactil
               ? ReorderableDelayedDragStartListener(
                   key: clave,
                   index: indice,
-                  child: pestana,
+                  child: conMenu,
                 )
               : ReorderableDragStartListener(
                   key: clave,
                   index: indice,
-                  child: pestana,
+                  child: conMenu,
                 );
         },
       );
@@ -251,5 +271,65 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
         ],
       );
     },
+  );
+}
+
+/// Lo que se hace con una pestaña sin acertar en su aspa: el botón central la
+/// cierra, como en un navegador, y el derecho abre el menú.
+class _MenuPestana extends StatefulWidget {
+  const _MenuPestana({
+    required this.alCerrar,
+    required this.alCerrarOtras,
+    required this.alCerrarDerecha,
+    required this.child,
+  });
+  final VoidCallback alCerrar;
+  final VoidCallback? alCerrarOtras;
+  final VoidCallback? alCerrarDerecha;
+  final Widget child;
+
+  @override
+  State<_MenuPestana> createState() => _EstadoMenuPestana();
+}
+
+class _EstadoMenuPestana extends State<_MenuPestana> {
+  final _menu = MenuController();
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    controller: _menu,
+    consumeOutsideTap: true,
+    useRootOverlay: true,
+    menuChildren: [
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.close, size: 18),
+        onPressed: widget.alCerrar,
+        child: Text(t('Cerrar')),
+      ),
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.tab_unselected_outlined, size: 18),
+        onPressed: widget.alCerrarOtras,
+        child: Text(t('Cerrar las demás')),
+      ),
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.keyboard_tab, size: 18),
+        onPressed: widget.alCerrarDerecha,
+        child: Text(t('Cerrar las de la derecha')),
+      ),
+    ],
+    child: Listener(
+      onPointerDown: (evento) {
+        if (evento.kind == PointerDeviceKind.mouse &&
+            evento.buttons == kMiddleMouseButton) {
+          widget.alCerrar();
+        }
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (detalles) =>
+            _menu.open(position: detalles.localPosition),
+        child: widget.child,
+      ),
+    ),
   );
 }

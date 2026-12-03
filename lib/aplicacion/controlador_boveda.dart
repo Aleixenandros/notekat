@@ -1320,8 +1320,54 @@ class ControladorBoveda extends ChangeNotifier {
     proyectos: List.of(_proyectos),
     hitos: List.of(_hitos),
     planEliminado: Map.of(_planEliminado),
-    preferencias: Map.of(_preferencias),
+    preferencias: {..._preferencias, _clavePestanas: _pestanas},
   );
+
+  static const _clavePestanas = 'pestanas';
+
+  /// Pestañas de cada espacio y la que estaba a la vista, para encontrarlas
+  /// igual en la sesión siguiente. Son de este dispositivo, como el resto de
+  /// las preferencias.
+  Map<String, dynamic> get _pestanas => {
+    for (final MapEntry(key: espacio, value: sesion) in {
+      ..._sesionesEspacios,
+      _espacioActivo: (abiertas: _idsAbiertas, seleccionada: _idSeleccionada),
+    }.entries)
+      if (sesion.abiertas.isNotEmpty)
+        espacio: {
+          'abiertas': List.of(sesion.abiertas),
+          'seleccionada': ?sesion.seleccionada,
+        },
+  };
+
+  /// Vuelve a abrir las pestañas guardadas que siguen existiendo en su
+  /// espacio. La nota elegida siempre tiene pestaña.
+  void _restaurarPestanas() {
+    final guardadas = _preferencias.remove(_clavePestanas);
+    for (final MapEntry(key: espacio, value: sesion)
+        in (guardadas is Map ? guardadas : const {}).entries) {
+      if (sesion is! Map || !_nombresEspacios.containsKey(espacio)) continue;
+      bool sigueAqui(Object? id) =>
+          id is String && notaPorId(id)?.espacio == espacio;
+      final lista = sesion['abiertas'];
+      final abiertas = [
+        ...{...(lista is List ? lista : const []).where(sigueAqui)},
+      ].cast<String>();
+      if (espacio == _espacioActivo) {
+        _idsAbiertas.addAll(abiertas);
+      } else if (abiertas.isNotEmpty) {
+        final seleccionada = sesion['seleccionada'];
+        _sesionesEspacios[espacio as String] = (
+          abiertas: abiertas,
+          seleccionada: sigueAqui(seleccionada) ? seleccionada as String : null,
+        );
+      }
+    }
+    final elegida = _idSeleccionada;
+    if (elegida != null && !_idsAbiertas.contains(elegida)) {
+      _idsAbiertas.add(elegida);
+    }
+  }
 
   Future<void> inicializar() async {
     errorLectura = null;
@@ -1375,7 +1421,7 @@ class ControladorBoveda extends ChangeNotifier {
           ? recordada!.id
           : notasActivas.firstOrNull?.id;
       _idsAbiertas.clear();
-      if (_idSeleccionada != null) _idsAbiertas.add(_idSeleccionada!);
+      _restaurarPestanas();
       cargada = true;
       if (almacenada == null) {
         _revision++;
@@ -1447,6 +1493,25 @@ class ControladorBoveda extends ChangeNotifier {
   void cerrarPestana(String id) {
     _idsAbiertas.remove(id);
     if (_idSeleccionada == id) _idSeleccionada = _idsAbiertas.lastOrNull;
+    _cambio();
+  }
+
+  /// Deja abierta solo la pestaña [id], que pasa a ser la nota a la vista.
+  void cerrarOtrasPestanas(String id) {
+    if (!_idsAbiertas.contains(id) || _idsAbiertas.length == 1) return;
+    _idsAbiertas.retainWhere((abierta) => abierta == id);
+    _idSeleccionada = id;
+    _cambio();
+  }
+
+  /// Cierra las pestañas que quedan a la derecha de [id].
+  void cerrarPestanasALaDerecha(String id) {
+    final abiertas = notasAbiertas.map((nota) => nota.id).toList();
+    final indice = abiertas.indexOf(id);
+    if (indice < 0 || indice == abiertas.length - 1) return;
+    final cerradas = abiertas.sublist(indice + 1).toSet();
+    _idsAbiertas.removeWhere(cerradas.contains);
+    if (cerradas.contains(_idSeleccionada)) _idSeleccionada = id;
     _cambio();
   }
 

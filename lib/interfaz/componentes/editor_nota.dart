@@ -79,6 +79,11 @@ class EstadoEditorNota extends State<EditorNota> {
   late String _ultimoContenido;
   final _foco = FocusNode();
   final _desplazamientoEditor = ScrollController();
+  final _desplazamientoLectura = ScrollController();
+
+  /// Una mitad de la vista dividida está siguiendo a la otra: su movimiento
+  /// no debe arrastrar de vuelta a la primera.
+  bool _acompanando = false;
 
   final _capaSugerencias = OverlayPortalController();
   DisparoSugerencia? _disparo;
@@ -97,6 +102,37 @@ class EstadoEditorNota extends State<EditorNota> {
     _prepararTexto();
     _foco.addListener(_actualizarSugerencias);
     _desplazamientoEditor.addListener(_situarSugerencias);
+    _desplazamientoEditor.addListener(
+      () => _acompanar(_desplazamientoEditor, _desplazamientoLectura),
+    );
+    _desplazamientoLectura.addListener(
+      () => _acompanar(_desplazamientoLectura, _desplazamientoEditor),
+    );
+  }
+
+  /// En la vista dividida, la mitad que se desplaza lleva a la otra a la
+  /// misma altura relativa. El texto y su lectura no miden lo mismo, así que
+  /// se iguala la proporción recorrida y no los puntos.
+  void _acompanar(ScrollController origen, ScrollController destino) {
+    // Solo en la vista dividida están las dos mitades en pantalla.
+    if (_acompanando ||
+        origen.positions.length != 1 ||
+        destino.positions.length != 1) {
+      return;
+    }
+    final desde = origen.position;
+    final hasta = destino.position;
+    if (!desde.hasContentDimensions ||
+        !hasta.hasContentDimensions ||
+        desde.maxScrollExtent <= 0) {
+      return;
+    }
+    final recorrido = (desde.pixels / desde.maxScrollExtent).clamp(0.0, 1.0);
+    final punto = recorrido * hasta.maxScrollExtent;
+    if ((punto - hasta.pixels).abs() < .5) return;
+    _acompanando = true;
+    destino.jumpTo(punto);
+    _acompanando = false;
   }
 
   void _prepararTexto() {
@@ -173,6 +209,7 @@ class EstadoEditorNota extends State<EditorNota> {
     _focoBusqueda.dispose();
     _foco.dispose();
     _desplazamientoEditor.dispose();
+    _desplazamientoLectura.dispose();
     super.dispose();
   }
 
@@ -1835,6 +1872,8 @@ class EstadoEditorNota extends State<EditorNota> {
     final color = theme.colorScheme;
     return SingleChildScrollView(
       key: PageStorageKey('preview-${widget.nota.id}'),
+      // A solas, la lectura sigue con el desplazamiento del sistema.
+      controller: dividida ? _desplazamientoLectura : null,
       padding: EdgeInsets.fromLTRB(
         compacto ? 24 : 48,
         28,
@@ -1872,85 +1911,94 @@ class EstadoEditorNota extends State<EditorNota> {
                     ),
                   ),
                 ),
-              LayoutBuilder(
-                builder: (context, limites) {
-                  var casillas = 0;
-                  final hoja = _hojaLectura(theme, limites.maxWidth);
-                  final marcado = TextoMarcado({
-                    ...hoja.styles,
-                    'mark': TextStyle(
-                      backgroundColor: TemaAplicacion.resaltado(context),
-                      color: color.onSurface,
-                    ),
-                    'u': const TextStyle(decoration: TextDecoration.underline),
-                  }, _abrirEnlace);
-                  final codigo = CodigoCopiable(
-                    estiloBloque: TextStyle(
-                      fontFamily: 'JetBrainsMono',
-                      fontSize: 13.5,
-                      height: 1.6,
-                      letterSpacing: 0,
-                      color: color.onSurface,
-                    ),
-                    alCopiar: _copiarCodigo,
-                  );
-                  return MarkdownBody(
-                    data: widget.nota.contenido,
-                    selectable: true,
-                    // Un Intro basta para pasar a la línea siguiente.
-                    softLineBreak: true,
-                    extensionSet: md.ExtensionSet.gitHubFlavored,
-                    blockSyntaxes: Casillas.sintaxis,
-                    builders: {
-                      'mark': marcado,
-                      'u': marcado,
-                      'pre': codigo,
-                      'code': codigo,
-                    },
-                    inlineSyntaxes: FormatosMarkdown.enLinea,
-                    checkboxBuilder: (marcada) =>
-                        _casilla(context, marcada, casillas++),
-                    imageBuilder: (uri, titulo, alternativa) {
-                      if (uri.scheme == 'adjunto') {
-                        final adjunto = widget.controller.adjuntoPorId(
-                          uri.path,
-                        );
-                        if (adjunto == null) {
-                          return Text(t('Adjunto no disponible.'));
-                        }
-                        return InkWell(
-                          onTap: () => mostrarAdjunto(context, adjunto),
-                          child: Image.memory(
-                            adjunto.bytes,
-                            fit: BoxFit.contain,
-                            semanticLabel: alternativa ?? adjunto.nombre,
-                            errorBuilder: (_, _, _) => TextButton.icon(
-                              onPressed: () => mostrarAdjunto(context, adjunto),
-                              icon: const Icon(Icons.image_outlined),
-                              label: Text(adjunto.nombre),
+              // Una sola zona de selección para toda la nota: arrastrando se
+              // pasa de un párrafo, una lista o una tabla a lo siguiente.
+              SelectionArea(
+                child: LayoutBuilder(
+                  builder: (context, limites) {
+                    var casillas = 0;
+                    final hoja = _hojaLectura(theme, limites.maxWidth);
+                    final marcado = TextoMarcado({
+                      ...hoja.styles,
+                      'mark': TextStyle(
+                        backgroundColor: TemaAplicacion.resaltado(context),
+                        color: color.onSurface,
+                      ),
+                      'u': const TextStyle(
+                        decoration: TextDecoration.underline,
+                      ),
+                    }, _abrirEnlace);
+                    final codigo = CodigoCopiable(
+                      estiloBloque: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 13.5,
+                        height: 1.6,
+                        letterSpacing: 0,
+                        color: color.onSurface,
+                      ),
+                      alCopiar: _copiarCodigo,
+                    );
+                    return MarkdownBody(
+                      data: widget.nota.contenido,
+                      // Cada párrafo seleccionable por su cuenta no deja
+                      // seleccionar más allá de él: lo hace la zona de arriba.
+                      selectable: false,
+                      // Un Intro basta para pasar a la línea siguiente.
+                      softLineBreak: true,
+                      extensionSet: md.ExtensionSet.gitHubFlavored,
+                      blockSyntaxes: Casillas.sintaxis,
+                      builders: {
+                        'mark': marcado,
+                        'u': marcado,
+                        'pre': codigo,
+                        'code': codigo,
+                      },
+                      inlineSyntaxes: FormatosMarkdown.enLinea,
+                      checkboxBuilder: (marcada) =>
+                          _casilla(context, marcada, casillas++),
+                      imageBuilder: (uri, titulo, alternativa) {
+                        if (uri.scheme == 'adjunto') {
+                          final adjunto = widget.controller.adjuntoPorId(
+                            uri.path,
+                          );
+                          if (adjunto == null) {
+                            return Text(t('Adjunto no disponible.'));
+                          }
+                          return InkWell(
+                            onTap: () => mostrarAdjunto(context, adjunto),
+                            child: Image.memory(
+                              adjunto.bytes,
+                              fit: BoxFit.contain,
+                              semanticLabel: alternativa ?? adjunto.nombre,
+                              errorBuilder: (_, _, _) => TextButton.icon(
+                                onPressed: () =>
+                                    mostrarAdjunto(context, adjunto),
+                                icon: const Icon(Icons.image_outlined),
+                                label: Text(adjunto.nombre),
+                              ),
                             ),
-                          ),
+                          );
+                        }
+                        if (uri.scheme == 'https' || uri.scheme == 'http') {
+                          return Image.network(
+                            uri.toString(),
+                            semanticLabel: alternativa,
+                            errorBuilder: (_, _, _) => Text(
+                              alternativa ??
+                                  t('No hay vista previa para este archivo.'),
+                            ),
+                          );
+                        }
+                        return Text(
+                          alternativa ??
+                              t('No hay vista previa para este archivo.'),
                         );
-                      }
-                      if (uri.scheme == 'https' || uri.scheme == 'http') {
-                        return Image.network(
-                          uri.toString(),
-                          semanticLabel: alternativa,
-                          errorBuilder: (_, _, _) => Text(
-                            alternativa ??
-                                t('No hay vista previa para este archivo.'),
-                          ),
-                        );
-                      }
-                      return Text(
-                        alternativa ??
-                            t('No hay vista previa para este archivo.'),
-                      );
-                    },
-                    onTapLink: (label, href, title) => _abrirEnlace(href),
-                    styleSheet: hoja,
-                  );
-                },
+                      },
+                      onTapLink: (label, href, title) => _abrirEnlace(href),
+                      styleSheet: hoja,
+                    );
+                  },
+                ),
               ),
             ],
           ),

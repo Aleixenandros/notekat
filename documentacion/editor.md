@@ -48,7 +48,13 @@ Puedes seguir usando los atajos de formato, búsqueda, guardado y apertura rápi
 
 ## Pestañas
 
-Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden al final. Para cambiar una de sitio, arrástrala con el ratón. Con el dedo, mantenla pulsada hasta que se levante y llévala a su lugar; un gesto rápido solo desplaza la fila. El orden vale mientras la aplicación está abierta, y cada espacio conserva el suyo.
+Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden al final. Para cambiar una de sitio, arrástrala con el ratón. Con el dedo, mantenla pulsada hasta que se levante y llévala a su lugar; un gesto rápido solo desplaza la fila. Cada espacio conserva sus pestañas y su orden, y al volver a abrir la aplicación están como las dejaste. Se guardan en el dispositivo: no se sincronizan.
+
+Una pestaña se cierra con su aspa o con el botón central del ratón. El botón derecho abre un menú con **Cerrar**, **Cerrar las demás** y **Cerrar las de la derecha**.
+
+## Vista dividida
+
+**Dividir** muestra el texto a la izquierda y su lectura a la derecha en pantallas amplias. Las dos mitades se desplazan a la vez: al moverte por una, la otra va a la misma altura del documento. Como un título o una tabla no ocupan lo mismo escritos que leídos, se iguala la parte recorrida, de modo que el principio y el final siempre coinciden y el resto queda cerca.
 
 ## Ordenar y duplicar
 

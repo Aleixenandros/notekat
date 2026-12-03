@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## [0.8.2] — 2026-12-03
+
+- En la lectura, arrastrando se selecciona de un párrafo a otro (listas, tablas y bloques de código incluidos), y **Ctrl/Cmd+A** selecciona la nota entera. Antes la selección no salía del párrafo en que empezaba.
+- Las pestañas abiertas se recuerdan: al volver a abrir Notekat están las mismas, en el mismo orden y en cada espacio las suyas. Se guardan en el dispositivo y no se sincronizan.
+- Una pestaña se cierra también con el botón central del ratón. El botón derecho abre un menú con **Cerrar**, **Cerrar las demás** y **Cerrar las de la derecha**.
+- En la vista dividida, el texto y su lectura se desplazan a la vez: al moverte por una mitad, la otra la acompaña.
+
 ## [0.8.1] — 2026-12-03
 
 - Las versiones de App Store y de Google Play ya no muestran **Comprobar actualizaciones** en **Acerca de**: las actualizaciones las entrega la tienda. En el resto de plataformas no cambia nada.

@@ -2,6 +2,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
@@ -48,13 +50,27 @@ void main() {
 
   /// Centro, en pantalla, de la primera aparición de [texto] en la lectura.
   Offset posicion(WidgetTester p, String texto) {
-    for (final caja in p.allRenderObjects.whereType<RenderEditable>()) {
-      final inicio = caja.text!.toPlainText().indexOf(texto);
+    // Solo en la lectura: la lista de notas enseña el mismo texto.
+    final lectura = find.descendant(
+      of: find.byType(MarkdownBody),
+      matching: find.byType(RichText),
+    );
+    for (final caja in lectura.evaluate().map(
+      (e) => e.renderObject! as RenderParagraph,
+    )) {
+      final inicio = caja.text.toPlainText().indexOf(texto);
       if (inicio < 0) continue;
-      final rect = caja.getLocalRectForCaret(
+      final mitad = caja.getOffsetForCaret(
         TextPosition(offset: inicio + texto.length ~/ 2),
+        Rect.zero,
       );
-      return caja.localToGlobal(rect.center);
+      return caja.localToGlobal(
+        mitad +
+            Offset(
+              0,
+              caja.getFullHeightForCaret(TextPosition(offset: inicio)) / 2,
+            ),
+      );
     }
     fail('No se muestra «$texto».');
   }
@@ -99,9 +115,15 @@ void main() {
     );
     const raton = PointerDeviceKind.mouse;
     Iterable<String> seleccionado() => p.allRenderObjects
-        .whereType<RenderEditable>()
-        .where((caja) => !(caja.selection?.isCollapsed ?? true))
-        .map((caja) => caja.selection!.textInside(caja.text!.toPlainText()));
+        .whereType<RenderParagraph>()
+        .where((caja) => caja.selections.isNotEmpty)
+        .expand(
+          (caja) => caja.selections
+              .where((s) => !s.isCollapsed)
+              .map((s) => s.textInside(caja.text.toPlainText())),
+        )
+        // Un párrafo con código dentro informa por cada uno de sus tramos.
+        .toSet();
 
     // Se copia el código entero y, como siempre, se selecciona la palabra.
     await dobleClic(p, posicion(p, 'dart format lib'), con: raton);
@@ -214,4 +236,56 @@ void main() {
     await dobleClic(p, posicion(p, 'suelto'));
     expect(copiados.last, 'suelto');
   });
+
+  testWidgets('Arrastrando se selecciona de un párrafo a otro y se copia', (
+    p,
+  ) async {
+    final copiados = await preparar(
+      p,
+      'Primer párrafo de la nota.\n\n- una lista\n- con dos\n\n'
+      '```\nsin = código\n```\n\nÚltimo párrafo.',
+    );
+    final gesto = await p.startGesture(
+      posicion(p, 'Primer'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await p.pump();
+    final desde = posicion(p, 'Primer');
+    final hasta = posicion(p, 'Último');
+    for (var i = 1; i <= 10; i++) {
+      await gesto.moveTo(Offset.lerp(desde, hasta, i / 10)!);
+      await p.pump(const Duration(milliseconds: 16));
+    }
+    await gesto.moveTo(hasta + const Offset(120, 0));
+    await p.pump();
+    await gesto.up();
+    await p.pumpAndSettle();
+    await p.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await p.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await p.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await p.pumpAndSettle();
+    expect(copiados, hasLength(1));
+    final texto = copiados.single;
+    for (final trozo in [
+      'párrafo de la nota.',
+      'una lista',
+      'con dos',
+      'sin = código',
+      'Último',
+    ]) {
+      expect(texto, contains(trozo));
+    }
+
+    // Ctrl+A se lleva la nota entera.
+    await p.tapAt(posicion(p, 'lista'), kind: PointerDeviceKind.mouse);
+    await p.pumpAndSettle();
+    await p.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await p.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await p.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await p.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await p.pumpAndSettle();
+    expect(copiados.last, startsWith('Primer párrafo'));
+    expect(copiados.last.trim(), endsWith('Último párrafo.'));
+    expect(p.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

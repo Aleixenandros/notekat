@@ -200,6 +200,69 @@ void main() {
     }
   });
 
+  testWidgets('En la vista dividida, una mitad acompaña a la otra', (p) async {
+    final c = await preparar(p);
+    c.crearNota(titulo: 'Larga');
+    c.cambiarModoEditor(ModoEditor.dividir);
+    await p.pumpAndSettle();
+    await p.enterText(
+      find.byKey(const Key('markdown-editor')),
+      [
+        for (var i = 1; i <= 120; i++)
+          '## Apartado $i\n\nTexto del apartado $i.\n',
+      ].join('\n'),
+    );
+    await p.pumpAndSettle();
+    ScrollPosition posicion(Finder dentro) =>
+        Scrollable.of(p.element(dentro)).position;
+    final edicion = posicion(find.byKey(const Key('markdown-editor')));
+    final lectura = posicion(find.byType(MarkdownBody));
+    expect(edicion, isNot(same(lectura)));
+    // Las dos mitades no miden lo mismo: se iguala lo recorrido.
+    expect(
+      (edicion.maxScrollExtent - lectura.maxScrollExtent).abs(),
+      greaterThan(200),
+    );
+
+    edicion.jumpTo(0);
+    await p.pump();
+    expect(lectura.pixels, 0);
+    edicion.jumpTo(edicion.maxScrollExtent / 2);
+    await p.pump();
+    expect(lectura.pixels, closeTo(lectura.maxScrollExtent / 2, 1));
+    // Y al revés: quien se mueve es la lectura.
+    lectura.jumpTo(lectura.maxScrollExtent);
+    await p.pump();
+    expect(edicion.pixels, closeTo(edicion.maxScrollExtent, 1));
+
+    // Con la rueda sobre la lectura, el texto la sigue.
+    final antes = edicion.pixels;
+    final raton = TestPointer(1, PointerDeviceKind.mouse);
+    final sobre = p.getRect(find.byType(MarkdownBody)).topCenter;
+    await p.sendEventToBinding(raton.hover(Offset(sobre.dx, 400)));
+    await p.sendEventToBinding(raton.scroll(const Offset(0, -600)));
+    await p.pumpAndSettle();
+    expect(lectura.pixels, closeTo(lectura.maxScrollExtent - 600, 1));
+    expect(edicion.pixels, lessThan(antes - 100));
+    expect(
+      edicion.pixels / edicion.maxScrollExtent,
+      closeTo(lectura.pixels / lectura.maxScrollExtent, .01),
+    );
+
+    // A solas, cada vista se desplaza como siempre.
+    c.cambiarModoEditor(ModoEditor.leer);
+    await p.pumpAndSettle();
+    final sola = posicion(find.byType(MarkdownBody));
+    sola.jumpTo(sola.maxScrollExtent / 3);
+    await p.pump();
+    c.cambiarModoEditor(ModoEditor.editar);
+    await p.pumpAndSettle();
+    final texto = posicion(find.byKey(const Key('markdown-editor')));
+    texto.jumpTo(texto.maxScrollExtent);
+    await p.pump();
+    expect(p.takeException(), isNull);
+  });
+
   testWidgets('Dividir alinea las dos mitades y respeta cada Intro', (p) async {
     final c = await preparar(p);
     final nota = c.crearNota(titulo: 'Acceso');
@@ -221,10 +284,10 @@ void main() {
       closeTo(p.getTopLeft(find.byKey(const Key('markdown-editor'))).dy, 1),
     );
     final texto = p
-        .widgetList<SelectableText>(
-          find.descendant(of: lectura, matching: find.byType(SelectableText)),
+        .widgetList<RichText>(
+          find.descendant(of: lectura, matching: find.byType(RichText)),
         )
-        .map((t) => t.data ?? t.textSpan!.toPlainText())
+        .map((t) => t.text.toPlainText())
         .join('|');
     expect(
       texto.trim(),

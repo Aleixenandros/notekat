@@ -845,4 +845,6 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Texto más grande">Larger text</texto>
   <texto clave="Texto más pequeño">Smaller text</texto>
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">Updates come from the app store.</texto>
+  <texto clave="Cerrar las de la derecha">Close to the right</texto>
+  <texto clave="Cerrar las demás">Close others</texto>
 </idioma>

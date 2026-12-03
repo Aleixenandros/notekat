@@ -845,4 +845,6 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Texto más grande">Texto más grande</texto>
   <texto clave="Texto más pequeño">Texto más pequeño</texto>
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">Las actualizaciones llegan desde la tienda de aplicaciones.</texto>
+  <texto clave="Cerrar las de la derecha">Cerrar las de la derecha</texto>
+  <texto clave="Cerrar las demás">Cerrar las demás</texto>
 </idioma>

@@ -198,7 +198,8 @@ class _EstadoBloqueCodigo extends State<BloqueCodigo> {
               ),
               child: SizedBox(
                 width: double.infinity,
-                child: SelectableText(codigo, style: widget.estilo),
+                // Se selecciona con el resto de la nota.
+                child: Text(codigo, style: widget.estilo),
               ),
             ),
           ),

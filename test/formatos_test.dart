@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -354,8 +355,11 @@ void main() {
     c.cambiarModoEditor(ModoEditor.leer);
     await p.pumpAndSettle();
     final estilos = <String, TextStyle?>{};
-    for (final w in p.widgetList<SelectableText>(find.byType(SelectableText))) {
-      w.textSpan?.visitChildren((s) {
+    final lectura = find.byType(MarkdownBody);
+    for (final w in p.widgetList<RichText>(
+      find.descendant(of: lectura, matching: find.byType(RichText)),
+    )) {
+      w.text.visitChildren((s) {
         if (s is TextSpan && s.text != null) estilos[s.text!] = s.style;
         return true;
       });

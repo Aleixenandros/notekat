@@ -789,6 +789,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                     alSeleccionar: c.seleccionarNota,
                     alCerrar: c.cerrarPestana,
                     alMover: c.moverPestana,
+                    alCerrarOtras: c.cerrarOtrasPestanas,
+                    alCerrarDerecha: c.cerrarPestanasALaDerecha,
                   )
                 : ZonaArrastreVentana(
                     child: Padding(

@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-const versionAplicacion = '0.8.1';
+const versionAplicacion = '0.8.2';
 const repositorioProyecto = 'https://github.com/Aleixenandros/notekat';
 
 /// Compilación para una tienda de aplicaciones: se marca al compilar con
