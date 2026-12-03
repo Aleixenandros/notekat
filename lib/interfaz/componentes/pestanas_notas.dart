@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../dominio/nota.dart';
@@ -12,11 +14,16 @@ class PestanasNotas extends StatefulWidget {
     required this.seleccionada,
     required this.alSeleccionar,
     required this.alCerrar,
+    this.alMover,
   });
   final List<Nota> notas;
   final String? seleccionada;
   final ValueChanged<String> alSeleccionar;
   final ValueChanged<String> alCerrar;
+
+  /// Posición de la pestaña arrastrada y la que pasa a ocupar. Sin él, las
+  /// pestañas no se pueden reordenar.
+  final void Function(int desde, int hasta)? alMover;
 
   @override
   State<PestanasNotas> createState() => _EstadoPestanasNotas();
@@ -26,6 +33,11 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
   final _scroll = ScrollController();
   double _anchoPestana = 208;
   double? _anchoDisponible;
+
+  /// Hay una pestaña en el aire. Al cambiar [_generacion] la lista se rehace
+  /// y la pestaña vuelve a su sitio.
+  bool _arrastrando = false;
+  int _generacion = 0;
 
   @override
   void initState() {
@@ -61,8 +73,33 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
     });
   }
 
+  void _alLevantar(int _) {
+    if (_arrastrando) return;
+    _arrastrando = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_vigilarArrastre);
+  }
+
+  void _alSoltar([int? _]) {
+    if (!_arrastrando) return;
+    _arrastrando = false;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_vigilarArrastre);
+  }
+
+  /// Con el botón pulsado solo llegan movimientos. Si el ratón vuelve a
+  /// moverse suelto, el arrastre se quedó sin final (en la web ocurre cuando
+  /// el navegador pierde el puntero) y la pestaña seguiría flotando sobre la
+  /// ventana: se devuelve a su sitio.
+  void _vigilarArrastre(PointerEvent evento) {
+    if (evento is! PointerHoverEvent) return;
+    _alSoltar();
+    if (!mounted) return;
+    setState(() => _generacion++);
+    _mostrarSeleccionada();
+  }
+
   @override
   void dispose() {
+    _alSoltar();
     _scroll.dispose();
     super.dispose();
   }
@@ -79,15 +116,39 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
         _mostrarSeleccionada();
       }
       final tema = Theme.of(context);
-      final lista = ListView.builder(
-        controller: _scroll,
+      // Con el dedo, arrastrar desplaza la fila: la pestaña se levanta tras
+      // una pulsación larga. Con el ratón, en cuanto se mueve.
+      final tactil = const {
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.fuchsia,
+      }.contains(defaultTargetPlatform);
+      final movibles = widget.alMover != null && widget.notas.length > 1;
+      final lista = ReorderableListView.builder(
+        key: ValueKey(_generacion),
+        scrollController: _scroll,
         scrollDirection: Axis.horizontal,
         itemExtent: _anchoPestana,
         itemCount: widget.notas.length,
+        buildDefaultDragHandles: false,
+        onReorderItem: (desde, hasta) => widget.alMover?.call(desde, hasta),
+        // Con el dedo no hay puntero suelto que vigilar.
+        onReorderStart: tactil ? null : _alLevantar,
+        onReorderEnd: tactil ? null : _alSoltar,
+        // En el aire, la pestaña no enseña la etiqueta de su título: taparía
+        // el sitio donde se va a soltar.
+        proxyDecorator: (pestana, _, _) => TooltipVisibility(
+          visible: false,
+          child: Material(
+            elevation: 3,
+            color: tema.colorScheme.surface,
+            child: pestana,
+          ),
+        ),
         itemBuilder: (context, indice) {
           final nota = widget.notas[indice];
           final seleccionada = widget.seleccionada == nota.id;
-          return Semantics(
+          final pestana = Semantics(
             selected: seleccionada,
             child: Container(
               key: ValueKey('pestana-${nota.id}'),
@@ -120,6 +181,11 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
                       Expanded(
                         child: Tooltip(
                           message: nota.titulo,
+                          // Con el dedo, la pulsación larga es para mover la
+                          // pestaña: la etiqueta se la quitaría.
+                          triggerMode: tactil && movibles
+                              ? TooltipTriggerMode.manual
+                              : null,
                           child: Text(
                             nota.titulo,
                             overflow: TextOverflow.ellipsis,
@@ -152,6 +218,21 @@ class _EstadoPestanasNotas extends State<PestanasNotas> {
               ),
             ),
           );
+          final clave = ValueKey('orden-${nota.id}');
+          if (!movibles) {
+            return KeyedSubtree(key: clave, child: pestana);
+          }
+          return tactil
+              ? ReorderableDelayedDragStartListener(
+                  key: clave,
+                  index: indice,
+                  child: pestana,
+                )
+              : ReorderableDragStartListener(
+                  key: clave,
+                  index: indice,
+                  child: pestana,
+                );
         },
       );
       final anchoLista = (widget.notas.length * _anchoPestana).clamp(

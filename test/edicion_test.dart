@@ -307,4 +307,156 @@ void main() {
     expect(find.byKey(const Key('reemplazar-en-nota')), findsOneWidget);
     expect(probador.takeException(), isNull);
   });
+
+  group('Pegar una dirección', () {
+    const enlazador = EnlazadorPegado();
+
+    /// Lo que deja el campo al sustituir la selección por [pegado].
+    TextEditingValue pegar(TextEditingValue antes, String pegado) {
+      final seleccion = antes.selection;
+      return enlazador.formatEditUpdate(
+        antes,
+        TextEditingValue(
+          text: antes.text.replaceRange(seleccion.start, seleccion.end, pegado),
+          selection: TextSelection.collapsed(
+            offset: seleccion.start + pegado.length,
+          ),
+        ),
+      );
+    }
+
+    test('sobre un texto seleccionado lo convierte en enlace', () {
+      final enlazado = pegar(
+        seleccionar('Lee la guía hoy', 7, 11),
+        'https://ejemplo.org/guia',
+      );
+      expect(enlazado.text, 'Lee la [guía](https://ejemplo.org/guia) hoy');
+      // El cursor queda tras el enlace, listo para seguir escribiendo.
+      expect(enlazado.selection, const TextSelection.collapsed(offset: 39));
+      expect(enlazado.text.substring(39), ' hoy');
+
+      // Da igual hacia dónde se seleccionó y qué espacios traiga lo copiado.
+      final alReves = pegar(
+        const TextEditingValue(
+          text: 'Escribe a soporte',
+          selection: TextSelection(baseOffset: 17, extentOffset: 10),
+        ),
+        ' mailto:ayuda@ejemplo.org\n',
+      );
+      expect(alReves.text, 'Escribe a [soporte](mailto:ayuda@ejemplo.org)');
+    });
+
+    test('protege los paréntesis de la dirección', () {
+      expect(
+        pegar(
+          seleccionar('El gato', 3),
+          'https://es.wikipedia.org/wiki/Gato_(animal)',
+        ).text,
+        'El [gato](https://es.wikipedia.org/wiki/Gato_%28animal%29)',
+      );
+    });
+
+    test('en los demás casos pega lo de siempre', () {
+      void igual(TextEditingValue antes, String pegado, String esperado) =>
+          expect(pegar(antes, pegado).text, esperado);
+
+      // Sin selección, la dirección entra tal cual.
+      igual(
+        seleccionar('Mira ', 5, 5),
+        'https://ejemplo.org',
+        'Mira https://ejemplo.org',
+      );
+      // Lo pegado no es una dirección, o trae algo más.
+      igual(seleccionar('Lee la guía', 7), 'manual', 'Lee la manual');
+      igual(
+        seleccionar('Lee la guía', 7),
+        'https://ejemplo.org y más',
+        'Lee la https://ejemplo.org y más',
+      );
+      igual(
+        seleccionar('Lee la guía', 7),
+        'ftp://ejemplo.org',
+        'Lee la ftp://ejemplo.org',
+      );
+      // Una dirección sobre otra la sustituye.
+      igual(
+        seleccionar('[guía](https://viejo.org)', 7, 24),
+        'https://nuevo.org',
+        '[guía](https://nuevo.org)',
+      );
+      // Varias líneas o unos corchetes no caben en el texto de un enlace.
+      igual(
+        seleccionar('Uno\nDos'),
+        'https://ejemplo.org',
+        'https://ejemplo.org',
+      );
+      igual(
+        seleccionar('Ver [[Otra nota]] aquí', 4, 17),
+        'https://ejemplo.org',
+        'Ver https://ejemplo.org aquí',
+      );
+      // Unos espacios seleccionados no son un texto que enlazar.
+      igual(
+        seleccionar('a   b', 1, 4),
+        'https://ejemplo.org',
+        'ahttps://ejemplo.orgb',
+      );
+    });
+
+    test('no se mete mientras el teclado compone una palabra', () {
+      final antes = seleccionar('Lee la guía', 7);
+      const componiendo = TextEditingValue(
+        text: 'Lee la https://ejemplo.org',
+        selection: TextSelection.collapsed(offset: 26),
+        composing: TextRange(start: 7, end: 26),
+      );
+      expect(enlazador.formatEditUpdate(antes, componiendo), componiendo);
+    });
+
+    testWidgets('Ctrl+V sobre una palabra del editor la enlaza y se deshace', (
+      probador,
+    ) async {
+      final controlador = await preparar(probador);
+      probador.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (llamada) async => switch (llamada.method) {
+          'Clipboard.getData' => {'text': 'https://ejemplo.org/idea'},
+          'Clipboard.hasStrings' => {'value': true},
+          _ => null,
+        },
+      );
+      addTearDown(
+        () => probador.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final editor = find.byKey(const Key('markdown-editor'));
+      await probador.tap(editor);
+      await probador.pumpAndSettle();
+      final texto = probador.widget<TextField>(editor).controller!;
+      texto.selection = const TextSelection(baseOffset: 5, extentOffset: 9);
+      await probador.pumpAndSettle();
+      await atajo(probador, LogicalKeyboardKey.keyV);
+      expect(
+        controlador.notaPorId('primera')!.contenido,
+        'Idea [idea](https://ejemplo.org/idea) IDEA',
+      );
+      expect(texto.selection, const TextSelection.collapsed(offset: 37));
+
+      // Sin nada seleccionado, la misma dirección se pega sin más.
+      await atajo(probador, LogicalKeyboardKey.keyV);
+      expect(
+        controlador.notaPorId('primera')!.contenido,
+        'Idea [idea](https://ejemplo.org/idea)https://ejemplo.org/idea IDEA',
+      );
+      await probador.pump(const Duration(milliseconds: 600));
+      await probador.tap(find.byTooltip('Deshacer'));
+      await probador.pumpAndSettle();
+      await probador.tap(find.byTooltip('Deshacer'));
+      await probador.pumpAndSettle();
+      expect(controlador.notaPorId('primera')!.contenido, 'Idea idea IDEA');
+      expect(probador.takeException(), isNull);
+    });
+  });
 }

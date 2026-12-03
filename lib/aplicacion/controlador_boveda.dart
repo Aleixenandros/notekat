@@ -181,6 +181,45 @@ class ControladorBoveda extends ChangeNotifier {
 
   bool get numerosLinea => _preferencias['numeros_linea'] as bool? ?? false;
 
+  /// Tamaños del texto de las notas, en tanto por ciento del normal.
+  static const tamanosTexto = [80, 90, 100, 110, 125, 140, 160];
+
+  /// Cuánto se amplía el texto de las notas, al leer y al escribir.
+  int get tamanoTexto {
+    final guardado = _preferencias['texto_tamano'];
+    return guardado is int && tamanosTexto.contains(guardado) ? guardado : 100;
+  }
+
+  /// Sube o baja un escalón el tamaño del texto; no pasa de los extremos.
+  void cambiarTamanoTexto(int pasos) {
+    final indice = (tamanosTexto.indexOf(tamanoTexto) + pasos).clamp(
+      0,
+      tamanosTexto.length - 1,
+    );
+    configurar('texto_tamano', tamanosTexto[indice]);
+  }
+
+  /// Anchos de línea, en puntos con el texto a su tamaño normal. El último no
+  /// limita: la línea ocupa la ventana.
+  static const anchosTexto = {
+    'estrecho': 580.0,
+    'normal': 720.0,
+    'ancho': 920.0,
+    'completo': double.infinity,
+  };
+
+  String get anchoTexto {
+    final guardado = _preferencias['texto_ancho'];
+    return anchosTexto.containsKey(guardado) ? guardado as String : 'normal';
+  }
+
+  /// La línea crece con la letra: se mide en caracteres, no en puntos.
+  double get medidaTexto => anchosTexto[anchoTexto]! * tamanoTexto / 100;
+
+  /// Al escribir, letra de ancho fijo (de fábrica) o la misma de la lectura.
+  bool get editorProporcional =>
+      _preferencias['texto_editor'] == 'proporcional';
+
   /// Notas tras `[[` y etiquetas tras `#` mientras se escribe.
   bool get sugerenciasEditor =>
       _preferencias['sugerencias_editor'] as bool? ?? true;
@@ -1388,6 +1427,20 @@ class ControladorBoveda extends ChangeNotifier {
     _idSeleccionada = id;
     if (!_idsAbiertas.contains(id)) _idsAbiertas.add(id);
     mapaVisible = false;
+    _cambio();
+  }
+
+  /// Lleva una pestaña a otra posición de la fila. Las posiciones son las de
+  /// [notasAbiertas].
+  void moverPestana(int desde, int hasta) {
+    final abiertas = notasAbiertas.map((nota) => nota.id).toList();
+    if (desde < 0 || desde >= abiertas.length) return;
+    final destino = hasta.clamp(0, abiertas.length - 1);
+    if (destino == desde) return;
+    abiertas.insert(destino, abiertas.removeAt(desde));
+    _idsAbiertas
+      ..clear()
+      ..addAll(abiertas);
     _cambio();
   }
 

@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## [0.8.0] — 2026-12-03
+
+- **Compartir**: botón nuevo en la cabecera de la nota, con la misma opción en el menú de cada nota y en la paleta de comandos. En Android, iOS, macOS y Windows abre la hoja de compartir del sistema con el texto de la nota o con un archivo Markdown, HTML, PDF u ODS; los archivos los genera el plugin de exportación. En Linux, que no tiene hoja de compartir, copia el texto o lo abre en un mensaje de correo. En la web depende del navegador.
+- El texto compartido lleva el título de la nota y el nombre de sus adjuntos. Un archivo compartido incluye los adjuntos en un ZIP, igual que al exportar.
+- **Texto de las notas a tu medida**: en **Opciones → Apariencia** se eligen el tamaño de la letra, del 80 % al 160 %, el ancho de la línea (estrecho, normal, ancho o completo) y la letra con la que se escribe, de ancho fijo o proporcional. Vale para leer y para escribir; el resto de la aplicación no cambia. La paleta de comandos tiene **Texto más grande**, **Texto más pequeño** y **Tamaño de texto normal**.
+- Pegar una dirección web sobre un texto seleccionado lo convierte en enlace: `[texto](dirección)`.
+- Las pestañas se cambian de sitio arrastrándolas; con el dedo, tras mantenerlas pulsadas.
+- El editor de traducciones rechaza la que añade un marcador `{…}` que el texto original no tiene: se habría visto tal cual en pantalla. Una traducción guardada así vuelve al texto original.
+- El aviso «Escribe un título.» del calendario ya se traduce.
+- En alemán, la vista dividida se llama ahora «Geteilt»: «Teilen» queda para compartir.
+
 ## [0.7.0] — 2026-12-02
 
 - **Módulos importables**: un plugin importado puede añadir módulos a la barra lateral (en el móvil, al menú **Módulos**). Cada uno reúne las notas de una etiqueta o de una carpeta del espacio activo y crea las nuevas en su carpeta y con su plantilla: Recetas, Lecturas, Clientes… Siguen sin ejecutar código: el paquete solo describe el módulo.

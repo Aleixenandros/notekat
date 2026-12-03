@@ -540,6 +540,134 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     ]);
   }
 
+  /// Tamaño, ancho de línea y letra del texto de las notas. No toca el resto
+  /// de la interfaz, que sigue el tamaño que pida el sistema.
+  List<Widget> _textoNotas() {
+    final c = widget.controlador;
+    const tamanos = ControladorBoveda.tamanosTexto;
+    final tamano = c.tamanoTexto;
+    final tenue = TemaAplicacion.tenue(context);
+    return [
+      Row(
+        children: [
+          Icon(Icons.text_fields, size: 14, color: tenue),
+          Expanded(
+            child: Slider(
+              key: const Key('texto-tamano'),
+              min: 0,
+              max: tamanos.length - 1,
+              divisions: tamanos.length - 1,
+              value: tamanos.indexOf(tamano).toDouble(),
+              label: '$tamano %',
+              semanticFormatterCallback: (valor) =>
+                  '${tamanos[valor.round()]} %',
+              onChanged: (valor) =>
+                  c.configurar('texto_tamano', tamanos[valor.round()]),
+            ),
+          ),
+          Icon(Icons.text_fields, size: 22, color: tenue),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 52,
+            child: Text(
+              '$tamano %',
+              key: const Key('texto-tamano-valor'),
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 13,
+                fontFeatures: TemaAplicacion.cifrasTabulares,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border.all(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          t('Así se verá el texto de tus notas.'),
+          key: const Key('texto-muestra'),
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(100) / 100 * tamano / 100,
+          ),
+          style: const TextStyle(fontSize: 16, height: 1.7),
+        ),
+      ),
+      const SizedBox(height: 22),
+      Text(t('Ancho de la línea'), style: _explicacion),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (clave, icono, nombre) in const [
+            ('estrecho', Icons.crop_portrait_outlined, 'Estrecho'),
+            ('normal', Icons.width_normal_outlined, 'Normal'),
+            ('ancho', Icons.width_wide_outlined, 'Ancho'),
+            ('completo', Icons.width_full_outlined, 'Completo'),
+          ])
+            _opcion(
+              key: ValueKey('texto-ancho-$clave'),
+              nombre: nombre,
+              elegida: c.anchoTexto == clave,
+              alElegir: () => c.configurar('texto_ancho', clave),
+              muestra: Icon(
+                icono,
+                size: 18,
+                color: c.anchoTexto == clave
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 22),
+      Text(t('Letra al escribir'), style: _explicacion),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (proporcional, icono, nombre) in const [
+            (false, Icons.code, 'Ancho fijo'),
+            (true, Icons.notes, 'Proporcional'),
+          ])
+            _opcion(
+              key: ValueKey(
+                'texto-editor-${proporcional ? 'proporcional' : 'fijo'}',
+              ),
+              nombre: nombre,
+              elegida: c.editorProporcional == proporcional,
+              alElegir: () => c.configurar(
+                'texto_editor',
+                proporcional ? 'proporcional' : 'fijo',
+              ),
+              muestra: Icon(
+                icono,
+                size: 18,
+                color: c.editorProporcional == proporcional
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Text(
+        t(
+          'El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.',
+        ),
+        style: _explicacion,
+      ),
+    ];
+  }
+
   Widget _apariencia() {
     final c = widget.controlador;
     return _pagina([
@@ -623,6 +751,9 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         style: _explicacion,
       ),
+      const SizedBox(height: 28),
+      _apartado('Texto de las notas'),
+      ..._textoNotas(),
       const SizedBox(height: 28),
       _apartado('Editor'),
       SwitchListTile(

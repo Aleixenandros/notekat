@@ -1,0 +1,307 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:notekat/aplicacion/controlador_boveda.dart';
+import 'package:notekat/aplicacion_notekat.dart';
+import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/pestanas_notas.dart';
+import 'package:notekat/interfaz/ventana_escritorio.dart';
+
+import 'soporte/repositorio_memoria.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => GestorIdiomas.instancia.cargar());
+
+  const titulos = {'a': 'Alfa', 'b': 'Beta', 'c': 'Gamma', 'd': 'Delta'};
+
+  Future<ControladorBoveda> abrir({int cuantas = 3}) async {
+    final repositorio = RepositorioMemoria()
+      ..guardada = Boveda(
+        notas: [
+          for (final MapEntry(key: id, value: titulo) in titulos.entries)
+            Nota(
+              id: id,
+              titulo: titulo,
+              contenido: 'Texto de $titulo',
+              creadaEl: DateTime(2026),
+              modificadaEl: DateTime(2026),
+            ),
+        ],
+        idSeleccionada: 'a',
+      );
+    final c = ControladorBoveda(repositorio);
+    await c.inicializar();
+    for (final id in titulos.keys.take(cuantas)) {
+      c.seleccionarNota(id);
+    }
+    return c;
+  }
+
+  Future<ControladorBoveda> preparar(
+    WidgetTester p, {
+    Size ventana = const Size(1280, 800),
+    int cuantas = 3,
+  }) async {
+    p.view.devicePixelRatio = 1;
+    p.view.physicalSize = ventana;
+    addTearDown(p.view.reset);
+    GestorIdiomas.instancia.actual = 'es';
+    final c = await abrir(cuantas: cuantas);
+    addTearDown(c.dispose);
+    await p.pumpWidget(AplicacionNotekat(controller: c));
+    await p.pumpAndSettle();
+    return c;
+  }
+
+  List<String> orden(ControladorBoveda c) =>
+      c.notasAbiertas.map((nota) => nota.id).toList();
+
+  Finder pestana(String id) => find.byKey(ValueKey('pestana-$id'));
+
+  /// De izquierda a derecha, como se ven.
+  List<String> pintadas(WidgetTester p) =>
+      titulos.keys.where((id) => pestana(id).evaluate().isNotEmpty).toList()
+        ..sort(
+          (x, y) => p
+              .getTopLeft(pestana(x))
+              .dx
+              .compareTo(p.getTopLeft(pestana(y)).dx),
+        );
+
+  /// Arrastra la pestaña [id] hasta el centro de [sobre].
+  Future<void> arrastrar(
+    WidgetTester p,
+    String id,
+    String sobre, {
+    PointerDeviceKind con = PointerDeviceKind.mouse,
+    Duration espera = Duration.zero,
+    VoidCallback? enElAire,
+  }) async {
+    final desde = p.getCenter(pestana(id));
+    final hasta = p.getCenter(pestana(sobre));
+    final gesto = await p.startGesture(desde, kind: con);
+    if (espera > Duration.zero) await p.pump(espera);
+    const pasos = 8;
+    for (var i = 1; i <= pasos; i++) {
+      await gesto.moveTo(Offset.lerp(desde, hasta, i / pasos)!);
+      await p.pump(const Duration(milliseconds: 16));
+    }
+    // Un poco más allá del centro, para que no dependa de un punto de más.
+    await gesto.moveBy(Offset(hasta.dx > desde.dx ? 30 : -30, 0));
+    await p.pump(const Duration(milliseconds: 16));
+    enElAire?.call();
+    await gesto.up();
+    await p.pumpAndSettle();
+  }
+
+  test('Mover una pestaña conserva las demás y la nota elegida', () async {
+    final c = await abrir(cuantas: 4);
+    addTearDown(c.dispose);
+    expect(orden(c), ['a', 'b', 'c', 'd']);
+    expect(c.notaSeleccionada!.id, 'd');
+    var avisos = 0;
+    c.addListener(() => avisos++);
+
+    c.moverPestana(0, 2);
+    expect(orden(c), ['b', 'c', 'a', 'd']);
+    c.moverPestana(3, 0);
+    expect(orden(c), ['d', 'b', 'c', 'a']);
+    expect(c.notaSeleccionada!.id, 'd');
+    expect(avisos, 2);
+
+    // Un destino más allá del final es el final; lo demás no hace nada.
+    c.moverPestana(0, 99);
+    expect(orden(c), ['b', 'c', 'a', 'd']);
+    c
+      ..moverPestana(1, 1)
+      ..moverPestana(-1, 0)
+      ..moverPestana(4, 0);
+    expect(orden(c), ['b', 'c', 'a', 'd']);
+    expect(avisos, 3);
+
+    // La nota que se abra después va al final, como siempre.
+    c.cerrarPestana('c');
+    c.seleccionarNota('c');
+    expect(orden(c), ['b', 'a', 'd', 'c']);
+  });
+
+  test('Cada espacio conserva el orden de sus pestañas', () async {
+    final c = await abrir();
+    addTearDown(c.dispose);
+    final principal = c.espacioActivo;
+    c.moverPestana(2, 0);
+    expect(orden(c), ['c', 'a', 'b']);
+
+    expect(c.crearEspacio('Trabajo'), isNull);
+    final trabajo = c.espacioActivo;
+    final acta = c.crearNota(titulo: 'Acta').id;
+    final plan = c.crearNota(titulo: 'Plan').id;
+    c.moverPestana(1, 0);
+    expect(orden(c), [plan, acta]);
+
+    c.cambiarEspacio(principal);
+    expect(orden(c), ['c', 'a', 'b']);
+    c.cambiarEspacio(trabajo);
+    expect(orden(c), [plan, acta]);
+  });
+
+  testWidgets('Con el ratón, una pestaña se arrastra a otro sitio', (p) async {
+    const canal = MethodChannel('window_manager');
+    final llamadas = <String>[];
+    p.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, (
+      llamada,
+    ) async {
+      llamadas.add(llamada.method);
+      return false;
+    });
+    VentanaEscritorio.instancia.activa = true;
+    addTearDown(() {
+      VentanaEscritorio.instancia.activa = false;
+      p.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, null);
+    });
+
+    final c = await preparar(p);
+    expect(pintadas(p), ['a', 'b', 'c']);
+    await arrastrar(
+      p,
+      'a',
+      'c',
+      // Mientras se lleva, la pestaña no saca la etiqueta de su título.
+      enElAire: () => expect(
+        p
+            .widget<TooltipVisibility>(
+              find
+                  .ancestor(
+                    of: pestana('a'),
+                    matching: find.byType(TooltipVisibility),
+                  )
+                  .first,
+            )
+            .visible,
+        isFalse,
+      ),
+    );
+    expect(orden(c), ['b', 'c', 'a']);
+    expect(pintadas(p), ['b', 'c', 'a']);
+    expect(
+      find.ancestor(of: pestana('a'), matching: find.byType(TooltipVisibility)),
+      findsNothing,
+    );
+    await arrastrar(p, 'c', 'b');
+    expect(orden(c), ['c', 'b', 'a']);
+    expect(pintadas(p), ['c', 'b', 'a']);
+    // Arrastrar una pestaña no mueve la ventana ni cambia de nota.
+    expect(llamadas, isNot(contains('startDragging')));
+    expect(c.notaSeleccionada!.id, 'c');
+
+    // Sigue valiendo pulsar para elegir y el aspa para cerrar.
+    await p.tap(pestana('b'));
+    await p.pumpAndSettle();
+    expect(c.notaSeleccionada!.id, 'b');
+    await p.tap(find.byTooltip('Cerrar Alfa'));
+    await p.pumpAndSettle();
+    expect(orden(c), ['c', 'b']);
+    expect(pintadas(p), ['c', 'b']);
+    expect(p.takeException(), isNull);
+  }, variant: TargetPlatformVariant.desktop());
+
+  const tactiles = TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  });
+
+  testWidgets('Con el dedo, un gesto rápido desplaza la fila', (p) async {
+    final c = await preparar(p, ventana: const Size(390, 844), cuantas: 4);
+    // En un móvil cada pestaña ocupa la fila entera.
+    c.seleccionarNota('a');
+    await p.pumpAndSettle();
+    final fila = p
+        .widget<ReorderableListView>(find.byType(ReorderableListView))
+        .scrollController!;
+    expect(fila.offset, 0);
+    await p.drag(pestana('a'), const Offset(-150, 0));
+    await p.pumpAndSettle();
+    expect(fila.offset, greaterThan(100));
+    expect(orden(c), ['a', 'b', 'c', 'd']);
+    expect(c.notaSeleccionada!.id, 'a');
+    expect(p.takeException(), isNull);
+  }, variant: tactiles);
+
+  testWidgets('Con el dedo, la pestaña se levanta al mantenerla pulsada', (
+    p,
+  ) async {
+    final c = await preparar(p, ventana: const Size(1024, 768));
+    expect(pintadas(p), ['a', 'b', 'c']);
+    // Sin esperar, el dedo no se lleva la pestaña.
+    await arrastrar(p, 'a', 'c', con: PointerDeviceKind.touch);
+    expect(orden(c), ['a', 'b', 'c']);
+
+    await arrastrar(
+      p,
+      'a',
+      'c',
+      con: PointerDeviceKind.touch,
+      espera: kLongPressTimeout + const Duration(milliseconds: 100),
+    );
+    expect(orden(c), ['b', 'c', 'a']);
+    expect(pintadas(p), ['b', 'c', 'a']);
+    expect(p.takeException(), isNull);
+  }, variant: tactiles);
+
+  testWidgets('Un arrastre que se queda sin soltar no deja la pestaña en el '
+      'aire', (p) async {
+    final c = await preparar(p);
+    final desde = p.getCenter(pestana('a'));
+    final gesto = await p.startGesture(desde, kind: PointerDeviceKind.mouse);
+    for (var i = 1; i <= 6; i++) {
+      await gesto.moveBy(const Offset(40, 0));
+      await p.pump(const Duration(milliseconds: 16));
+    }
+    // La pestaña va en el aire, sobre las demás.
+    expect(pestana('a'), findsOneWidget);
+    expect(p.getCenter(pestana('a')).dx, greaterThan(desde.dx + 150));
+
+    // En la web, si el navegador pierde el ratón, el final del arrastre no
+    // llega nunca: lo siguiente que se ve es el puntero moviéndose suelto.
+    p.binding.handlePointerEvent(
+      const PointerHoverEvent(
+        kind: PointerDeviceKind.mouse,
+        position: Offset(900, 300),
+      ),
+    );
+    await p.pumpAndSettle();
+    expect(orden(c), ['a', 'b', 'c']);
+    expect(pintadas(p), ['a', 'b', 'c']);
+    expect(pestana('a'), findsOneWidget);
+    expect(p.getCenter(pestana('a')), desde);
+    await gesto.up();
+    await p.pumpAndSettle();
+
+    // Y se puede volver a arrastrar con normalidad.
+    await arrastrar(p, 'a', 'b');
+    expect(orden(c), ['b', 'a', 'c']);
+    expect(pintadas(p), ['b', 'a', 'c']);
+    expect(p.takeException(), isNull);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('Con una sola pestaña no hay nada que arrastrar', (p) async {
+    final c = await preparar(p, cuantas: 1);
+    expect(find.byType(ReorderableDragStartListener), findsNothing);
+    final gesto = await p.startGesture(
+      p.getCenter(pestana('a')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesto.moveBy(const Offset(120, 0));
+    await p.pump();
+    await gesto.up();
+    await p.pumpAndSettle();
+    expect(orden(c), ['a']);
+    expect(find.byType(PestanasNotas), findsOneWidget);
+    expect(p.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+}

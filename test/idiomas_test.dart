@@ -67,4 +67,59 @@ void main() {
     expect(textos['Exportar a…'], 'Export to…');
     expect(() => gestor.validar(anterior, 'en'), throwsFormatException);
   });
+
+  test('Una traducción no puede perder ni inventar marcadores', () {
+    final gestor = GestorIdiomas.instancia;
+    String catalogo(String texto) =>
+        '<idioma codigo="en"><texto clave="{cantidad} palabras">$texto</texto>'
+        '</idioma>';
+    Map<String, String> validar(String texto) =>
+        gestor.validar(catalogo(texto), 'en', exigirTodasLasClaves: false);
+
+    expect(validar('{cantidad} words'), {
+      '{cantidad} palabras': '{cantidad} words',
+    });
+    expect(
+      () => validar('many words'),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'mensaje',
+          'Faltan marcadores de sustitución en: {cantidad} palabras',
+        ),
+      ),
+    );
+    // Antes pasaba: «{count}» no se sustituye nunca y se vería tal cual.
+    expect(
+      () => validar('{cantidad} of {count} words'),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'mensaje',
+          'Sobran marcadores de sustitución ({count}) en: {cantidad} palabras',
+        ),
+      ),
+    );
+    // Las llaves que no forman un marcador siguen siendo texto corriente.
+    expect(validar('{cantidad} words { }'), isNotEmpty);
+  });
+
+  test('Un catálogo guardado con marcadores de más no impide arrancar', () {
+    final gestor = GestorIdiomas.instancia;
+    const guardado =
+        '<idioma codigo="en">'
+        '<texto clave="Nueva nota">My note</texto>'
+        '<texto clave="{cantidad} palabras">{cantidad} of {count} words</texto>'
+        '</idioma>';
+    expect(
+      () => gestor.validar(guardado, 'en', exigirTodasLasClaves: false),
+      throwsFormatException,
+    );
+    final textos = gestor.validar(
+      gestor.completarCatalogo('en', guardado),
+      'en',
+    );
+    expect(textos['Nueva nota'], 'My note');
+    expect(textos['{cantidad} palabras'], '{cantidad} words');
+  });
 }

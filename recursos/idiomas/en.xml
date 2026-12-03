@@ -237,6 +237,7 @@ Alt + ↑ / Alt + ↓: move the line
 Tab / Shift + Tab: increase / decrease indent
 Lists and quotes apply to all selected lines.
 Typing [[ or # suggests notes and tags. Pick with the arrow keys and insert with Enter or Tab.
+Paste a web address over selected text to turn it into a link.
 While reading, double-click text marked as code to copy it.
 Sort or duplicate notes from the list. Add the new humorous samples in Settings.
 
@@ -816,4 +817,31 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Todavía no hay notas en este módulo.">There are no notes in this module yet.</texto>
   <texto clave="Título del módulo">Module title</texto>
   <texto clave="Un módulo necesita una etiqueta o una carpeta.">A module needs a tag or a folder.</texto>
+  <texto clave="Archivo {formato}">{formato} file</texto>
+  <texto clave="Compartir">Share</texto>
+  <texto clave="Compartir el texto de la nota">Share the note’s text</texto>
+  <texto clave="Compartir la nota como archivo {formato}">Share the note as a {formato} file</texto>
+  <texto clave="Copiar el texto">Copy text</texto>
+  <texto clave="Copiar el texto de la nota">Copy the note’s text</texto>
+  <texto clave="Enviar la nota por correo">Send the note by email</texto>
+  <texto clave="Enviar por correo">Send by email</texto>
+  <texto clave="La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.">The note is too long to open in an email: its text has been copied, paste it into the message.</texto>
+  <texto clave="No se ha podido abrir el programa de correo.">Could not open the email app.</texto>
+  <texto clave="No se ha podido compartir.">Could not share.</texto>
+  <texto clave="Texto de la nota copiado.">Note text copied.</texto>
+  <texto clave="Ancho">Wide</texto>
+  <texto clave="Ancho de la línea">Line width</texto>
+  <texto clave="Ancho fijo">Fixed width</texto>
+  <texto clave="Así se verá el texto de tus notas.">This is how the text of your notes will look.</texto>
+  <texto clave="Completo">Full</texto>
+  <texto clave="El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.">Size and width apply to both reading and writing; the rest of the app stays the same. The line is measured in letters: when the text grows, the line widens with it. With the fixed-width typeface, tables and indents stay aligned while you write.</texto>
+  <texto clave="Escribe un título.">Enter a title.</texto>
+  <texto clave="Estrecho">Narrow</texto>
+  <texto clave="Letra al escribir">Typeface while writing</texto>
+  <texto clave="Normal">Normal</texto>
+  <texto clave="Proporcional">Proportional</texto>
+  <texto clave="Tamaño de texto normal">Normal text size</texto>
+  <texto clave="Texto de las notas">Note text</texto>
+  <texto clave="Texto más grande">Larger text</texto>
+  <texto clave="Texto más pequeño">Smaller text</texto>
 </idioma>

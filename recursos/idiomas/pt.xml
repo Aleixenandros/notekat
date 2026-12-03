@@ -237,6 +237,7 @@ Alt + ↑ / Alt + ↓: mover a linha
 Tab / Shift + Tab: aumentar / diminuir o avanço
 As listas e citações aplicam-se a todas as linhas selecionadas.
 Ao escrever [[ ou # são sugeridas notas e etiquetas. Escolha com as setas e insira com Enter ou Tab.
+Cole um endereço web sobre um texto selecionado para o transformar numa ligação.
 Na leitura, um duplo clique sobre um texto marcado como código copia-o.
 Ordene ou duplique notas na lista. Adicione os novos exemplos com humor em Opções.
 
@@ -816,4 +817,31 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Todavía no hay notas en este módulo.">Ainda não há notas neste módulo.</texto>
   <texto clave="Título del módulo">Título do módulo</texto>
   <texto clave="Un módulo necesita una etiqueta o una carpeta.">Um módulo precisa de uma etiqueta ou de uma pasta.</texto>
+  <texto clave="Archivo {formato}">Ficheiro {formato}</texto>
+  <texto clave="Compartir">Partilhar</texto>
+  <texto clave="Compartir el texto de la nota">Partilhar o texto da nota</texto>
+  <texto clave="Compartir la nota como archivo {formato}">Partilhar a nota como ficheiro {formato}</texto>
+  <texto clave="Copiar el texto">Copiar o texto</texto>
+  <texto clave="Copiar el texto de la nota">Copiar o texto da nota</texto>
+  <texto clave="Enviar la nota por correo">Enviar a nota por e-mail</texto>
+  <texto clave="Enviar por correo">Enviar por e-mail</texto>
+  <texto clave="La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.">A nota é demasiado longa para abrir no e-mail: o texto foi copiado, cole-o na mensagem.</texto>
+  <texto clave="No se ha podido abrir el programa de correo.">Não foi possível abrir a aplicação de e-mail.</texto>
+  <texto clave="No se ha podido compartir.">Não foi possível partilhar.</texto>
+  <texto clave="Texto de la nota copiado.">Texto da nota copiado.</texto>
+  <texto clave="Ancho">Larga</texto>
+  <texto clave="Ancho de la línea">Largura da linha</texto>
+  <texto clave="Ancho fijo">Largura fixa</texto>
+  <texto clave="Así se verá el texto de tus notas.">É assim que o texto das suas notas vai ficar.</texto>
+  <texto clave="Completo">Completa</texto>
+  <texto clave="El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.">O tamanho e a largura valem para ler e para escrever; o resto da aplicação não muda. A linha mede-se em letras: ao aumentar o texto, alarga-se com ele. Com a letra de largura fixa, as tabelas e as indentações ficam alinhadas ao escrever.</texto>
+  <texto clave="Escribe un título.">Escreva um título.</texto>
+  <texto clave="Estrecho">Estreita</texto>
+  <texto clave="Letra al escribir">Letra ao escrever</texto>
+  <texto clave="Normal">Normal</texto>
+  <texto clave="Proporcional">Proporcional</texto>
+  <texto clave="Tamaño de texto normal">Tamanho de texto normal</texto>
+  <texto clave="Texto de las notas">Texto das notas</texto>
+  <texto clave="Texto más grande">Texto maior</texto>
+  <texto clave="Texto más pequeño">Texto mais pequeno</texto>
 </idioma>

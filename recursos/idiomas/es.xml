@@ -237,6 +237,7 @@ Alt + ↑ / Alt + ↓: mover la línea
 Tab / Mayús + Tab: aumentar / reducir la sangría
 Las listas y citas se aplican a todas las líneas seleccionadas.
 Al escribir [[ o # se sugieren notas y etiquetas. Elige con las flechas e inserta con Intro o Tab.
+Pega una dirección web sobre un texto seleccionado para convertirlo en enlace.
 En la lectura, un doble clic sobre un texto marcado como código lo copia.
 Ordena o duplica notas desde el listado. En Opciones puedes añadir los nuevos ejemplos con humor.
 
@@ -816,4 +817,31 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Todavía no hay notas en este módulo.">Todavía no hay notas en este módulo.</texto>
   <texto clave="Título del módulo">Título del módulo</texto>
   <texto clave="Un módulo necesita una etiqueta o una carpeta.">Un módulo necesita una etiqueta o una carpeta.</texto>
+  <texto clave="Archivo {formato}">Archivo {formato}</texto>
+  <texto clave="Compartir">Compartir</texto>
+  <texto clave="Compartir el texto de la nota">Compartir el texto de la nota</texto>
+  <texto clave="Compartir la nota como archivo {formato}">Compartir la nota como archivo {formato}</texto>
+  <texto clave="Copiar el texto">Copiar el texto</texto>
+  <texto clave="Copiar el texto de la nota">Copiar el texto de la nota</texto>
+  <texto clave="Enviar la nota por correo">Enviar la nota por correo</texto>
+  <texto clave="Enviar por correo">Enviar por correo</texto>
+  <texto clave="La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.">La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.</texto>
+  <texto clave="No se ha podido abrir el programa de correo.">No se ha podido abrir el programa de correo.</texto>
+  <texto clave="No se ha podido compartir.">No se ha podido compartir.</texto>
+  <texto clave="Texto de la nota copiado.">Texto de la nota copiado.</texto>
+  <texto clave="Ancho">Ancho</texto>
+  <texto clave="Ancho de la línea">Ancho de la línea</texto>
+  <texto clave="Ancho fijo">Ancho fijo</texto>
+  <texto clave="Así se verá el texto de tus notas.">Así se verá el texto de tus notas.</texto>
+  <texto clave="Completo">Completo</texto>
+  <texto clave="El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.">El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.</texto>
+  <texto clave="Escribe un título.">Escribe un título.</texto>
+  <texto clave="Estrecho">Estrecho</texto>
+  <texto clave="Letra al escribir">Letra al escribir</texto>
+  <texto clave="Normal">Normal</texto>
+  <texto clave="Proporcional">Proporcional</texto>
+  <texto clave="Tamaño de texto normal">Tamaño de texto normal</texto>
+  <texto clave="Texto de las notas">Texto de las notas</texto>
+  <texto clave="Texto más grande">Texto más grande</texto>
+  <texto clave="Texto más pequeño">Texto más pequeño</texto>
 </idioma>

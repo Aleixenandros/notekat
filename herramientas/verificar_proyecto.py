@@ -25,6 +25,10 @@ etiqueta = os.environ.get('GITHUB_REF', '')
 if etiqueta.startswith('refs/tags/'):
     assert etiqueta == f'refs/tags/v{version}', 'La etiqueta no coincide con pubspec.yaml'
     assert f'## [{version}]' in Path('CAMBIOS.md').read_text(), 'Falta la versión en CAMBIOS.md'
+# Estas notas acompañan a cada versión publicada: sin su cabecera al día,
+# saldría con las novedades de otra.
+notas = Path('documentacion/notas_distribucion.md').read_text()
+assert notas.startswith(f'## Novedades de la {version}\n'), 'Las notas de distribución son de otra versión'
 assert '/memoria/' in Path('.gitignore').read_text()
 rastreados = subprocess.check_output(['git', 'ls-files', '--', 'memoria'], text=True)
 assert not rastreados.strip(), 'memoria/ contiene archivos versionados'

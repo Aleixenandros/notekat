@@ -1,6 +1,6 @@
 # Política de privacidad de Notekat
 
-Última actualización: 1 de diciembre de 2026.
+Última actualización: 3 de diciembre de 2026.
 
 Notekat es una aplicación de notas que funciona en tu dispositivo. Esta política explica qué datos maneja y adónde se envían.
 
@@ -25,6 +25,10 @@ Notekat solo se conecta a internet en estos casos:
 - **Versión web.** La página y la aplicación web están alojadas en GitHub Pages; GitHub recibe las visitas, incluida la dirección IP, según su propia política de privacidad. Tus notas no se envían a GitHub.
 - **Comprobar actualizaciones.** Al pulsar «Comprobar actualizaciones», la aplicación consulta la última versión publicada en GitHub (api.github.com). No se envía ningún dato de tus notas; GitHub recibe la petición como cualquier visita web.
 - **Contenido que tú enlazas.** Si una nota contiene una imagen o un enlace a una dirección web, al mostrarla o abrirla se contacta con ese servidor.
+
+## Compartir una nota
+
+Al pulsar **Compartir**, Notekat entrega el texto de la nota, o el archivo que elijas, a la aplicación que selecciones en la hoja de compartir del sistema o a tu programa de correo. Notekat no lo envía a ningún otro sitio: lo que esa aplicación haga con la nota se rige por sus propias condiciones.
 
 ## Permisos
 

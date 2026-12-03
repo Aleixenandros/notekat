@@ -2,7 +2,7 @@ name: notekat
 description: "Un espacio local para tus notas Markdown y tus ideas conectadas."
 publish_to: 'none'
 
-version: 0.7.0+18
+version: 0.8.0+19
 
 environment:
   sdk: ^3.14.0
@@ -37,6 +37,7 @@ dependencies:
   google_sign_in: ^7.2.0
   flutter_secure_storage: ^11.2.0
   desktop_drop: ^0.8.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

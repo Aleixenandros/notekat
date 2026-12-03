@@ -237,6 +237,7 @@ Alt + ↑ / Alt + ↓ : déplacer la ligne
 Tab / Maj + Tab : augmenter / diminuer le retrait
 Les listes et citations s’appliquent à toutes les lignes sélectionnées.
 Saisir [[ ou # propose des notes et des étiquettes. Choisissez avec les flèches et insérez avec Entrée ou Tab.
+Collez une adresse web sur un texte sélectionné pour en faire un lien.
 En lecture, un double-clic sur un texte marqué comme code le copie.
 Triez ou dupliquez les notes depuis la liste. Ajoutez les nouveaux exemples humoristiques dans Options.
 
@@ -816,4 +817,31 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Todavía no hay notas en este módulo.">Il n’y a pas encore de notes dans ce module.</texto>
   <texto clave="Título del módulo">Titre du module</texto>
   <texto clave="Un módulo necesita una etiqueta o una carpeta.">Un module a besoin d’une étiquette ou d’un dossier.</texto>
+  <texto clave="Archivo {formato}">Fichier {formato}</texto>
+  <texto clave="Compartir">Partager</texto>
+  <texto clave="Compartir el texto de la nota">Partager le texte de la note</texto>
+  <texto clave="Compartir la nota como archivo {formato}">Partager la note en fichier {formato}</texto>
+  <texto clave="Copiar el texto">Copier le texte</texto>
+  <texto clave="Copiar el texto de la nota">Copier le texte de la note</texto>
+  <texto clave="Enviar la nota por correo">Envoyer la note par e-mail</texto>
+  <texto clave="Enviar por correo">Envoyer par e-mail</texto>
+  <texto clave="La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.">La note est trop longue pour s’ouvrir dans un e-mail : son texte est copié, collez-le dans le message.</texto>
+  <texto clave="No se ha podido abrir el programa de correo.">Impossible d’ouvrir l’application de messagerie.</texto>
+  <texto clave="No se ha podido compartir.">Impossible de partager.</texto>
+  <texto clave="Texto de la nota copiado.">Texte de la note copié.</texto>
+  <texto clave="Ancho">Large</texto>
+  <texto clave="Ancho de la línea">Largeur de la ligne</texto>
+  <texto clave="Ancho fijo">Chasse fixe</texto>
+  <texto clave="Así se verá el texto de tus notas.">Voici à quoi ressemblera le texte de vos notes.</texto>
+  <texto clave="Completo">Complète</texto>
+  <texto clave="El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.">La taille et la largeur valent pour lire comme pour écrire ; le reste de l’application ne change pas. La ligne se mesure en lettres : quand le texte grandit, elle s’élargit avec lui. Avec la police à chasse fixe, les tableaux et les retraits restent alignés pendant que vous écrivez.</texto>
+  <texto clave="Escribe un título.">Saisissez un titre.</texto>
+  <texto clave="Estrecho">Étroite</texto>
+  <texto clave="Letra al escribir">Police pour écrire</texto>
+  <texto clave="Normal">Normale</texto>
+  <texto clave="Proporcional">Proportionnelle</texto>
+  <texto clave="Tamaño de texto normal">Taille de texte normale</texto>
+  <texto clave="Texto de las notas">Texte des notes</texto>
+  <texto clave="Texto más grande">Texte plus grand</texto>
+  <texto clave="Texto más pequeño">Texte plus petit</texto>
 </idioma>

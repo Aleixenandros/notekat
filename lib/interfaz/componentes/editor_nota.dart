@@ -48,12 +48,16 @@ class EditorNota extends StatefulWidget {
     required this.controller,
     required this.alRenombrar,
     required this.acciones,
+    this.compartir,
   });
   final bool sinDistracciones;
   final Nota nota;
   final ControladorBoveda controller;
   final VoidCallback alRenombrar;
   final List<Widget> acciones;
+
+  /// Botón de compartir de la cabecera, si la nota se puede compartir.
+  final Widget? compartir;
 
   @override
   State<EditorNota> createState() => EstadoEditorNota();
@@ -1152,6 +1156,7 @@ class EstadoEditorNota extends State<EditorNota> {
                             child: const Icon(Icons.attach_file, size: 18),
                           ),
                         ),
+                        ?widget.compartir,
                         SizedBox(width: 5),
                         MenuContextual(
                           descripcion: t('Opciones de la nota'),
@@ -1595,18 +1600,46 @@ class EstadoEditorNota extends State<EditorNota> {
     color: TemaAplicacion.tenue(context),
   );
 
-  /// Ancho máximo del texto: la línea no crece con la ventana.
-  static const _medida = 720.0;
+  /// Ancho máximo del texto: la línea no crece con la ventana, salvo que así
+  /// se elija en las opciones.
+  double get _medida => widget.controller.medidaTexto;
 
-  static const _estiloEdicion = TextStyle(
-    fontFamily: 'JetBrainsMono',
-    fontSize: 13.5,
-    height: 1.75,
-    letterSpacing: 0,
-  );
+  /// La letra de ancho fijo alinea tablas y sangrías; la proporcional es la
+  /// de la lectura, algo mayor para que ocupe lo mismo.
+  TextStyle get _estiloEdicion => widget.controller.editorProporcional
+      ? const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          height: 1.7,
+          letterSpacing: 0,
+        )
+      : const TextStyle(
+          fontFamily: 'JetBrainsMono',
+          fontSize: 13.5,
+          height: 1.75,
+          letterSpacing: 0,
+        );
+
+  /// El texto de la nota se amplía aparte del resto de la interfaz, sobre lo
+  /// que ya pida el sistema.
+  Widget _conTamano(BuildContext context, Widget texto) {
+    final tamano = widget.controller.tamanoTexto;
+    if (tamano == 100) return texto;
+    final medios = MediaQuery.of(context);
+    return MediaQuery(
+      data: medios.copyWith(
+        textScaler: TextScaler.linear(
+          medios.textScaler.scale(100) / 100 * tamano / 100,
+        ),
+      ),
+      child: texto,
+    );
+  }
 
   /// El campo conserva su estado al mostrar u ocultar los números.
-  Widget _conNumeros(Widget campo) => Stack(
+  /// [context] es el de dentro del texto ampliado: de él sale el ancho que
+  /// necesitan los números.
+  Widget _conNumeros(BuildContext context, Widget campo) => Stack(
     children: [
       Padding(
         padding: EdgeInsetsDirectional.only(
@@ -1645,7 +1678,7 @@ class EstadoEditorNota extends State<EditorNota> {
     _texto.esquema = EsquemaEditor.valido(
       widget.controller.preferencias['colores_editor'],
     );
-    return _edicion(context, estrecho);
+    return _conTamano(context, _edicion(context, estrecho));
   }
 
   Widget _edicion(BuildContext context, bool estrecho) => LayoutBuilder(
@@ -1660,7 +1693,7 @@ class EstadoEditorNota extends State<EditorNota> {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _medida),
+          constraints: BoxConstraints(maxWidth: _medida),
           child: Column(
             children: [
               _titulo(context),
@@ -1727,6 +1760,7 @@ class EstadoEditorNota extends State<EditorNota> {
                       ),
                     },
                     child: _conNumeros(
+                      context,
                       OverlayPortal(
                         controller: _capaSugerencias,
                         overlayChildBuilder: _listaSugerencias,
@@ -1739,12 +1773,16 @@ class EstadoEditorNota extends State<EditorNota> {
                           // Ocupa lo que se ve para poder pulsar en cualquier parte.
                           minLines:
                               ((limites.maxHeight - 130) /
-                                      (_estiloEdicion.fontSize! *
+                                      (MediaQuery.textScalerOf(context)
+                                              .scale(_estiloEdicion.fontSize!) *
                                           _estiloEdicion.height!))
                                   .floor()
                                   .clamp(1, 200),
                           maxLines: null,
-                          inputFormatters: const [ContinuadorListas()],
+                          inputFormatters: const [
+                            ContinuadorListas(),
+                            EnlazadorPegado(),
+                          ],
                           textAlignVertical: TextAlignVertical.top,
                           keyboardType: TextInputType.multiline,
                           autocorrect: false,
@@ -1781,6 +1819,12 @@ class EstadoEditorNota extends State<EditorNota> {
   );
 
   Widget _vistaPrevia(
+    BuildContext context,
+    bool compacto, {
+    bool dividida = false,
+  }) => _conTamano(context, _lectura(context, compacto, dividida: dividida));
+
+  Widget _lectura(
     BuildContext context,
     bool compacto, {
     bool dividida = false,

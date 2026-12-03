@@ -39,7 +39,7 @@
   <texto clave="Descartar">Verwerfen</texto>
   <texto clave="Deshacer">Rückgängig</texto>
   <texto clave="Detalles de la nota">Notizdetails</texto>
-  <texto clave="Dividir">Teilen</texto>
+  <texto clave="Dividir">Geteilt</texto>
   <texto clave="EN ESTA NOTA">IN DIESER NOTIZ</texto>
   <texto clave="ENLACES ENTRANTES">RÜCKVERWEISE</texto>
   <texto clave="ETIQUETAS">SCHLAGWÖRTER</texto>
@@ -237,6 +237,7 @@ Alt + ↑ / Alt + ↓: Zeile verschieben
 Tab / Umschalt + Tab: Einzug vergrößern / verkleinern
 Listen und Zitate gelten für alle ausgewählten Zeilen.
 Beim Tippen von [[ oder # werden Notizen und Schlagwörter vorgeschlagen. Wähle mit den Pfeiltasten und füge mit Enter oder Tab ein.
+Füge eine Webadresse über markiertem Text ein, um daraus einen Link zu machen.
 Beim Lesen kopiert ein Doppelklick als Code markierten Text.
 Sortiere oder dupliziere Notizen in der Liste. Füge die neuen humorvollen Beispiele in den Einstellungen hinzu.
 
@@ -816,4 +817,31 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Todavía no hay notas en este módulo.">In diesem Modul gibt es noch keine Notizen.</texto>
   <texto clave="Título del módulo">Titel des Moduls</texto>
   <texto clave="Un módulo necesita una etiqueta o una carpeta.">Ein Modul braucht ein Schlagwort oder einen Ordner.</texto>
+  <texto clave="Archivo {formato}">{formato}-Datei</texto>
+  <texto clave="Compartir">Teilen</texto>
+  <texto clave="Compartir el texto de la nota">Text der Notiz teilen</texto>
+  <texto clave="Compartir la nota como archivo {formato}">Notiz als {formato}-Datei teilen</texto>
+  <texto clave="Copiar el texto">Text kopieren</texto>
+  <texto clave="Copiar el texto de la nota">Text der Notiz kopieren</texto>
+  <texto clave="Enviar la nota por correo">Notiz per E-Mail senden</texto>
+  <texto clave="Enviar por correo">Per E-Mail senden</texto>
+  <texto clave="La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.">Die Notiz ist zu lang, um sie in einer E-Mail zu öffnen: Ihr Text wurde kopiert, füge ihn in die Nachricht ein.</texto>
+  <texto clave="No se ha podido abrir el programa de correo.">Das E-Mail-Programm konnte nicht geöffnet werden.</texto>
+  <texto clave="No se ha podido compartir.">Teilen nicht möglich.</texto>
+  <texto clave="Texto de la nota copiado.">Text der Notiz kopiert.</texto>
+  <texto clave="Ancho">Breit</texto>
+  <texto clave="Ancho de la línea">Zeilenbreite</texto>
+  <texto clave="Ancho fijo">Feste Breite</texto>
+  <texto clave="Así se verá el texto de tus notas.">So sieht der Text deiner Notizen aus.</texto>
+  <texto clave="Completo">Voll</texto>
+  <texto clave="El tamaño y el ancho valen para leer y para escribir; el resto de la aplicación no cambia. La línea se mide en letras: al agrandar el texto, se ensancha con él. Con la letra de ancho fijo, las tablas y las sangrías quedan alineadas al escribir.">Größe und Breite gelten beim Lesen und beim Schreiben; der Rest der App bleibt unverändert. Die Zeile wird in Buchstaben gemessen: Wird der Text größer, wird sie mit ihm breiter. Mit der Schrift fester Breite bleiben Tabellen und Einzüge beim Schreiben ausgerichtet.</texto>
+  <texto clave="Escribe un título.">Gib einen Titel ein.</texto>
+  <texto clave="Estrecho">Schmal</texto>
+  <texto clave="Letra al escribir">Schrift beim Schreiben</texto>
+  <texto clave="Normal">Normal</texto>
+  <texto clave="Proporcional">Proportional</texto>
+  <texto clave="Tamaño de texto normal">Normale Textgröße</texto>
+  <texto clave="Texto de las notas">Text der Notizen</texto>
+  <texto clave="Texto más grande">Text größer</texto>
+  <texto clave="Texto más pequeño">Text kleiner</texto>
 </idioma>

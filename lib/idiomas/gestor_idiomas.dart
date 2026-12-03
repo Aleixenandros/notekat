@@ -26,10 +26,20 @@ class GestorIdiomas {
     }
   }
 
+  static final _marcador = RegExp(r'\{\w+\}');
+
+  static Set<String> _marcadores(String texto) =>
+      _marcador.allMatches(texto).map((m) => m[0]!).toSet();
+
+  /// Comprueba un catálogo y devuelve sus textos. Los marcadores `{…}` de cada
+  /// traducción han de ser los de su clave: si falta alguno, el dato no se
+  /// mostraría; si sobra, quedaría a la vista tal cual. Con [descartarSobrantes]
+  /// los textos con marcadores de más se omiten en lugar de rechazar el catálogo.
   Map<String, String> validar(
     String fuente,
     String codigo, {
     bool exigirTodasLasClaves = true,
+    bool descartarSobrantes = false,
   }) {
     if (fuente.contains('<!DOCTYPE') || fuente.contains('<!ENTITY')) {
       throw const FormatException('No se permiten entidades XML.');
@@ -50,16 +60,18 @@ class GestorIdiomas {
           'El catálogo contiene claves duplicadas o textos vacíos.',
         );
       }
-      final marcadores = RegExp(r'\{\w+\}');
-      if (marcadores
-          .allMatches(clave)
-          .map((m) => m[0])
-          .toSet()
-          .difference(
-            marcadores.allMatches(elemento.innerText).map((m) => m[0]).toSet(),
-          )
-          .isNotEmpty) {
+      final esperados = _marcadores(clave);
+      final presentes = _marcadores(elemento.innerText);
+      if (esperados.difference(presentes).isNotEmpty) {
         throw FormatException('Faltan marcadores de sustitución en: $clave');
+      }
+      final sobrantes = presentes.difference(esperados);
+      if (sobrantes.isNotEmpty) {
+        if (descartarSobrantes) continue;
+        throw FormatException(
+          'Sobran marcadores de sustitución (${sobrantes.join(', ')}) en: '
+          '$clave',
+        );
       }
       resultado[clave] = elemento.innerText;
     }
@@ -80,9 +92,16 @@ class GestorIdiomas {
   }
 
   /// Conserva las traducciones personales al añadir claves en una actualización.
-  /// La edición y la importación siguen exigiendo un catálogo completo.
+  /// La edición y la importación siguen exigiendo un catálogo completo. Un
+  /// texto guardado con marcadores de más vuelve al original: así un catálogo
+  /// antiguo no impide abrir la aplicación.
   String completarCatalogo(String codigo, String fuente) {
-    final personalizadas = validar(fuente, codigo, exigirTodasLasClaves: false);
+    final personalizadas = validar(
+      fuente,
+      codigo,
+      exigirTodasLasClaves: false,
+      descartarSobrantes: true,
+    );
     final documento = XmlDocument.parse(original(codigo));
     for (final elemento in documento.rootElement.childElements) {
       final valor = personalizadas[elemento.getAttribute('clave')];

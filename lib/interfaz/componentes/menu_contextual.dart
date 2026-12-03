@@ -39,17 +39,21 @@ class _EstadoMenuContextual extends State<MenuContextual> {
     useRootOverlay: true,
     menuChildren: widget.acciones,
     builder: (context, controlador, _) {
-      final boton = IconButton(
-        tooltip: widget.descripcion,
-        focusNode: _foco,
-        visualDensity: VisualDensity.compact,
-        padding: widget.compacto ? EdgeInsets.zero : null,
-        constraints: widget.compacto
-            ? const BoxConstraints.tightFor(width: 28, height: 28)
-            : null,
-        icon: const Icon(Icons.more_horiz, size: 18),
-        onPressed: () =>
-            controlador.isOpen ? controlador.close() : controlador.open(),
+      // Con el menú abierto la etiqueta flotante taparía su primera entrada.
+      final boton = TooltipVisibility(
+        visible: !controlador.isOpen,
+        child: IconButton(
+          tooltip: widget.descripcion,
+          focusNode: _foco,
+          visualDensity: VisualDensity.compact,
+          padding: widget.compacto ? EdgeInsets.zero : null,
+          constraints: widget.compacto
+              ? const BoxConstraints.tightFor(width: 28, height: 28)
+              : null,
+          icon: const Icon(Icons.more_horiz, size: 18),
+          onPressed: () =>
+              controlador.isOpen ? controlador.close() : controlador.open(),
+        ),
       );
       return CallbackShortcuts(
         bindings: {

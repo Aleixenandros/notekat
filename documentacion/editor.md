@@ -4,7 +4,7 @@
 
 **Ctrl/Cmd+P**, o la lupa de la barra lateral, abre una nota escribiendo parte de su título o de su contenido. Las coincidencias en el título van primero; una nota hallada por su contenido se abre con la búsqueda puesta en el pasaje que coincide.
 
-**Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover (a una carpeta o a otro espacio), enlazar o exportar la nota abierta, ir a otro módulo o a otro espacio, abrir los plugins, cambiar la apariencia, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
+**Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover (a una carpeta o a otro espacio), enlazar, compartir o exportar la nota abierta, ir a otro módulo o a otro espacio, abrir los plugins, cambiar la apariencia o el tamaño del texto, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
 
 Estos atajos, y los de nueva nota, búsqueda y formato, responden aunque el cursor no esté en ningún texto.
 
@@ -22,6 +22,22 @@ Al escribir `[[`, el editor propone las notas del espacio, las más recientes pr
 
 En la lectura, un doble clic o un doble toque sobre un texto marcado como código lo copia entero, tanto el código escrito dentro de una frase como los bloques. Los bloques muestran además un botón de copiar, al pasar el ratón o siempre en pantallas táctiles. El texto se sigue pudiendo seleccionar como el resto.
 
+## Compartir una nota
+
+El botón de compartir de la cabecera envía la nota abierta a otra aplicación. La misma opción está en el menú de cada nota (botón derecho, pulsación larga o el botón de opciones), para compartirla sin abrirla, y en la paleta de comandos.
+
+| Dónde | Qué ofrece |
+| --- | --- |
+| Android, iOS, macOS y Windows | La hoja de compartir del sistema, con el **texto** de la nota o con un **archivo** Markdown, HTML, PDF u ODS. |
+| Linux | **Copiar el texto** y **Enviar por correo**: Linux no tiene hoja de compartir. Para obtener un archivo, usa **Exportar a…**. |
+| Web | Lo que admita el navegador: la hoja de compartir, con archivos o solo con texto, o las dos opciones de Linux. |
+
+- El **texto** es el Markdown de la nota precedido de su título, salvo que la nota ya empiece por él. Los adjuntos no viajan: en su lugar queda su nombre.
+- Los **archivos** los genera el plugin **Exportación de notas**, con los ajustes de **Opciones → Exportación**; sin él solo se comparte el texto. Si la nota tiene adjuntos, el archivo es un ZIP que los incluye, [como al exportar](#exportación).
+- **Enviar por correo** abre un mensaje nuevo con el título como asunto y el texto en el cuerpo. Si la nota es demasiado larga para pasarla así, el texto se copia y el mensaje se abre vacío para pegarlo.
+
+Compartir entrega una copia: la nota no cambia ni sale de la bóveda. Lo que haga con ella la aplicación elegida depende de esa aplicación.
+
 ## Modo sin distracciones
 
 Actívalo con el botón de enfoque de la cabecera o **Ctrl/Cmd+Mayús+F** mientras tienes una nota abierta. La nota queda centrada y se ocultan navegación, columnas, pestañas, herramientas de formato y estadísticas. En la cabecera permanecen el estado de guardado, el selector de lectura/edición, **Salir** y los controles de ventana de escritorio.
@@ -29,6 +45,10 @@ Actívalo con el botón de enfoque de la cabecera o **Ctrl/Cmd+Mayús+F** mientr
 **Esc**, **Salir** o el mismo atajo recuperan el ancho y la visibilidad anteriores de las columnas. La selección, el texto y el historial de deshacer se mantienen. La vista dividida muestra solo la edición mientras está activo y se recupera al salir, salvo que cambies explícitamente a lectura. El modo se activa para la sesión actual; al volver a abrir la aplicación se muestra la disposición habitual.
 
 Puedes seguir usando los atajos de formato, búsqueda, guardado y apertura rápida. Con el buscador abierto, el primer **Esc** cierra la búsqueda y el siguiente sale del modo. El guardado automático y los avisos de error continúan activos. En móvil, **Salir** permanece accesible con el teclado abierto.
+
+## Pestañas
+
+Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden al final. Para cambiar una de sitio, arrástrala con el ratón. Con el dedo, mantenla pulsada hasta que se levante y llévala a su lugar; un gesto rápido solo desplaza la fila. El orden vale mientras la aplicación está abierta, y cada espacio conserva el suyo.
 
 ## Ordenar y duplicar
 
@@ -57,6 +77,8 @@ El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y 
 
 La barra de formato aplica listas, listas numeradas, tareas, citas y títulos a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
 
+Pegar una dirección web (`https://…`, `http://…` o `mailto:…`) sobre un texto seleccionado lo convierte en enlace, `[texto](dirección)`, con el cursor detrás. Sin selección, o si lo seleccionado ya es una dirección u ocupa varias líneas, se pega como siempre. Un **Deshacer** devuelve el texto anterior.
+
 Un solo Intro pasa a la línea siguiente en la lectura y en lo exportado; una línea en blanco separa párrafos.
 
 Los botones **Deshacer/Rehacer** trabajan con la nota abierta. Con el foco en el editor, **Ctrl/Cmd+Z** deshace y **Ctrl/Cmd+Mayús+Z** rehace; también se admite **Ctrl+Y**. Se agrupan las pulsaciones cercanas, mientras que una operación de formato o reemplazo queda separada. El historial conserva hasta 100 pasos durante la edición; se reinicia al cambiar de nota o recibir cambios externos. Para recuperar una nota de otra sesión, usa el [historial de versiones](#historial-de-versiones).
@@ -80,6 +102,16 @@ Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tarea
 El icono se cambia desde el selector de espacios y se sincroniza.
 
 En Linux y en Windows instalado, **Opciones → Almacenamiento → Carpeta de cada espacio** permite guardar las notas, los adjuntos y el historial de un espacio en su propia carpeta; las tareas, las preferencias y los nombres siguen en la bóveda. Es un ajuste de cada equipo. Al elegir una carpeta las notas se mueven a ella; al volver con los demás, su copia se conserva. Una carpeta con otra bóveda no se abre como espacio: sus archivos se apartan en una subcarpeta. Si la carpeta no está disponible, el espacio y la sincronización se bloquean hasta que vuelva.
+
+## Tamaño y ancho del texto
+
+**Opciones → Apariencia → Texto de las notas** ajusta cómo se ve el texto al leer y al escribir, sin cambiar el resto de la aplicación:
+
+- **Tamaño**: del 80 % al 160 %, con una muestra. Se suma al tamaño de letra que ya pida el sistema. En la paleta de comandos están **Texto más grande**, **Texto más pequeño** y **Tamaño de texto normal**.
+- **Ancho de la línea**: Estrecho, Normal, Ancho o Completo, que ocupa todo el espacio de la nota. Se mide en letras: al agrandar el texto, la línea se ensancha con él y caben las mismas palabras.
+- **Letra al escribir**: de ancho fijo, que mantiene alineadas las tablas y las sangrías, o proporcional, la misma de la lectura.
+
+Los tres ajustes se guardan con la bóveda.
 
 ## Colores del editor
 

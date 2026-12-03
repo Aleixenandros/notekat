@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../aplicacion/controlador_boveda.dart';
+import '../compartir/compartir.dart';
 import '../datos/ubicacion_boveda.dart';
 import 'tema_aplicacion.dart';
 import 'componentes/vista_mapa.dart';
@@ -19,6 +20,7 @@ import 'componentes/inspector_nota.dart';
 import 'componentes/panel_boveda.dart';
 import 'componentes/controles_ventana.dart';
 import 'componentes/cabecera_boveda.dart';
+import 'componentes/compartir_nota.dart';
 import 'componentes/separador_panel.dart';
 import 'componentes/pestanas_notas.dart';
 import 'componentes/apertura_rapida.dart';
@@ -69,6 +71,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     with WidgetsBindingObserver {
   final _estructura = GlobalKey<ScaffoldState>();
   final _editor = GlobalKey<EstadoEditorNota>();
+  final _botonCompartir = GlobalKey();
   bool _inspector = true;
   bool _bovedaVisible = true;
   double _anchoBoveda = 256;
@@ -423,6 +426,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                                           acciones: _accionesNotas([
                                             c.notaSeleccionada!,
                                           ]),
+                                          compartir: BotonCompartir(
+                                            key: _botonCompartir,
+                                            formas: _formasCompartir(
+                                              c.notaSeleccionada!,
+                                            ),
+                                          ),
                                         ),
                                 ),
                               ],
@@ -779,6 +788,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                     seleccionada: c.notaSeleccionada?.id,
                     alSeleccionar: c.seleccionarNota,
                     alCerrar: c.cerrarPestana,
+                    alMover: c.moverPestana,
                   )
                 : ZonaArrastreVentana(
                     child: Padding(
@@ -1441,6 +1451,158 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
+  /// Maneras de sacar una nota de Notekat. Donde hay hoja de compartir, la del
+  /// sistema, con el texto o con un archivo exportado; donde no (Linux y
+  /// algunos navegadores), el portapapeles y el correo.
+  List<FormaCompartir> _formasCompartir(Nota nota) {
+    final id = nota.id;
+    final compartidor = Compartidor.instancia;
+    if (!compartidor.conHoja) {
+      return [
+        FormaCompartir(
+          'copiar',
+          Icons.copy_all_outlined,
+          t('Copiar el texto'),
+          t('Copiar el texto de la nota'),
+          () => _copiarTexto(id),
+        ),
+        FormaCompartir(
+          'correo',
+          Icons.mail_outline,
+          t('Enviar por correo'),
+          t('Enviar la nota por correo'),
+          () => _enviarPorCorreo(id),
+        ),
+      ];
+    }
+    return [
+      FormaCompartir(
+        'texto',
+        Icons.notes,
+        t('Texto'),
+        t('Compartir el texto de la nota'),
+        () => _compartirTexto(id),
+      ),
+      if (compartidor.conArchivos && c.exportacionHabilitada)
+        for (final formato in FormatoExportacion.values)
+          FormaCompartir(
+            formato.name,
+            Icons.insert_drive_file_outlined,
+            t('Archivo {formato}', {'formato': _nombreFormato(formato)}),
+            t('Compartir la nota como archivo {formato}', {
+              'formato': _nombreFormato(formato),
+            }),
+            () => _compartirArchivo(id, formato),
+          ),
+    ];
+  }
+
+  String _nombreFormato(FormatoExportacion formato) =>
+      formato == FormatoExportacion.markdown
+      ? 'Markdown'
+      : formato.name.toUpperCase();
+
+  /// En iPad y en Mac la hoja sale del botón de compartir; si no está a la
+  /// vista, del centro de la ventana.
+  Rect _origenCompartir() {
+    final boton = _botonCompartir.currentContext?.findRenderObject();
+    if (boton is RenderBox && boton.attached && boton.hasSize) {
+      return boton.localToGlobal(Offset.zero) & boton.size;
+    }
+    return Rect.fromCenter(
+      center: MediaQuery.sizeOf(context).center(Offset.zero),
+      width: 1,
+      height: 1,
+    );
+  }
+
+  /// Resolver por identificador recoge lo último escrito en el editor.
+  String? _textoCompartible(String id) {
+    final nota = c.notaPorId(id);
+    return nota == null ? null : textoCompartible(nota, c.adjuntosDe(nota));
+  }
+
+  Future<void> _compartirTexto(String id) async {
+    final nota = c.notaPorId(id);
+    final texto = _textoCompartible(id);
+    if (nota == null || texto == null) return;
+    _estructura.currentState?.closeDrawer();
+    try {
+      await Compartidor.instancia.texto(
+        texto,
+        titulo: nota.titulo,
+        origen: _origenCompartir(),
+      );
+    } catch (error) {
+      _mensaje('${t('No se ha podido compartir.')} $error');
+    }
+  }
+
+  Future<void> _compartirArchivo(String id, FormatoExportacion formato) async {
+    final nota = c.notaPorId(id);
+    if (nota == null || _operacionArchivo) return;
+    _estructura.currentState?.closeDrawer();
+    final origen = _origenCompartir();
+    setState(() => _operacionArchivo = true);
+    try {
+      final archivo = await RegistroPlugins.exportacion.exportar(
+        [nota],
+        formato,
+        adjuntos: c.adjuntos,
+        ajustes: AjustesExportacion.desde(c.preferencias),
+      );
+      await Compartidor.instancia.archivo(
+        archivo.nombre,
+        archivo.tipoMime,
+        archivo.bytes,
+        titulo: nota.titulo,
+        origen: origen,
+      );
+    } catch (error) {
+      _mensaje('${t('No se ha podido compartir.')} $error');
+    } finally {
+      if (mounted) setState(() => _operacionArchivo = false);
+    }
+  }
+
+  void _copiarTexto(String id) {
+    final texto = _textoCompartible(id);
+    if (texto == null) return;
+    Clipboard.setData(ClipboardData(text: texto));
+    _estructura.currentState?.closeDrawer();
+    _mensaje(t('Texto de la nota copiado.'));
+  }
+
+  /// El texto viaja en el propio enlace `mailto:`. Si no cabe, se copia y el
+  /// mensaje se abre vacío: un programa de correo lo cortaría sin avisar.
+  Future<void> _enviarPorCorreo(String id) async {
+    final nota = c.notaPorId(id);
+    final texto = _textoCompartible(id);
+    if (nota == null || texto == null) return;
+    _estructura.currentState?.closeDrawer();
+    final largo =
+        enlaceCorreo(nota.titulo, texto).toString().length > maximoCorreo;
+    if (largo) await Clipboard.setData(ClipboardData(text: texto));
+    var abierto = false;
+    try {
+      abierto = await Compartidor.instancia.correo(
+        nota.titulo,
+        largo ? '' : texto,
+      );
+    } catch (_) {
+      // Sin programa de correo: se dice abajo.
+    }
+    if (!abierto) {
+      _mensaje(t('No se ha podido abrir el programa de correo.'));
+    } else if (largo) {
+      _mensaje(
+        t(
+          'La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.',
+        ),
+      );
+    }
+  }
+
   void _enviarPapelera(List<Nota> notas) {
     _estructura.currentState?.closeDrawer();
     final ids = notas.map((nota) => nota.id).toList();
@@ -1553,6 +1715,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           ),
         ),
       ],
+      if (notas.length == 1) menuCompartir(_formasCompartir(notas.single)),
       if (c.exportacionHabilitada) _menuExportar(ids),
       const Divider(),
       MenuItemButton(
@@ -1582,9 +1745,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               ? null
               : () => _exportarNotas(ids, formato),
           child: Text(
-            formato == FormatoExportacion.markdown
-                ? (ids.length > 1 ? 'Markdown (ZIP)' : 'Markdown')
-                : formato.name.toUpperCase(),
+            formato == FormatoExportacion.markdown && ids.length > 1
+                ? 'Markdown (ZIP)'
+                : _nombreFormato(formato),
           ),
         ),
     ],
@@ -1899,15 +2062,13 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           _alternarConcentracion,
           atajo: 'Ctrl/Cmd+$mayus+F',
         ),
+        for (final forma in _formasCompartir(nota))
+          ComandoPaleta(forma.icono, forma.comando, forma.accion),
         if (c.exportacionHabilitada)
           for (final formato in FormatoExportacion.values)
             ComandoPaleta(
               Icons.file_download_outlined,
-              t('Exportar a {formato}', {
-                'formato': formato == FormatoExportacion.markdown
-                    ? 'Markdown'
-                    : formato.name.toUpperCase(),
-              }),
+              t('Exportar a {formato}', {'formato': _nombreFormato(formato)}),
               () => _exportarNotas([nota.id], formato),
             ),
       ],
@@ -1960,6 +2121,24 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             : 'Cambiar a apariencia oscura',
         c.alternarTema,
       ),
+      if (c.tamanoTexto < ControladorBoveda.tamanosTexto.last)
+        comando(
+          Icons.text_increase,
+          'Texto más grande',
+          () => c.cambiarTamanoTexto(1),
+        ),
+      if (c.tamanoTexto > ControladorBoveda.tamanosTexto.first)
+        comando(
+          Icons.text_decrease,
+          'Texto más pequeño',
+          () => c.cambiarTamanoTexto(-1),
+        ),
+      if (c.tamanoTexto != 100)
+        comando(
+          Icons.format_size,
+          'Tamaño de texto normal',
+          () => c.configurar('texto_tamano', 100),
+        ),
       if (amplio && _modulo == 'notas')
         comando(
           Icons.vertical_split_outlined,

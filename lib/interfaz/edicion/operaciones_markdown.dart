@@ -523,3 +523,54 @@ class ContinuadorListas extends TextInputFormatter {
         newValue;
   }
 }
+
+/// Pegar una dirección web sobre un texto seleccionado lo convierte en enlace:
+/// `[texto](dirección)`. Al escribir nunca entra una dirección entera de
+/// golpe, así que solo ocurre al pegar.
+class EnlazadorPegado extends TextInputFormatter {
+  const EnlazadorPegado();
+
+  static final _direccion = RegExp(
+    r'^(https?://|mailto:)[^\s<>]+$',
+    caseSensitive: false,
+  );
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final seleccion = oldValue.selection;
+    if (!seleccion.isValid ||
+        seleccion.isCollapsed ||
+        newValue.composing.isValid) {
+      return newValue;
+    }
+    final antes = oldValue.text.substring(0, seleccion.start);
+    final despues = oldValue.text.substring(seleccion.end);
+    final nuevo = newValue.text;
+    if (nuevo.length < antes.length + despues.length ||
+        !nuevo.startsWith(antes) ||
+        !nuevo.endsWith(despues)) {
+      return newValue;
+    }
+    final pegado = nuevo
+        .substring(antes.length, nuevo.length - despues.length)
+        .trim();
+    final elegido = seleccion.textInside(oldValue.text);
+    // Una dirección sobre otra la sustituye, y unos corchetes dentro del
+    // texto romperían el enlace.
+    if (!_direccion.hasMatch(pegado) ||
+        elegido.trim().isEmpty ||
+        elegido.contains(RegExp(r'[\n\[\]]')) ||
+        _direccion.hasMatch(elegido.trim())) {
+      return newValue;
+    }
+    final destino = pegado.replaceAll('(', '%28').replaceAll(')', '%29');
+    final enlace = '[$elegido]($destino)';
+    return TextEditingValue(
+      text: '$antes$enlace$despues',
+      selection: TextSelection.collapsed(offset: antes.length + enlace.length),
+    );
+  }
+}
