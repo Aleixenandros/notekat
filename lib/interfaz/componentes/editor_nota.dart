@@ -5,7 +5,6 @@ import '../../idiomas/gestor_idiomas.dart';
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:markdown/markdown.dart' as md;
 
 import 'dart:math' as math;
 
@@ -23,7 +22,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/casillas.dart';
-import '../../dominio/formatos_markdown.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import 'apertura_rapida.dart';
@@ -382,6 +380,17 @@ class EstadoEditorNota extends State<EditorNota> {
   void _bloqueCodigo() =>
       _aplicar(OperacionesMarkdown.bloqueCodigo(_texto.value, t('código')));
 
+  /// Código en la línea o, si la selección abarca varias, un bloque: entre
+  /// comillas simples los saltos de línea se pierden al leer.
+  void _codigo() {
+    final seleccion = _texto.selection;
+    if (seleccion.isValid && seleccion.textInside(_texto.text).contains('\n')) {
+      _bloqueCodigo();
+    } else {
+      format('`', '`', 'código');
+    }
+  }
+
   void _insertarFecha({bool hora = false}) {
     final textos = MaterialLocalizations.of(context);
     final ahora = DateTime.now();
@@ -411,7 +420,7 @@ class EstadoEditorNota extends State<EditorNota> {
     ),
     (Icons.strikethrough_s, 'Tachado', () => format('~~', '~~', 'texto')),
     (Icons.border_color, 'Resaltado', () => format('==', '==', 'texto')),
-    (Icons.code, 'Código', () => format('`', '`', 'código')),
+    (Icons.code, 'Código', _codigo),
   ];
 
   /// Formatos que actúan sobre líneas enteras.
@@ -476,7 +485,7 @@ class EstadoEditorNota extends State<EditorNota> {
       ])
         con(tecla): () => _encabezado(nivel),
       con(LogicalKeyboardKey.keyU): () => format('<u>', '</u>', 'texto'),
-      con(LogicalKeyboardKey.keyE): () => format('`', '`', 'código'),
+      con(LogicalKeyboardKey.keyE): _codigo,
       con(LogicalKeyboardKey.keyK): _insertarEnlace,
       con(LogicalKeyboardKey.keyK, mayus: true): _enlazarNota,
       con(LogicalKeyboardKey.keyX, mayus: true): () =>
@@ -1938,25 +1947,17 @@ class EstadoEditorNota extends State<EditorNota> {
                       ),
                       alCopiar: _copiarCodigo,
                     );
-                    return MarkdownBody(
-                      data: widget.nota.contenido,
-                      // Cada párrafo seleccionable por su cuenta no deja
-                      // seleccionar más allá de él: lo hace la zona de arriba.
-                      selectable: false,
-                      // Un Intro basta para pasar a la línea siguiente.
-                      softLineBreak: true,
-                      extensionSet: md.ExtensionSet.gitHubFlavored,
-                      blockSyntaxes: Casillas.sintaxis,
-                      builders: {
+                    return CuerpoLectura(
+                      texto: widget.nota.contenido,
+                      constructores: {
                         'mark': marcado,
                         'u': marcado,
                         'pre': codigo,
                         'code': codigo,
                       },
-                      inlineSyntaxes: FormatosMarkdown.enLinea,
-                      checkboxBuilder: (marcada) =>
+                      casilla: (marcada) =>
                           _casilla(context, marcada, casillas++),
-                      imageBuilder: (uri, titulo, alternativa) {
+                      imagen: (uri, titulo, alternativa) {
                         if (uri.scheme == 'adjunto') {
                           final adjunto = widget.controller.adjuntoPorId(
                             uri.path,
@@ -1994,8 +1995,8 @@ class EstadoEditorNota extends State<EditorNota> {
                               t('No hay vista previa para este archivo.'),
                         );
                       },
-                      onTapLink: (label, href, title) => _abrirEnlace(href),
-                      styleSheet: hoja,
+                      alAbrirEnlace: _abrirEnlace,
+                      hoja: hoja,
                     );
                   },
                 ),

@@ -32,6 +32,31 @@ void main() {
     },
   );
 
+  test('El código en línea que sigue en otra línea tampoco cuenta', () {
+    Nota nota(String contenido) => Nota(
+      id: 'prueba',
+      titulo: 'Prueba',
+      creadaEl: DateTime(2026),
+      modificadaEl: DateTime(2026),
+      contenido: contenido,
+    );
+    // Un color dentro de una hoja de estilos no es una etiqueta.
+    final firma = nota(
+      '`<table style="color:\n#33403f;">\n<td>[[No]] #dentro</td>\n'
+      '</table>` #fuera [[Sí]]',
+    );
+    expect(firma.etiquetas, ['fuera']);
+    expect(firma.enlaces, ['Sí']);
+    // Una comilla suelta no se lleva el párrafo siguiente, ni un título o
+    // una lista de más abajo.
+    final suelta = nota(
+      'una ` suelta #uno\n\notro párrafo #dos ` sin cerrar\n'
+      '## Título `\n- #tres `\n',
+    );
+    expect(suelta.etiquetas, ['dos', 'tres', 'uno']);
+    expect(suelta.encabezados.map((h) => h.text), ['Título `']);
+  });
+
   test('Renderiza enlaces con alias sin convertir el código inline', () {
     final html = md.markdownToHtml(
       '[[Otra nota|Ir]] `[[Código]]`',

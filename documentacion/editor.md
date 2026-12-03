@@ -22,6 +22,12 @@ Al escribir `[[`, el editor propone las notas del espacio, las más recientes pr
 
 En la lectura, un doble clic o un doble toque sobre un texto marcado como código lo copia entero, tanto el código escrito dentro de una frase como los bloques. Los bloques muestran además un botón de copiar, al pasar el ratón o siempre en pantallas táctiles. El texto se sigue pudiendo seleccionar como el resto.
 
+## Código y HTML
+
+El botón **Código** y **Ctrl/Cmd+E** rodean lo seleccionado con comillas invertidas. Si la selección abarca varias líneas crean un bloque de código, que es lo que conserva cada línea al leer; con el bloque seleccionado, lo quitan. **Bloque de código** hace lo mismo con la línea en la que estás.
+
+Notekat no interpreta HTML: lo muestra escrito, dentro o fuera del código, y así sale también al exportar. Hay tres excepciones: `<u>texto</u>` subraya, `<br>` salta de línea (útil dentro de una tabla) y un comentario `<!-- … -->` en una línea propia no se ve en la lectura ni se exporta.
+
 ## Compartir una nota
 
 El botón de compartir de la cabecera envía la nota abierta a otra aplicación. La misma opción está en el menú de cada nota (botón derecho, pulsación larga o el botón de opciones), para compartirla sin abrirla, y en la paleta de comandos.
@@ -50,7 +56,7 @@ Puedes seguir usando los atajos de formato, búsqueda, guardado y apertura rápi
 
 Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden al final. Para cambiar una de sitio, arrástrala con el ratón. Con el dedo, mantenla pulsada hasta que se levante y llévala a su lugar; un gesto rápido solo desplaza la fila. Cada espacio conserva sus pestañas y su orden, y al volver a abrir la aplicación están como las dejaste. Se guardan en el dispositivo: no se sincronizan.
 
-Una pestaña se cierra con su aspa o con el botón central del ratón. El botón derecho abre un menú con **Cerrar**, **Cerrar las demás** y **Cerrar las de la derecha**.
+Una pestaña se cierra con su aspa, con el botón central del ratón o con **Ctrl/Cmd+W**. El botón derecho abre un menú con **Cerrar**, **Cerrar las demás** y **Cerrar las de la derecha**. **Ctrl/Cmd+Mayús+T** vuelve a abrir la última pestaña cerrada del espacio, y repitiéndolo, las anteriores; las cerradas se recuerdan mientras la aplicación está abierta. Los dos atajos están también en la paleta de comandos, porque en la web el navegador se los queda.
 
 ## Vista dividida
 

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,7 @@ import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
 import 'package:notekat/interfaz/componentes/apertura_rapida.dart';
 import 'package:notekat/interfaz/componentes/dialogos_insercion.dart';
+import 'package:notekat/interfaz/componentes/lectura_markdown.dart';
 import 'package:notekat/interfaz/edicion/operaciones_markdown.dart';
 import 'package:notekat/plugins/plugin_exportacion.dart';
 
@@ -338,6 +338,24 @@ void main() {
     texto.value = v('|uno|');
     await pulsar(LogicalKeyboardKey.keyU, con: [control]);
     expect(texto.text, '<u>uno</u>');
+
+    // Código: en la línea con comillas, y con varias líneas, un bloque, que
+    // es lo que conserva los saltos al leer.
+    texto.value = v('a |uno| b');
+    await pulsar(LogicalKeyboardKey.keyE, con: [control]);
+    expect(texto.text, 'a `uno` b');
+    texto.value = v('antes\n|<table>\n<tr>|\n</table>\nfin');
+    await pulsar(LogicalKeyboardKey.keyE, con: [control]);
+    expect(texto.text, 'antes\n```\n<table>\n<tr>\n```\n</table>\nfin');
+    // Con el bloque entero seleccionado, lo quita.
+    texto.value = v('antes\n|```\n<table>\n<tr>\n```|\nfin');
+    await pulsar(LogicalKeyboardKey.keyE, con: [control]);
+    expect(texto.text, 'antes\n<table>\n<tr>\nfin');
+    // El botón de la barra hace lo mismo.
+    texto.value = v('|uno\ndos|');
+    await p.tap(find.byTooltip('Código (Ctrl/Cmd+E)'));
+    await p.pumpAndSettle();
+    expect(texto.text, '```\nuno\ndos\n```');
     expect(p.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
@@ -355,7 +373,7 @@ void main() {
     c.cambiarModoEditor(ModoEditor.leer);
     await p.pumpAndSettle();
     final estilos = <String, TextStyle?>{};
-    final lectura = find.byType(MarkdownBody);
+    final lectura = find.byType(CuerpoLectura);
     for (final w in p.widgetList<RichText>(
       find.descendant(of: lectura, matching: find.byType(RichText)),
     )) {

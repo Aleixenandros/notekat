@@ -3,7 +3,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
@@ -52,7 +51,7 @@ void main() {
   Offset posicion(WidgetTester p, String texto) {
     // Solo en la lectura: la lista de notas enseña el mismo texto.
     final lectura = find.descendant(
-      of: find.byType(MarkdownBody),
+      of: find.byType(CuerpoLectura),
       matching: find.byType(RichText),
     );
     for (final caja in lectura.evaluate().map(

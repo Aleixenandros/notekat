@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -120,6 +121,16 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         _aperturaRapida(comandos: true),
     SingleActivator(LogicalKeyboardKey.keyP, meta: true, shift: true): () =>
         _aperturaRapida(comandos: true),
+    if (_modulo == 'notas') ...{
+      if (!c.mapaVisible && c.notaSeleccionada != null) ...{
+        SingleActivator(LogicalKeyboardKey.keyW, control: true): _cerrarPestana,
+        SingleActivator(LogicalKeyboardKey.keyW, meta: true): _cerrarPestana,
+      },
+      SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true):
+          _reabrirPestana,
+      SingleActivator(LogicalKeyboardKey.keyT, meta: true, shift: true):
+          _reabrirPestana,
+    },
     if (_modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null) ...{
       SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true):
           _alternarConcentracion,
@@ -1969,6 +1980,13 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     if (mensaje != null) _mensaje(mensaje);
   }
 
+  void _cerrarPestana() {
+    final nota = c.notaSeleccionada;
+    if (nota != null) c.cerrarPestana(nota.id);
+  }
+
+  void _reabrirPestana() => c.reabrirPestana();
+
   /// Lo que se puede pedir desde la paleta, según lo que hay a la vista.
   List<ComandoPaleta> _comandos() {
     ComandoPaleta comando(
@@ -2074,6 +2092,19 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               () => _exportarNotas([nota.id], formato),
             ),
       ],
+      // En la web, estos atajos son del navegador.
+      if (nota != null)
+        comando(
+          Icons.tab_unselected_outlined,
+          'Cerrar pestaña',
+          _cerrarPestana,
+          atajo: kIsWeb ? null : 'Ctrl/Cmd+W',
+        ),
+      if (c.hayPestanaCerrada)
+        comando(Icons.restore_page_outlined, 'Reabrir pestaña cerrada', () {
+          _cambiarModulo('notas');
+          _reabrirPestana();
+        }, atajo: kIsWeb ? null : 'Ctrl/Cmd+$mayus+T'),
       comando(Icons.description_outlined, 'Notas', () {
         _cambiarModulo('notas');
         c.mostrarMapa(false);

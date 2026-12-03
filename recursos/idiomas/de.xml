@@ -205,6 +205,8 @@ Klicke auf Bearbeiten, um deine aufzuschreiben.</texto>
 Strg / Cmd + D: Notiz von heute
 Strg / Cmd + P: suchen und öffnen
 Strg / Cmd + Umschalt + P: Befehle
+Strg / Cmd + W: Tab schließen
+Strg / Cmd + Umschalt + T: geschlossenen Tab wieder öffnen
 Strg / Cmd + S: speichern
 Strg / Cmd + B: fett
 Strg / Cmd + I: kursiv
@@ -228,6 +230,7 @@ Strg / Cmd + 1 … 6: Überschrift 1 bis 6
 Strg / Cmd + 0: normaler Text
 Strg / Cmd + U: unterstrichen
 Strg / Cmd + E: Code
+Sind mehrere Zeilen ausgewählt, erstellt Code einen Block.
 Strg / Cmd + K: Weblink
 Strg / Cmd + Umschalt + K: Notiz verknüpfen
 Strg / Cmd + Umschalt + X: durchgestrichen
@@ -847,4 +850,6 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">Updates kommen über den App-Store.</texto>
   <texto clave="Cerrar las de la derecha">Rechte schließen</texto>
   <texto clave="Cerrar las demás">Andere schließen</texto>
+  <texto clave="Cerrar pestaña">Tab schließen</texto>
+  <texto clave="Reabrir pestaña cerrada">Geschlossenen Tab wieder öffnen</texto>
 </idioma>

@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [0.8.3] — 2026-12-03
+
+- **El código con HTML ya no se corta en la lectura.** Un texto entre comillas invertidas con una etiqueta al principio de una línea (`<tbody>`, `<tr>`, `<div>`…) se quedaba en su primera línea y el resto desaparecía. Notekat no interpreta HTML, y ahora lo trata siempre como texto: se ve entero, escrito tal cual, dentro o fuera del código, en la lectura y al exportar.
+- Un comentario `<!-- … -->` en una línea propia sigue sin verse, y tampoco sale ya al exportar. Si no está cerrado se muestra, en vez de esconder el resto de la nota.
+- `<br>` salta de línea donde Markdown no deja, como dentro de una tabla.
+- El botón **Código** y **Ctrl/Cmd+E**, con varias líneas seleccionadas, crean un bloque de código en lugar de rodearlas con comillas simples, que al leer juntaban todas las líneas en una. Con el bloque seleccionado, lo quitan.
+- Dentro de un código en línea que ocupa varias líneas, un color como `#33403f` ya no cuenta como etiqueta ni un `[[texto]]` como enlace.
+- **Ctrl/Cmd+W** cierra la pestaña a la vista y **Ctrl/Cmd+Mayús+T** vuelve a abrir la última cerrada. Los dos están también en la paleta de comandos; en la web esos atajos son del navegador.
+
 ## [0.8.2] — 2026-12-03
 
 - En la lectura, arrastrando se selecciona de un párrafo a otro (listas, tablas y bloques de código incluidos), y **Ctrl/Cmd+A** selecciona la nota entera. Antes la selección no salía del párrafo en que empezaba.

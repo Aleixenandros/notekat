@@ -7,12 +7,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/dominio/espacio.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/lectura_markdown.dart';
 import 'package:notekat/interfaz/componentes/numeros_linea.dart';
 import 'package:notekat/interfaz/modulos/panel_opciones.dart';
 
@@ -216,7 +216,7 @@ void main() {
     ScrollPosition posicion(Finder dentro) =>
         Scrollable.of(p.element(dentro)).position;
     final edicion = posicion(find.byKey(const Key('markdown-editor')));
-    final lectura = posicion(find.byType(MarkdownBody));
+    final lectura = posicion(find.byType(CuerpoLectura));
     expect(edicion, isNot(same(lectura)));
     // Las dos mitades no miden lo mismo: se iguala lo recorrido.
     expect(
@@ -238,7 +238,7 @@ void main() {
     // Con la rueda sobre la lectura, el texto la sigue.
     final antes = edicion.pixels;
     final raton = TestPointer(1, PointerDeviceKind.mouse);
-    final sobre = p.getRect(find.byType(MarkdownBody)).topCenter;
+    final sobre = p.getRect(find.byType(CuerpoLectura)).topCenter;
     await p.sendEventToBinding(raton.hover(Offset(sobre.dx, 400)));
     await p.sendEventToBinding(raton.scroll(const Offset(0, -600)));
     await p.pumpAndSettle();
@@ -252,7 +252,7 @@ void main() {
     // A solas, cada vista se desplaza como siempre.
     c.cambiarModoEditor(ModoEditor.leer);
     await p.pumpAndSettle();
-    final sola = posicion(find.byType(MarkdownBody));
+    final sola = posicion(find.byType(CuerpoLectura));
     sola.jumpTo(sola.maxScrollExtent / 3);
     await p.pump();
     c.cambiarModoEditor(ModoEditor.editar);
@@ -273,7 +273,7 @@ void main() {
       'URL: https://ejemplo.es/panel\nUsuario: ana@ejemplo.es\nEquipo: norte\n',
     );
     await p.pumpAndSettle();
-    final lectura = find.byType(MarkdownBody);
+    final lectura = find.byType(CuerpoLectura);
     final titulos = find.byWidgetPredicate(
       (w) => w is Text && w.data == nota.titulo && w.style?.fontSize == 30,
     );

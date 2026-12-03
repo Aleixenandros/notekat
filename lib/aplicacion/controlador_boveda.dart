@@ -97,6 +97,9 @@ class ControladorBoveda extends ChangeNotifier {
   _sesionesEspacios = {};
   List<String> get _carpetas => _carpetasEspacios[_espacioActivo]!;
   final List<String> _idsAbiertas = [];
+
+  /// Pestañas cerradas en esta sesión, la última al final, para reabrirlas.
+  final List<String> _idsCerradas = [];
   final Set<String> _idsMarcadas = {};
   String? _idAnclaSeleccion;
   final List<Tarea> _tareas = [];
@@ -1491,14 +1494,44 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void cerrarPestana(String id) {
-    _idsAbiertas.remove(id);
+    if (_idsAbiertas.remove(id)) _recordarCerradas([id]);
     if (_idSeleccionada == id) _idSeleccionada = _idsAbiertas.lastOrNull;
     _cambio();
+  }
+
+  void _recordarCerradas(Iterable<String> ids) {
+    _idsCerradas
+      ..removeWhere(ids.contains)
+      ..addAll(ids);
+    if (_idsCerradas.length > 50) {
+      _idsCerradas.removeRange(0, _idsCerradas.length - 50);
+    }
+  }
+
+  /// Una pestaña cerrada se puede reabrir si su nota sigue en este espacio,
+  /// fuera de la papelera, y no está ya abierta.
+  bool _reabrible(String id) {
+    final nota = notaPorId(id);
+    return nota != null &&
+        !nota.eliminada &&
+        nota.espacio == _espacioActivo &&
+        !_idsAbiertas.contains(id);
+  }
+
+  bool get hayPestanaCerrada => _idsCerradas.any(_reabrible);
+
+  /// Vuelve a abrir la última pestaña cerrada de este espacio. Las de otros
+  /// espacios esperan a que se vuelva a ellos.
+  void reabrirPestana() {
+    final indice = _idsCerradas.lastIndexWhere(_reabrible);
+    if (indice < 0) return;
+    seleccionarNota(_idsCerradas.removeAt(indice));
   }
 
   /// Deja abierta solo la pestaña [id], que pasa a ser la nota a la vista.
   void cerrarOtrasPestanas(String id) {
     if (!_idsAbiertas.contains(id) || _idsAbiertas.length == 1) return;
+    _recordarCerradas(_idsAbiertas.where((abierta) => abierta != id).toList());
     _idsAbiertas.retainWhere((abierta) => abierta == id);
     _idSeleccionada = id;
     _cambio();
@@ -1510,6 +1543,7 @@ class ControladorBoveda extends ChangeNotifier {
     final indice = abiertas.indexOf(id);
     if (indice < 0 || indice == abiertas.length - 1) return;
     final cerradas = abiertas.sublist(indice + 1).toSet();
+    _recordarCerradas(abiertas.sublist(indice + 1));
     _idsAbiertas.removeWhere(cerradas.contains);
     if (cerradas.contains(_idSeleccionada)) _idSeleccionada = id;
     _cambio();

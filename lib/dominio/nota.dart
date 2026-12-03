@@ -144,7 +144,14 @@ String _sinCodigo(String value) {
         ),
         blank,
       )
-      .replaceAllMapped(RegExp(r'(`+)[^`\n]*?\1'), blank);
+      // El código en línea puede seguir en la línea siguiente, pero no pasa
+      // de un párrafo a otro ni se lleva un título, una lista o una cita.
+      .replaceAllMapped(
+        RegExp(
+          r'(`+)(?:[^`\n]|\n(?![ \t]*(?:\n|$|#{1,6} |>|[-+*] |\d+[.)] )))*?\1',
+        ),
+        blank,
+      );
 }
 
 class SintaxisEnlaceInterno extends md.InlineSyntax {

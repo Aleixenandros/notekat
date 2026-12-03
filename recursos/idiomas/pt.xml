@@ -205,6 +205,8 @@ Seleciona Editar para escrever a tua.</texto>
 Ctrl / Cmd + D: nota de hoje
 Ctrl / Cmd + P: procurar e abrir
 Ctrl / Cmd + Shift + P: comandos
+Ctrl / Cmd + W: fechar o separador
+Ctrl / Cmd + Shift + T: reabrir o separador fechado
 Ctrl / Cmd + S: guardar
 Ctrl / Cmd + B: negrito
 Ctrl / Cmd + I: itálico
@@ -228,6 +230,7 @@ Ctrl / Cmd + 1 … 6: título 1 a 6
 Ctrl / Cmd + 0: texto normal
 Ctrl / Cmd + U: sublinhado
 Ctrl / Cmd + E: código
+Com várias linhas selecionadas, Código cria um bloco.
 Ctrl / Cmd + K: ligação web
 Ctrl / Cmd + Shift + K: ligar uma nota
 Ctrl / Cmd + Shift + X: rasurado
@@ -847,4 +850,6 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">As atualizações chegam pela loja de aplicações.</texto>
   <texto clave="Cerrar las de la derecha">Fechar os da direita</texto>
   <texto clave="Cerrar las demás">Fechar os outros</texto>
+  <texto clave="Cerrar pestaña">Fechar separador</texto>
+  <texto clave="Reabrir pestaña cerrada">Reabrir separador fechado</texto>
 </idioma>

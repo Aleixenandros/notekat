@@ -158,11 +158,8 @@ class PluginExportacion extends PluginNotekat {
     }
   }
 
-  List<md.Node> _analizar(String contenido) => md.Document(
-    extensionSet: md.ExtensionSet.gitHubFlavored,
-    inlineSyntaxes: FormatosMarkdown.enLinea,
-    encodeHtml: false,
-  ).parseLines(const LineSplitter().convert(contenido));
+  List<md.Node> _analizar(String contenido) =>
+      FormatosMarkdown.analizar(contenido);
 
   /// Texto sin formato que conserva los saltos de línea.
   String _texto(md.Node nodo) => nodo is! md.Element

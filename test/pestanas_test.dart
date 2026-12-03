@@ -481,4 +481,102 @@ void main() {
     expect(orden(c), isEmpty);
     expect(p.takeException(), isNull);
   }, variant: TargetPlatformVariant.desktop());
+
+  test('La última pestaña cerrada se puede reabrir', () async {
+    final c = await abrir(cuantas: 4);
+    addTearDown(c.dispose);
+    expect(c.hayPestanaCerrada, isFalse);
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'b', 'c', 'd']);
+
+    c
+      ..cerrarPestana('b')
+      ..cerrarPestana('d');
+    expect(orden(c), ['a', 'c']);
+    expect(c.hayPestanaCerrada, isTrue);
+    // Vuelven de la última a la primera, y la reabierta queda a la vista.
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'c', 'd']);
+    expect(c.notaSeleccionada!.id, 'd');
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'c', 'd', 'b']);
+    expect(c.notaSeleccionada!.id, 'b');
+    expect(c.hayPestanaCerrada, isFalse);
+
+    // Las cerradas de golpe también, y la que se abre a mano ya no cuenta.
+    c.cerrarOtrasPestanas('a');
+    expect(orden(c), ['a']);
+    c.seleccionarNota('b');
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'b', 'd']);
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'b', 'd', 'c']);
+    expect(c.hayPestanaCerrada, isFalse);
+
+    // Una nota en la papelera no se reabre.
+    c.cerrarPestanasALaDerecha('a');
+    c.enviarPapelera('c');
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'd']);
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'd', 'b']);
+    expect(c.hayPestanaCerrada, isFalse);
+
+    // Cada espacio reabre las suyas.
+    final principal = c.espacioActivo;
+    c.cerrarPestana('d');
+    expect(c.crearEspacio('Trabajo'), isNull);
+    expect(c.hayPestanaCerrada, isFalse);
+    c.reabrirPestana();
+    expect(c.espacioActivo, isNot(principal));
+    c.cambiarEspacio(principal);
+    expect(c.hayPestanaCerrada, isTrue);
+    c.reabrirPestana();
+    expect(orden(c), ['a', 'b', 'd']);
+  });
+
+  testWidgets('Ctrl+W cierra la pestaña y Ctrl+Mayús+T la reabre', (p) async {
+    final c = await preparar(p);
+    expect(orden(c), ['a', 'b', 'c']);
+    expect(c.notaSeleccionada!.id, 'c');
+
+    Future<void> pulsar(LogicalKeyboardKey tecla, {bool mayus = false}) async {
+      await p.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (mayus) await p.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await p.sendKeyEvent(tecla);
+      if (mayus) await p.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await p.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await p.pumpAndSettle();
+    }
+
+    await pulsar(LogicalKeyboardKey.keyW);
+    expect(orden(c), ['a', 'b']);
+    expect(pintadas(p), ['a', 'b']);
+    expect(c.notaSeleccionada!.id, 'b');
+    await pulsar(LogicalKeyboardKey.keyT, mayus: true);
+    expect(orden(c), ['a', 'b', 'c']);
+    expect(c.notaSeleccionada!.id, 'c');
+    // Sin nada que reabrir, el atajo no hace nada.
+    await pulsar(LogicalKeyboardKey.keyT, mayus: true);
+    expect(orden(c), ['a', 'b', 'c']);
+
+    // Los dos están en la paleta de comandos.
+    await pulsar(LogicalKeyboardKey.keyP, mayus: true);
+    await p.enterText(
+      find.byKey(const Key('apertura-rapida')),
+      '>cerrar pestaña',
+    );
+    await p.pumpAndSettle();
+    expect(find.text('Reabrir pestaña cerrada'), findsNothing);
+    await p.tap(find.text('Cerrar pestaña'));
+    await p.pumpAndSettle();
+    expect(orden(c), ['a', 'b']);
+    await pulsar(LogicalKeyboardKey.keyP, mayus: true);
+    await p.enterText(find.byKey(const Key('apertura-rapida')), '>reabrir');
+    await p.pumpAndSettle();
+    await p.tap(find.text('Reabrir pestaña cerrada'));
+    await p.pumpAndSettle();
+    expect(orden(c), ['a', 'b', 'c']);
+    expect(p.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:markdown/markdown.dart' as md;
 
 import 'formatos_markdown.dart';
@@ -13,12 +11,6 @@ abstract final class Casillas {
   ];
 
   static List<bool> estados(String contenido) {
-    final documento = md.Document(
-      blockSyntaxes: sintaxis,
-      inlineSyntaxes: FormatosMarkdown.enLinea,
-      extensionSet: md.ExtensionSet.gitHubFlavored,
-      encodeHtml: false,
-    );
     final resultado = <bool>[];
     void visitar(md.Node nodo) {
       if (nodo is! md.Element) return;
@@ -31,9 +23,7 @@ abstract final class Casillas {
       }
     }
 
-    documento
-        .parseLines(const LineSplitter().convert(contenido))
-        .forEach(visitar);
+    FormatosMarkdown.analizar(contenido, bloques: sintaxis).forEach(visitar);
     return resultado;
   }
 

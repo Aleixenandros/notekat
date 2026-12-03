@@ -205,6 +205,8 @@ Pulsa Editar para escribir la tuya.</texto>
 Ctrl / Cmd + D: nota de hoy
 Ctrl / Cmd + P: buscar y abrir
 Ctrl / Cmd + Mayús + P: comandos
+Ctrl / Cmd + W: cerrar la pestaña
+Ctrl / Cmd + Mayús + T: reabrir la pestaña cerrada
 Ctrl / Cmd + S: guardar
 Ctrl / Cmd + B: negrita
 Ctrl / Cmd + I: cursiva
@@ -228,6 +230,7 @@ Ctrl / Cmd + 1 … 6: título T1 a T6
 Ctrl / Cmd + 0: texto normal
 Ctrl / Cmd + U: subrayado
 Ctrl / Cmd + E: código
+Con varias líneas seleccionadas, Código crea un bloque.
 Ctrl / Cmd + K: enlace web
 Ctrl / Cmd + Mayús + K: enlazar una nota
 Ctrl / Cmd + Mayús + X: tachado
@@ -847,4 +850,6 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">Las actualizaciones llegan desde la tienda de aplicaciones.</texto>
   <texto clave="Cerrar las de la derecha">Cerrar las de la derecha</texto>
   <texto clave="Cerrar las demás">Cerrar las demás</texto>
+  <texto clave="Cerrar pestaña">Cerrar pestaña</texto>
+  <texto clave="Reabrir pestaña cerrada">Reabrir pestaña cerrada</texto>
 </idioma>

@@ -205,6 +205,8 @@ Choose Edit to write yours.</texto>
 Ctrl / Cmd + D: today’s note
 Ctrl / Cmd + P: find and open
 Ctrl / Cmd + Shift + P: commands
+Ctrl / Cmd + W: close the tab
+Ctrl / Cmd + Shift + T: reopen the closed tab
 Ctrl / Cmd + S: save
 Ctrl / Cmd + B: bold
 Ctrl / Cmd + I: italic
@@ -228,6 +230,7 @@ Ctrl / Cmd + 1 … 6: heading 1 to 6
 Ctrl / Cmd + 0: normal text
 Ctrl / Cmd + U: underline
 Ctrl / Cmd + E: code
+With several lines selected, Code creates a block.
 Ctrl / Cmd + K: web link
 Ctrl / Cmd + Shift + K: link a note
 Ctrl / Cmd + Shift + X: strikethrough
@@ -847,4 +850,6 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">Updates come from the app store.</texto>
   <texto clave="Cerrar las de la derecha">Close to the right</texto>
   <texto clave="Cerrar las demás">Close others</texto>
+  <texto clave="Cerrar pestaña">Close tab</texto>
+  <texto clave="Reabrir pestaña cerrada">Reopen closed tab</texto>
 </idioma>

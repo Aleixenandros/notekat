@@ -205,6 +205,8 @@ Choisissez Modifier pour écrire la vôtre.</texto>
 Ctrl / Cmd + D : note du jour
 Ctrl / Cmd + P : rechercher et ouvrir
 Ctrl / Cmd + Maj + P : commandes
+Ctrl / Cmd + W : fermer l’onglet
+Ctrl / Cmd + Maj + T : rouvrir l’onglet fermé
 Ctrl / Cmd + S : enregistrer
 Ctrl / Cmd + B : gras
 Ctrl / Cmd + I : italique
@@ -228,6 +230,7 @@ Ctrl / Cmd + 1 … 6 : titre 1 à 6
 Ctrl / Cmd + 0 : texte normal
 Ctrl / Cmd + U : souligné
 Ctrl / Cmd + E : code
+Avec plusieurs lignes sélectionnées, Code crée un bloc.
 Ctrl / Cmd + K : lien web
 Ctrl / Cmd + Maj + K : lier une note
 Ctrl / Cmd + Maj + X : barré
@@ -847,4 +850,6 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Las actualizaciones llegan desde la tienda de aplicaciones.">Les mises à jour arrivent par la boutique d’applications.</texto>
   <texto clave="Cerrar las de la derecha">Fermer celles de droite</texto>
   <texto clave="Cerrar las demás">Fermer les autres</texto>
+  <texto clave="Cerrar pestaña">Fermer l’onglet</texto>
+  <texto clave="Reabrir pestaña cerrada">Rouvrir l’onglet fermé</texto>
 </idioma>

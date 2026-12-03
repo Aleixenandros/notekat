@@ -10,8 +10,117 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../dominio/casillas.dart';
+import '../../dominio/formatos_markdown.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import 'elementos_comunes.dart';
+
+/// Pinta el Markdown de una nota, como `MarkdownBody`, pero analizado con
+/// [FormatosMarkdown.documento]: el HTML es texto y no se aparta de la lectura.
+///
+/// El texto no se selecciona por párrafos: quien lo envuelva pone una sola
+/// zona de selección para la nota entera.
+class CuerpoLectura extends StatefulWidget {
+  const CuerpoLectura({
+    super.key,
+    required this.texto,
+    required this.hoja,
+    this.constructores = const {},
+    this.casilla,
+    this.imagen,
+    this.alAbrirEnlace,
+  });
+  final String texto;
+  final MarkdownStyleSheet hoja;
+  final Map<String, MarkdownElementBuilder> constructores;
+  final MarkdownCheckboxBuilder? casilla;
+  final MarkdownImageBuilder? imagen;
+  final ValueChanged<String?>? alAbrirEnlace;
+
+  @override
+  State<CuerpoLectura> createState() => _EstadoCuerpoLectura();
+}
+
+class _EstadoCuerpoLectura extends State<CuerpoLectura>
+    implements MarkdownBuilderDelegate {
+  final _enlaces = <GestureRecognizer>[];
+  List<Widget> _bloques = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _componer();
+  }
+
+  @override
+  void didUpdateWidget(CuerpoLectura anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.texto != widget.texto || anterior.hoja != widget.hoja) {
+      _componer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _soltarEnlaces();
+    super.dispose();
+  }
+
+  void _soltarEnlaces() {
+    for (final enlace in _enlaces) {
+      enlace.dispose();
+    }
+    _enlaces.clear();
+  }
+
+  void _componer() {
+    _soltarEnlaces();
+    _bloques =
+        MarkdownBuilder(
+          delegate: this,
+          selectable: false,
+          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+              .copyWith(textScaler: MediaQuery.textScalerOf(context))
+              .merge(widget.hoja),
+          imageDirectory: null,
+          imageBuilder: widget.imagen,
+          checkboxBuilder: widget.casilla,
+          bulletBuilder: null,
+          builders: widget.constructores,
+          paddingBuilders: const {},
+          listItemCrossAxisAlignment:
+              MarkdownListItemCrossAxisAlignment.baseline,
+          fitContent: true,
+          // Un Intro basta para pasar a la línea siguiente.
+          softLineBreak: true,
+        ).build(
+          FormatosMarkdown.analizar(widget.texto, bloques: Casillas.sintaxis),
+        );
+  }
+
+  @override
+  GestureRecognizer createLink(String text, String? href, String title) {
+    final enlace = TapGestureRecognizer()
+      ..onTap = () => widget.alAbrirEnlace?.call(href);
+    _enlaces.add(enlace);
+    return enlace;
+  }
+
+  @override
+  TextSpan formatText(MarkdownStyleSheet styleSheet, String code) => TextSpan(
+    style: styleSheet.code,
+    text: code.replaceAll(RegExp(r'\n$'), ''),
+  );
+
+  @override
+  Widget build(BuildContext context) => _bloques.length == 1
+      ? _bloques.single
+      : Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: _bloques,
+        );
+}
 
 /// Dos toques seguidos en el mismo sitio. Solo observa: no disputa el gesto
 /// con la selección del texto, que sigue funcionando igual, ni exige una pausa
