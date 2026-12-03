@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## [0.8.1] — 2026-12-03
+
+- Las versiones de App Store y de Google Play ya no muestran **Comprobar actualizaciones** en **Acerca de**: las actualizaciones las entrega la tienda. En el resto de plataformas no cambia nada.
+- El paquete para Google Play se compila con `--dart-define=NOTEKAT_TIENDA=true`; sin él, la compilación se detiene.
+- `herramientas/compilar_ios_tienda.sh` compila el IPA para App Store y se detiene si faltaría el acceso a Google.
+
 ## [0.8.0] — 2026-12-03
 
 - **Compartir**: botón nuevo en la cabecera de la nota, con la misma opción en el menú de cada nota y en la paleta de comandos. En Android, iOS, macOS y Windows abre la hoja de compartir del sistema con el texto de la nota o con un archivo Markdown, HTML, PDF u ODS; los archivos los genera el plugin de exportación. En Linux, que no tiene hoja de compartir, copia el texto o lo abre en un mensaje de correo. En la web depende del navegador.

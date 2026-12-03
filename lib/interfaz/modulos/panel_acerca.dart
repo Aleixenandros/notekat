@@ -79,13 +79,15 @@ class _EstadoPanelAcerca extends State<PanelAcerca> {
         spacing: 12,
         runSpacing: 12,
         children: [
-          FilledButton.icon(
-            onPressed: _comprobando ? null : _comprobar,
-            icon: const Icon(Icons.system_update_alt),
-            label: Text(
-              t(_comprobando ? 'Comprobando…' : 'Comprobar actualizaciones'),
+          if (!actualizaPorTienda)
+            FilledButton.icon(
+              key: const Key('comprobar-actualizaciones'),
+              onPressed: _comprobando ? null : _comprobar,
+              icon: const Icon(Icons.system_update_alt),
+              label: Text(
+                t(_comprobando ? 'Comprobando…' : 'Comprobar actualizaciones'),
+              ),
             ),
-          ),
           OutlinedButton.icon(
             onPressed: () => _abrir(Uri.parse(repositorioProyecto)),
             icon: const Icon(Icons.code),
@@ -112,7 +114,9 @@ class _EstadoPanelAcerca extends State<PanelAcerca> {
       const SizedBox(height: 24),
       Text(
         t(
-          'Las actualizaciones se consultan en GitHub Releases. La descarga e instalación son manuales.',
+          actualizaPorTienda
+              ? 'Las actualizaciones llegan desde la tienda de aplicaciones.'
+              : 'Las actualizaciones se consultan en GitHub Releases. La descarga e instalación son manuales.',
         ),
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, height: 1.8),

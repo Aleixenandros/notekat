@@ -1,7 +1,18 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
-const versionAplicacion = '0.8.0';
+const versionAplicacion = '0.8.1';
 const repositorioProyecto = 'https://github.com/Aleixenandros/notekat';
+
+/// Compilación para una tienda de aplicaciones: se marca al compilar con
+/// `--dart-define=NOTEKAT_TIENDA=true`.
+const compilacionTienda = bool.fromEnvironment('NOTEKAT_TIENDA');
+
+/// La tienda entrega las actualizaciones, y no admite que la aplicación
+/// mande a descargarlas a otro sitio. En iOS no hay otra forma de instalar.
+bool get actualizaPorTienda =>
+    compilacionTienda ||
+    (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
 
 class Actualizacion {
   const Actualizacion(this.version, this.direccion, this.disponible);

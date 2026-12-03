@@ -65,6 +65,14 @@ flutter run --dart-define-from-file=configuracion/google_drive.json
 
 En iOS añade además `ios/Flutter/Google.xcconfig`, también ignorado, con el identificador invertido: `NOTEKAT_GOOGLE_IOS_ESQUEMA=com.googleusercontent.apps.…`. La aplicación debe estar firmada. Sin credenciales, la opción aparece desactivada.
 
+Los paquetes para las tiendas llevan además `--dart-define=NOTEKAT_TIENDA=true`, que oculta **Comprobar actualizaciones**; el de Google Play no compila sin él:
+
+```bash
+flutter build appbundle --release --dart-define-from-file=configuracion/google_drive.json --dart-define=NOTEKAT_TIENDA=true
+```
+
+En iOS se oculta siempre. El IPA para App Store se compila en un Mac con `herramientas/compilar_ios_tienda.sh`, que escribe `Google.xcconfig`, se detiene si falta el identificador de Google para iOS y comprueba que el paquete lo incluye.
+
 ## Carpeta o NAS
 
 En Linux, Windows o macOS, monta el recurso SMB/NFS mediante el sistema operativo. Selecciona su carpeta desde **Opciones → Sincronización → Carpeta / NAS**. No es un cliente SMB incorporado. Esta opción utiliza bloqueo de archivo y comparación de la versión previa; el NAS debe respetar esos bloqueos. Las carpetas montadas no están disponibles desde web ni desde los selectores móviles de esta primera versión.

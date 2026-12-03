@@ -31,7 +31,17 @@ if (archivoFirma.exists() &&
     ) {
         throw GradleException(
             "Falta NOTEKAT_GOOGLE_WEB_ID. Usa: flutter build appbundle --release " +
-                "--dart-define-from-file=configuracion/google_drive.json"
+                "--dart-define-from-file=configuracion/google_drive.json " +
+                "--dart-define=NOTEKAT_TIENDA=true"
+        )
+    }
+    // Google Play entrega las actualizaciones: la aplicación no debe ofrecer
+    // las de GitHub.
+    if (definiciones.none { it == "NOTEKAT_TIENDA=true" }) {
+        throw GradleException(
+            "Falta NOTEKAT_TIENDA=true. Usa: flutter build appbundle --release " +
+                "--dart-define-from-file=configuracion/google_drive.json " +
+                "--dart-define=NOTEKAT_TIENDA=true"
         )
     }
 }
