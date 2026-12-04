@@ -19,6 +19,7 @@ import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
+import '../edicion/adjuntos_entrantes.dart';
 import '../tema_aplicacion.dart';
 
 /// [carpeta] es su sitio dentro de la carpeta soltada; vacía si va suelto.
@@ -53,8 +54,12 @@ class PanelBoveda extends StatefulWidget {
   final VoidCallback? alAbrirDiaria;
   final VoidCallback alCrearCarpeta;
   final VoidCallback alImportar;
+
+  /// [archivos] son las notas que se importan; [adjuntos], los demás
+  /// archivos sueltos, que se adjuntan en una nota nueva.
   final Future<void> Function(
     List<ArchivoSoltado> archivos, {
+    required List<ArchivoSoltado> adjuntos,
     required int descartados,
   })
   alSoltar;
@@ -150,6 +155,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     // Con un diálogo delante no se importa en lo que queda detrás.
     if (ModalRoute.of(context)?.isCurrent == false) return;
     final archivos = <ArchivoSoltado>[];
+    final adjuntos = <ArchivoSoltado>[];
     final marcadores = <Uint8List>[];
     var descartados = 0;
     void anadir(DropItem elemento, String carpeta) {
@@ -162,11 +168,25 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         }
         return;
       }
+      final marcador = elemento.extraAppleBookmark;
       if (!_importables.contains(elemento.name.split('.').last.toLowerCase())) {
-        descartados++;
+        // Dentro de una carpeta soltada no se adjunta: para eso está
+        // «Importar carpeta», que adjunta lo que usan las notas.
+        if (carpeta.isNotEmpty) {
+          descartados++;
+          return;
+        }
+        if (marcador != null && marcador.isNotEmpty) marcadores.add(marcador);
+        adjuntos.add((
+          nombre: elemento.name,
+          carpeta: '',
+          leer: () async {
+            LoteAdjuntos.comprobarTamano(await elemento.length());
+            return elemento.readAsBytes();
+          },
+        ));
         return;
       }
-      final marcador = elemento.extraAppleBookmark;
       if (marcador != null && marcador.isNotEmpty) marcadores.add(marcador);
       archivos.add((
         nombre: elemento.name,
@@ -185,7 +205,11 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
       );
     }
     try {
-      await widget.alSoltar(archivos, descartados: descartados);
+      await widget.alSoltar(
+        archivos,
+        adjuntos: adjuntos,
+        descartados: descartados,
+      );
     } finally {
       for (final marcador in marcadores) {
         await DesktopDrop.instance.stopAccessingSecurityScopedResource(
@@ -603,7 +627,9 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                         Icon(Icons.note_add_outlined, color: primario),
                         const SizedBox(height: 10),
                         Text(
-                          t('Suelta los archivos Markdown para importarlos'),
+                          t(
+                            'Suelta notas Markdown para importarlas u otros archivos para adjuntarlos',
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,

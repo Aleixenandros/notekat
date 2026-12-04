@@ -433,7 +433,8 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Markdown y ODS conservan el contenido de la nota tal cual, sin estos ajustes.">Markdown e ODS mantêm o conteúdo da nota tal como está, sem estas definições.</texto>
   <texto clave="Restablecer">Repor</texto>
   <texto clave="Solo se importan archivos .md, .markdown y .txt.">Só se importam ficheiros .md, .markdown e .txt.</texto>
-  <texto clave="Suelta los archivos Markdown para importarlos">Larga os ficheiros Markdown para os importar</texto>
+  <texto clave="Suelta notas Markdown para importarlas u otros archivos para adjuntarlos">Larga notas Markdown para as importar ou outros ficheiros para os anexar</texto>
+  <texto clave="Nota «{titulo}» creada con {cantidad} adjuntos.">Nota «{titulo}» criada com {cantidad} anexos.</texto>
   <texto clave="Números de línea">Números de linha</texto>
   <texto clave="Numera las líneas en el margen izquierdo al editar.">Numera as linhas na margem esquerda ao editar.</texto>
   <texto clave="Editor">Editor</texto>

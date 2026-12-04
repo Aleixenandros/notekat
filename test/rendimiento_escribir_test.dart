@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idb_shim/idb_client_memory.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
@@ -13,8 +14,10 @@ import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/datos/repositorio_boveda_indexeddb.dart';
 import 'package:notekat/datos/repositorio_boveda_nativo.dart';
 import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/casillas.dart';
 import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/numeros_linea.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -221,4 +224,79 @@ void main() {
       },
     );
   }
+
+  // Marcar una casilla en la lectura de una nota larga.
+  test('Casillas: marcar en notas largas', skip: !_medir, () {
+    for (final cantidad in [100, 1000, 100, 1000]) {
+      final texto = [
+        for (var i = 0; i < cantidad; i++) ...[
+          '## Bloque $i',
+          '- [ ] Tarea $i con **texto**',
+          '  - [x] Subtarea $i',
+          '',
+        ],
+      ].join('\n');
+      final tiempos = <int>[];
+      for (final indice in [0, cantidad, 2 * cantidad - 1]) {
+        final reloj = Stopwatch()..start();
+        expect(Casillas.alternar(texto, indice), isNotNull);
+        tiempos.add(reloj.elapsedMicroseconds);
+      }
+      // ignore: avoid_print
+      print(
+        'Casillas ${2 * cantidad}: principio, mitad y final ${_ms(tiempos)}',
+      );
+    }
+  });
+
+  // Pintar los números de línea al final de una nota larga.
+  testWidgets('Números de línea en notas largas', skip: !_medir, (p) async {
+    p.view.physicalSize = const Size(1440, 900);
+    p.view.devicePixelRatio = 1;
+    addTearDown(p.view.reset);
+    for (final cantidad in [500, 5000, 500, 5000]) {
+      final c = ControladorBoveda(
+        RepositorioMemoria()
+          ..guardada = Boveda(
+            notas: [
+              Nota(
+                id: 'larga',
+                titulo: 'Larga',
+                contenido: [
+                  for (var i = 0; i < cantidad; i++)
+                    'Línea $i con algo de texto',
+                ].join('\n'),
+                creadaEl: DateTime(2026),
+                modificadaEl: DateTime(2026),
+              ),
+            ],
+            idSeleccionada: 'larga',
+          ),
+      );
+      await c.inicializar();
+      c.cambiarModoEditor(ModoEditor.editar);
+      c.configurar('numeros_linea', true);
+      await p.pumpWidget(AplicacionNotekat(key: ObjectKey(c), controller: c));
+      await p.pumpAndSettle();
+      final editable = p.allRenderObjects
+          .whereType<RenderEditable>()
+          .firstWhere((e) => e.plainText.startsWith('Línea 0'));
+      final alto = editable.size.height;
+      final tiempos = <int>[];
+      for (var i = 0; i < 20; i++) {
+        final reloj = Stopwatch()..start();
+        final lineas = lineasTexto(
+          editable,
+          desde: alto - 800,
+          hasta: alto,
+        ).toList();
+        tiempos.add(reloj.elapsedMicroseconds);
+        expect(lineas.last.numero, cantidad);
+      }
+      // ignore: avoid_print
+      print('Números de línea $cantidad líneas, al final: ${_ms(tiempos)}');
+      await p.pumpWidget(const SizedBox());
+      c.dispose();
+    }
+  });
 }

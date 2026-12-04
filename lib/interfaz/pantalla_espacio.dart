@@ -22,6 +22,7 @@ import '../aplicacion/importacion.dart'
         archivosDeZip,
         leerLote;
 import 'componentes/escucha_diferida.dart';
+import 'edicion/adjuntos_entrantes.dart';
 import 'componentes/dialogo_importacion.dart';
 import '../compartir/compartir.dart';
 import '../datos/ubicacion_boveda.dart';

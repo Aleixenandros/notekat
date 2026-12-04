@@ -47,55 +47,62 @@ void main() {
         (_) {},
       );
 
-  testWidgets('Soltar archivos Markdown en la columna los importa', (p) async {
-    final c = await preparar(p);
-    final carpeta = Directory.systemTemp.createTempSync('notekat-soltar-');
-    addTearDown(() => carpeta.deleteSync(recursive: true));
-    final rutas = [
-      for (final (nombre, texto) in [
-        ('Idea ñ.md', '﻿# Hola'),
-        ('Otra.MARKDOWN', 'dos'),
-        ('foto.png', 'no'),
-      ])
-        (File('${carpeta.path}/$nombre')..writeAsStringSync(texto)).path,
-    ];
-    final antes = c.todasLasNotas.length;
-    final dentro = p.getCenter(find.byKey(const Key('columna-boveda')));
-    final punto = [dentro.dx, dentro.dy];
-    await soltar(p, 'entered', punto);
-    await soltar(p, 'updated', punto);
-    await p.pump();
-    expect(find.byKey(const Key('zona-soltar')), findsOneWidget);
-    await soltar(p, 'exited', <double>[]);
-    await p.pump();
-    expect(find.byKey(const Key('zona-soltar')), findsNothing);
+  testWidgets(
+    'Soltar archivos en la columna importa notas y adjunta el resto',
+    (p) async {
+      final c = await preparar(p);
+      final carpeta = Directory.systemTemp.createTempSync('notekat-soltar-');
+      addTearDown(() => carpeta.deleteSync(recursive: true));
+      final rutas = [
+        for (final (nombre, texto) in [
+          ('Idea ñ.md', '﻿# Hola'),
+          ('Otra.MARKDOWN', 'dos'),
+          ('foto.png', 'no'),
+        ])
+          (File('${carpeta.path}/$nombre')..writeAsStringSync(texto)).path,
+      ];
+      final antes = c.todasLasNotas.length;
+      final dentro = p.getCenter(find.byKey(const Key('columna-boveda')));
+      final punto = [dentro.dx, dentro.dy];
+      await soltar(p, 'entered', punto);
+      await soltar(p, 'updated', punto);
+      await p.pump();
+      expect(find.byKey(const Key('zona-soltar')), findsOneWidget);
+      await soltar(p, 'exited', <double>[]);
+      await p.pump();
+      expect(find.byKey(const Key('zona-soltar')), findsNothing);
 
-    await soltar(p, 'entered', punto);
-    await soltar(p, 'updated', punto);
-    await p.runAsync(() async {
-      await soltar(p, 'performOperation', rutas);
-      for (var i = 0; i < 40 && c.todasLasNotas.length < antes + 2; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 25));
-      }
-    });
-    await p.pumpAndSettle();
-    expect(find.byKey(const Key('zona-soltar')), findsNothing);
-    expect(c.todasLasNotas.length, antes + 2);
-    final nueva = c.todasLasNotas.firstWhere((n) => n.titulo == 'Idea ñ');
-    expect(nueva.contenido, '# Hola');
-    expect(c.todasLasNotas.any((n) => n.titulo == 'foto'), isFalse);
+      await soltar(p, 'entered', punto);
+      await soltar(p, 'updated', punto);
+      await p.runAsync(() async {
+        await soltar(p, 'performOperation', rutas);
+        for (var i = 0; i < 40 && c.todasLasNotas.length < antes + 3; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+      });
+      await p.pumpAndSettle();
+      expect(find.byKey(const Key('zona-soltar')), findsNothing);
+      expect(c.todasLasNotas.length, antes + 3);
+      final nueva = c.todasLasNotas.firstWhere((n) => n.titulo == 'Idea ñ');
+      expect(nueva.contenido, '# Hola');
+      // Lo que no es una nota entra adjunto en una nota nueva, que se abre.
+      final foto = c.todasLasNotas.firstWhere((n) => n.titulo == 'foto');
+      final adjunto = c.adjuntos.singleWhere((a) => a.nombre == 'foto.png');
+      expect(foto.contenido, '${adjunto.markdown}\n');
+      expect(c.notaSeleccionada?.id, foto.id);
 
-    // Fuera de la columna no se importa.
-    await soltar(p, 'entered', [1200.0, 400.0]);
-    await soltar(p, 'updated', [1200.0, 400.0]);
-    await p.runAsync(() async {
-      await soltar(p, 'performOperation', rutas);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await p.pumpAndSettle();
-    expect(c.todasLasNotas.length, antes + 2);
-    expect(p.takeException(), isNull);
-  });
+      // Fuera de la columna no se importa.
+      await soltar(p, 'entered', [1200.0, 400.0]);
+      await soltar(p, 'updated', [1200.0, 400.0]);
+      await p.runAsync(() async {
+        await soltar(p, 'performOperation', rutas);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await p.pumpAndSettle();
+      expect(c.todasLasNotas.length, antes + 3);
+      expect(p.takeException(), isNull);
+    },
+  );
 
   testWidgets('Los números de línea siguen al texto', (p) async {
     final c = await preparar(p);
@@ -136,6 +143,31 @@ void main() {
     await p.enterText(campo, 'x\n' * 1200);
     await p.pumpAndSettle();
     expect(p.takeException(), isNull);
+    // A media nota se numera igual que contando desde el principio.
+    final larga = p.allRenderObjects.whereType<RenderEditable>().firstWhere(
+      (e) => e.plainText.startsWith('x\n'),
+    );
+    final todas = lineasTexto(larga, desde: 0, hasta: 1e9).toList();
+    expect(todas.length, 1201);
+    final centro = todas[600].centro;
+    final enMedio = lineasTexto(
+      larga,
+      desde: centro - 100,
+      hasta: centro + 100,
+    ).toList();
+    for (final linea in enMedio) {
+      expect(linea, todas[linea.numero - 1]);
+    }
+    final numeros = enMedio.map((l) => l.numero).toList();
+    expect(numeros, [for (var i = 0; i < numeros.length; i++) numeros[0] + i]);
+    expect(
+      numeros,
+      containsAll([
+        for (final l in todas)
+          if (l.centro >= centro - 90 && l.centro <= centro + 90) l.numero,
+      ]),
+    );
+    expect(numeros.length, lessThan(15));
     final salida = Platform.environment['NOTEKAT_CAPTURAS'];
     if (salida != null) {
       for (final (nombre, fuente) in [

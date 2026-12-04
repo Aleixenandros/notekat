@@ -125,8 +125,25 @@ Iterable<LineaTexto> lineasTexto(
   required double hasta,
 }) sync* {
   final texto = editable.plainText;
+  // Se empieza en la línea que asoma arriba (una antes, por si acaso) y no
+  // desde la primera: al final de una nota de miles de líneas, medir cada
+  // renglón costaba más que el fotograma entero.
   var inicio = 0;
-  for (var numero = 1; ; numero++) {
+  var numero = 1;
+  if (desde > 0 && texto.isNotEmpty) {
+    final arriba = editable
+        .getPositionForPoint(editable.localToGlobal(Offset(0, desde)))
+        .offset
+        .clamp(0, texto.length);
+    var linea = arriba == 0 ? 0 : texto.lastIndexOf('\n', arriba - 1) + 1;
+    if (linea > 0) linea = texto.lastIndexOf('\n', linea - 2) + 1;
+    for (var i = texto.indexOf('\n'); i >= 0 && i < linea;) {
+      numero++;
+      i = texto.indexOf('\n', i + 1);
+    }
+    inicio = linea;
+  }
+  for (; ; numero++) {
     final salto = texto.indexOf('\n', inicio);
     final fin = salto < 0 ? texto.length : salto;
     final renglon = editable.getLocalRectForCaret(TextPosition(offset: inicio));

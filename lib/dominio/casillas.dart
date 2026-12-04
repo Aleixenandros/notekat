@@ -40,7 +40,13 @@ abstract final class Casillas {
     if (originales.isEmpty) return null;
     // El renderizador puede repetir el recorrido sin reiniciar la cuenta.
     final buscada = indice % originales.length;
-    for (final candidata in _candidata.allMatches(contenido)) {
+    // Cada prueba vuelve a analizar la nota entera: se empieza por las
+    // candidatas cuyo orden en el texto está más cerca de la buscada, que
+    // suele ser la primera o la segunda (las anidadas van antes que la suya).
+    final candidatas = _candidata.allMatches(contenido).toList();
+    final orden = List.generate(candidatas.length, (i) => i)
+      ..sort((a, b) => (a - buscada).abs().compareTo((b - buscada).abs()));
+    for (final candidata in orden.map((i) => candidatas[i])) {
       final propuesta = contenido.replaceRange(
         candidata.end - 2,
         candidata.end - 1,

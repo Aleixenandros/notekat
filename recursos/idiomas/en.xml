@@ -433,7 +433,8 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Markdown y ODS conservan el contenido de la nota tal cual, sin estos ajustes.">Markdown and ODS keep the note’s content as it is, without these settings.</texto>
   <texto clave="Restablecer">Reset</texto>
   <texto clave="Solo se importan archivos .md, .markdown y .txt.">Only .md, .markdown and .txt files can be imported.</texto>
-  <texto clave="Suelta los archivos Markdown para importarlos">Drop the Markdown files to import them</texto>
+  <texto clave="Suelta notas Markdown para importarlas u otros archivos para adjuntarlos">Drop Markdown notes to import them or other files to attach them</texto>
+  <texto clave="Nota «{titulo}» creada con {cantidad} adjuntos.">Note “{titulo}” created with {cantidad} attachments.</texto>
   <texto clave="Números de línea">Line numbers</texto>
   <texto clave="Numera las líneas en el margen izquierdo al editar.">Numbers the lines in the left margin while editing.</texto>
   <texto clave="Editor">Editor</texto>

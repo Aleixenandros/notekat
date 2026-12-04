@@ -24,15 +24,19 @@ extension _ImportacionPantalla on _EstadoPantallaEspacio {
 
   Future<void> _importarSoltados(
     List<ArchivoSoltado> archivos, {
+    required List<ArchivoSoltado> adjuntos,
     required int descartados,
   }) async {
     if (_operacionArchivo) return;
     _actualizar(() => _operacionArchivo = true);
     try {
-      await _importar(archivos);
-      if (archivos.isEmpty && descartados > 0) {
+      if (archivos.isNotEmpty) await _importar(archivos);
+      if (adjuntos.isNotEmpty) await _notaConAdjuntos(adjuntos);
+      if (archivos.isEmpty && adjuntos.isEmpty && descartados > 0) {
         _mensaje(t('Solo se importan archivos .md, .markdown y .txt.'));
       }
+    } on FormatException catch (error) {
+      _mensaje(error.message);
     } catch (error) {
       _mensaje('${t('No se han podido importar las notas.')} $error');
     } finally {
@@ -53,6 +57,29 @@ extension _ImportacionPantalla on _EstadoPantallaEspacio {
     ]);
     if (!mounted) return;
     _avisarImportacion(c.importarNotasEnLote(lote));
+  }
+
+  /// Los archivos que no son notas entran en una nota nueva que los adjunta,
+  /// en la carpeta abierta. Se lee todo antes: si uno no cabe, no se crea nada.
+  Future<void> _notaConAdjuntos(List<ArchivoSoltado> archivos) async {
+    final lote = LoteAdjuntos(c.adjuntos);
+    for (final archivo in archivos) {
+      lote.anadir(archivo.nombre, await archivo.leer());
+    }
+    if (!mounted) return;
+    c.registrarAdjuntos(lote.nuevos);
+    final unico = archivos.length == 1 ? archivos.single.nombre : null;
+    final punto = unico?.lastIndexOf('.') ?? -1;
+    final nota = c.crearNota(
+      titulo: unico == null || punto <= 0 ? unico : unico.substring(0, punto),
+      contenido: '${lote.nuevos.map((a) => a.markdown).join('\n\n')}\n',
+    );
+    _mensaje(
+      t('Nota «{titulo}» creada con {cantidad} adjuntos.', {
+        'titulo': nota.titulo,
+        'cantidad': lote.nuevos.length,
+      }),
+    );
   }
 
   // --- Importar una carpeta ---
