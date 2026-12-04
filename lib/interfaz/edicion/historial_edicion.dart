@@ -8,6 +8,9 @@ class HistorialEdicion extends ValueNotifier<UndoHistoryValue> {
       super(UndoHistoryValue.empty);
 
   TextEditingValue _actual;
+
+  /// El texto con el que termina el historial.
+  String get texto => _actual.text;
   final _anteriores = <TextEditingValue>[];
   final _posteriores = <TextEditingValue>[];
   DateTime? _ultimaEdicion;

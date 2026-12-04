@@ -10,8 +10,10 @@ import 'package:xml/xml.dart';
 
 import '../dominio/formatos_markdown.dart';
 import '../dominio/nota.dart';
+import '../idiomas/gestor_idiomas.dart';
 import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
+import 'exportacion_pdf.dart';
 import 'plugin_notekat.dart';
 
 export 'plugin_notekat.dart';
@@ -52,19 +54,83 @@ class PluginExportacion extends PluginNotekat {
   bool estaHabilitado(Map<String, dynamic> preferencias) =>
       preferencias[clavePreferencia] as bool? ?? true;
 
+  static String nombreFormato(FormatoExportacion formato) =>
+      formato == FormatoExportacion.markdown
+      ? 'Markdown'
+      : formato.name.toUpperCase();
+
+  /// Si [exportar] entregará un ZIP. Con adjuntos, casi siempre: el
+  /// documento los enlaza y viajan a su lado. El PDF es la excepción cuando
+  /// todos son imágenes PNG o JPEG que ya lleva dentro.
+  bool saleComoZip(
+    List<Nota> notas,
+    FormatoExportacion formato, {
+    List<Adjunto> adjuntos = const [],
+  }) {
+    final ids = notas.expand((nota) => nota.idsAdjuntos).toSet();
+    if (ids.isEmpty) {
+      return formato == FormatoExportacion.markdown && notas.length > 1;
+    }
+    if (formato != FormatoExportacion.pdf) return true;
+    final imprimibles = {
+      for (final adjunto in adjuntos)
+        if (MaquetaPdf.esImprimible(adjunto)) adjunto.id,
+    };
+    if (!ids.every(imprimibles.contains)) return true;
+    final incrustables = {
+      for (final nota in notas)
+        if (nota.idsAdjuntos.isNotEmpty)
+          ...MaquetaPdf.imagenesIncrustables(_analizar(nota.contenido)),
+    };
+    return !ids.every(incrustables.contains);
+  }
+
+  /// El formato tal como sale en el menú, con el tipo de archivo que se
+  /// obtendrá: «HTML (ZIP con adjuntos)».
+  String etiquetaFormato(
+    FormatoExportacion formato,
+    List<Nota> notas, {
+    List<Adjunto> adjuntos = const [],
+  }) {
+    final nombre = nombreFormato(formato);
+    if (!saleComoZip(notas, formato, adjuntos: adjuntos)) return nombre;
+    return t(
+      notas.any((nota) => nota.idsAdjuntos.isNotEmpty)
+          ? '{formato} (ZIP con adjuntos)'
+          : '{formato} (ZIP)',
+      {'formato': nombre},
+    );
+  }
+
   Future<ArchivoExportado> exportar(
     List<Nota> notas,
     FormatoExportacion formato, {
     List<Adjunto> adjuntos = const [],
     AjustesExportacion ajustes = const AjustesExportacion(),
   }) async {
-    if (notas.isEmpty) throw ArgumentError('Selecciona al menos una nota.');
+    if (notas.isEmpty) throw ArgumentError(t('Selecciona al menos una nota.'));
     final ids = notas.expand((n) => n.idsAdjuntos).toSet();
-    if (ids.isNotEmpty) {
-      final archivos = {for (final a in adjuntos) a.id: a};
-      if (!ids.every(archivos.containsKey)) {
-        throw const FormatException('Faltan adjuntos de estas notas.');
-      }
+    final archivos = {
+      for (final a in adjuntos)
+        if (ids.contains(a.id)) a.id: a,
+    };
+    if (archivos.length < ids.length) {
+      throw FormatException(t('Faltan adjuntos de estas notas.'));
+    }
+    final ArchivoExportado documento;
+    if (formato == FormatoExportacion.pdf) {
+      // El PDF lleva dentro las imágenes que puede imprimir. Si están todos
+      // los adjuntos, sobra el ZIP; si no, el resto viaja a su lado.
+      final (bytes, incrustados) = await _pdf(notas, ajustes, archivos);
+      documento = ArchivoExportado(
+        '${_nombreArchivo(notas)}.pdf',
+        'application/pdf',
+        bytes,
+      );
+      if (ids.every(incrustados.contains)) return documento;
+    } else if (ids.isEmpty) {
+      return _documento(notas, formato, ajustes);
+    } else {
       final portables = notas.map((nota) {
         var texto = nota.contenido;
         for (final id in nota.idsAdjuntos) {
@@ -73,36 +139,43 @@ class PluginExportacion extends PluginNotekat {
         }
         return nota.copiar(contenido: texto);
       }).toList();
-      final documento = await exportar(portables, formato, ajustes: ajustes);
-      final paquete = documento.tipoMime == 'application/zip'
-          ? ZipDecoder().decodeBytes(documento.bytes)
-          : (Archive()..addFile(
-              ArchiveFile(
-                documento.nombre,
-                documento.bytes.length,
-                documento.bytes,
-              ),
-            ));
-      for (final id in ids) {
-        final adjunto = archivos[id]!;
-        paquete.addFile(
-          ArchiveFile(
-            adjunto.rutaExportada,
-            adjunto.bytes.length,
-            adjunto.bytes,
-          ),
-        );
-      }
-      final nombre = documento.nombre.replaceFirst(RegExp(r'\.[^.]+$'), '');
-      return ArchivoExportado(
-        '$nombre.zip',
-        'application/zip',
-        Uint8List.fromList(ZipEncoder().encode(paquete)),
+      documento = await _documento(portables, formato, ajustes);
+    }
+    final paquete = documento.tipoMime == 'application/zip'
+        ? ZipDecoder().decodeBytes(documento.bytes)
+        : (Archive()..addFile(
+            ArchiveFile(
+              documento.nombre,
+              documento.bytes.length,
+              documento.bytes,
+            ),
+          ));
+    for (final adjunto in archivos.values) {
+      paquete.addFile(
+        ArchiveFile(adjunto.rutaExportada, adjunto.bytes.length, adjunto.bytes),
       );
     }
-    final nombre = notas.length == 1
-        ? notas.first.titulo.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_')
-        : 'Notekat';
+    final nombre = documento.nombre.replaceFirst(RegExp(r'\.[^.]+$'), '');
+    return ArchivoExportado(
+      '$nombre.zip',
+      'application/zip',
+      Uint8List.fromList(ZipEncoder().encode(paquete)),
+    );
+  }
+
+  static final _noPermitidos = RegExp(r'[<>:"/\\|?*\x00-\x1F]');
+
+  String _nombreArchivo(List<Nota> notas) => notas.length == 1
+      ? notas.first.titulo.replaceAll(_noPermitidos, '_')
+      : 'Notekat';
+
+  /// El documento sin adjuntos aparte: sus enlaces ya son relativos.
+  Future<ArchivoExportado> _documento(
+    List<Nota> notas,
+    FormatoExportacion formato,
+    AjustesExportacion ajustes,
+  ) async {
+    final nombre = _nombreArchivo(notas);
     switch (formato) {
       case FormatoExportacion.markdown:
         if (notas.length == 1) {
@@ -114,10 +187,7 @@ class PluginExportacion extends PluginNotekat {
         }
         final archivo = Archive();
         for (final nota in notas) {
-          final titulo = nota.titulo.replaceAll(
-            RegExp(r'[<>:"/\\|?*\x00-\x1F]'),
-            '_',
-          );
+          final titulo = nota.titulo.replaceAll(_noPermitidos, '_');
           archivo.addFile(
             ArchiveFile.string('$titulo-${nota.id}.md', nota.contenido),
           );
@@ -128,15 +198,19 @@ class PluginExportacion extends PluginNotekat {
           Uint8List.fromList(ZipEncoder().encode(archivo)),
         );
       case FormatoExportacion.html:
+        final anclas = indiceTitulos(
+          notas.map((nota) => (id: nota.id, titulo: nota.titulo)),
+        );
+        final idioma = _escapar(GestorIdiomas.instancia.actual);
         final contenido =
-            '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+            '<!doctype html><html lang="$idioma"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\'${ajustes.imagen == null ? '' : ' data:'}">'
             '<title>${_escapar(nombre)}</title><style>body{font:16px/1.8 system-ui;max-width:850px;margin:48px auto;padding:24px;color:#262330}'
             'h1,h2,h3{line-height:1.3}article{margin-bottom:64px}pre,blockquote{padding:18px;background:#f5f2fa;border-radius:8px}'
             'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
             '${_estiloMarca(ajustes)}</style></head><body>${_marcaHtml(ajustes)}'
-            '${notas.map((nota) => '<article id="${nota.id}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${_htmlSeguro(_analizar(nota.contenido))}</article>').join()}'
+            '${notas.map((nota) => '<article id="${_escapar(nota.id)}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${_htmlSeguro(_analizar(nota.contenido), anclas)}</article>').join()}'
             '</body></html>';
         return ArchivoExportado(
           '$nombre.html',
@@ -147,7 +221,7 @@ class PluginExportacion extends PluginNotekat {
         return ArchivoExportado(
           '$nombre.pdf',
           'application/pdf',
-          await _pdf(notas, ajustes),
+          (await _pdf(notas, ajustes, const {})).$1,
         );
       case FormatoExportacion.ods:
         return ArchivoExportado(
@@ -161,19 +235,16 @@ class PluginExportacion extends PluginNotekat {
   List<md.Node> _analizar(String contenido) =>
       FormatosMarkdown.analizar(contenido);
 
-  /// Texto sin formato que conserva los saltos de línea.
-  String _texto(md.Node nodo) => nodo is! md.Element
-      ? nodo.textContent
-      : nodo.tag == 'br'
-      ? '\n'
-      : (nodo.children ?? const <md.Node>[]).map(_texto).join();
-
   String _escapar(String texto) => const HtmlEscape().convert(texto);
 
-  /// Fuera del código, cada salto de línea se ve como en la lectura.
-  String _htmlSeguro(List<md.Node> nodos, {bool codigo = false}) => nodos.map((
-    nodo,
-  ) {
+  /// Fuera del código, cada salto de línea se ve como en la lectura. Los
+  /// enlaces `[[Título]]` a otra nota del archivo llevan a su `<article>`;
+  /// [anclas] relaciona cada título, en minúsculas, con el id de su nota.
+  String _htmlSeguro(
+    List<md.Node> nodos,
+    Map<String, String> anclas, {
+    bool codigo = false,
+  }) => nodos.map((nodo) {
     if (nodo is md.Text) {
       final texto = _escapar(nodo.text);
       return codigo ? texto : texto.replaceAll('\n', '<br>');
@@ -225,13 +296,18 @@ class PluginExportacion extends PluginNotekat {
     if (nodo.tag == 'a') {
       final enlace = nodo.attributes['href'] ?? '';
       final uri = Uri.tryParse(enlace);
-      if (uri != null &&
+      final interno = enlace.startsWith('notekat:')
+          ? anclas[destinoInterno(enlace).toLowerCase()]
+          : null;
+      if (interno != null) {
+        atributos = ' href="#${_escapar(Uri.encodeComponent(interno))}"';
+      } else if (uri != null &&
           ({'http', 'https', 'mailto'}.contains(uri.scheme) ||
               _rutaAdjunto(enlace))) {
         atributos = ' href="${_escapar(enlace)}" rel="noopener noreferrer"';
       }
     }
-    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], codigo: codigo || nodo.tag == 'pre')}</${nodo.tag}>';
+    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], anclas, codigo: codigo || nodo.tag == 'pre')}</${nodo.tag}>';
   }).join();
 
   bool _rutaAdjunto(String ruta) =>
@@ -269,13 +345,14 @@ class PluginExportacion extends PluginNotekat {
     ].join(' · ');
   }
 
-  Future<Uint8List> _pdf(List<Nota> notas, AjustesExportacion ajustes) async {
-    final fuente = pdf.Font.ttf(
-      await rootBundle.load('recursos/fuentes/Inter.ttf'),
-    );
-    final mono = pdf.Font.ttf(
-      await rootBundle.load('recursos/fuentes/JetBrainsMono.ttf'),
-    );
+  /// El PDF y los adjuntos que lleva dentro como imagen.
+  Future<(Uint8List, Set<String>)> _pdf(
+    List<Nota> notas,
+    AjustesExportacion ajustes,
+    Map<String, Adjunto> adjuntos,
+  ) async {
+    final fuentes = await FuentesPdf.obtener();
+    final fuente = fuentes.texto;
     final documento = pdf.Document(
       title: notas.length == 1 ? notas.first.titulo : 'Notekat',
       author: 'Notekat',
@@ -285,20 +362,36 @@ class PluginExportacion extends PluginNotekat {
       PapelExportacion.a5 => PdfPageFormat.a5,
       PapelExportacion.carta => PdfPageFormat.letter,
     };
+    final pagina = ajustes.horizontal ? papel.landscape : papel;
+    const margen = 42.0;
+    final maqueta = MaquetaPdf(
+      fuentes: fuentes,
+      texto: fuente,
+      mono: fuentes.mono,
+      adjuntos: adjuntos,
+      anclas: {
+        for (final MapEntry(:key, :value) in indiceTitulos(
+          notas.map((nota) => (id: nota.id, titulo: nota.titulo)),
+        ).entries)
+          key: MaquetaPdf.anclaDe(value),
+      },
+      // Deja sitio al pie y a algo de texto en la misma página.
+      altoImagen: (pagina.height - 2 * margen) * .7,
+    );
     final bytes = ajustes.imagen;
     final imagen = bytes == null ? null : pdf.MemoryImage(bytes);
     for (final nota in notas) {
       documento.addPage(
         pdf.MultiPage(
           pageTheme: pdf.PageTheme(
-            pageFormat: ajustes.horizontal ? papel.landscape : papel,
+            pageFormat: pagina,
             theme: pdf.ThemeData.withFont(
               base: fuente,
               bold: fuente,
               italic: fuente,
               boldItalic: fuente,
             ),
-            margin: const pdf.EdgeInsets.all(42),
+            margin: const pdf.EdgeInsets.all(margen),
             buildBackground: imagen != null
                 ? (_) => _imagenPdf(ajustes, imagen)
                 : ajustes.marca == null
@@ -319,14 +412,7 @@ class PluginExportacion extends PluginNotekat {
                   ),
                 ),
           build: (_) => [
-            if (ajustes.titulo)
-              pdf.Text(
-                nota.titulo,
-                style: pdf.TextStyle(
-                  fontSize: 25,
-                  fontWeight: pdf.FontWeight.bold,
-                ),
-              ),
+            maqueta.titulo(nota.id, ajustes.titulo ? nota.titulo : null),
             if (ajustes.datos) ...[
               pdf.SizedBox(height: 6),
               pdf.Text(
@@ -338,12 +424,13 @@ class PluginExportacion extends PluginNotekat {
               ),
             ],
             if (ajustes.titulo || ajustes.datos) pdf.SizedBox(height: 20),
-            ..._bloquesPdf(_analizar(nota.contenido), mono),
+            ...maqueta.bloques(_analizar(nota.contenido)),
           ],
         ),
       );
     }
-    return documento.save();
+    final resultado = await documento.save();
+    return (resultado, maqueta.incrustados);
   }
 
   pdf.Widget _imagenPdf(AjustesExportacion ajustes, pdf.ImageProvider imagen) =>
@@ -397,75 +484,6 @@ class PluginExportacion extends PluginNotekat {
     ),
   );
 
-  List<pdf.Widget> _bloquesPdf(List<md.Node> nodos, pdf.Font mono) {
-    final resultado = <pdf.Widget>[];
-    for (final nodo in nodos) {
-      if (nodo is! md.Element) {
-        resultado.add(pdf.Paragraph(text: _texto(nodo)));
-        continue;
-      }
-      if (RegExp(r'^h[1-6]$').hasMatch(nodo.tag)) {
-        resultado.add(
-          pdf.Header(
-            level: int.parse(nodo.tag.substring(1)) - 1,
-            text: nodo.textContent,
-          ),
-        );
-      } else if (nodo.tag == 'ul' || nodo.tag == 'ol') {
-        var numero = 0;
-        for (final hijo in nodo.children ?? <md.Node>[]) {
-          resultado.add(
-            pdf.Paragraph(
-              text:
-                  '${nodo.tag == 'ol' ? '${++numero}.' : '•'} ${_texto(hijo)}',
-            ),
-          );
-        }
-      } else if (nodo.tag == 'pre') {
-        for (final linea in nodo.textContent.split('\n')) {
-          resultado.add(
-            pdf.Text(linea, style: pdf.TextStyle(font: mono, fontSize: 9)),
-          );
-        }
-        resultado.add(pdf.SizedBox(height: 12));
-      } else if (nodo.tag == 'table') {
-        final filas = <List<String>>[];
-        void recorrer(md.Node n) {
-          if (n is md.Element && n.tag == 'tr') {
-            filas.add(
-              (n.children ?? []).map((celda) => celda.textContent).toList(),
-            );
-          } else if (n is md.Element) {
-            for (final hijo in n.children ?? <md.Node>[]) {
-              recorrer(hijo);
-            }
-          }
-        }
-
-        recorrer(nodo);
-        if (filas.isNotEmpty) {
-          resultado.add(
-            pdf.TableHelper.fromTextArray(
-              headers: filas.first,
-              data: filas.skip(1).toList(),
-              cellStyle: const pdf.TextStyle(fontSize: 9),
-            ),
-          );
-        }
-      } else if (nodo.tag == 'hr') {
-        resultado.add(pdf.Divider());
-      } else {
-        resultado.add(
-          pdf.Paragraph(
-            text: _texto(nodo),
-            style: const pdf.TextStyle(fontSize: 11, lineSpacing: 4),
-          ),
-        );
-      }
-    }
-    return resultado;
-  }
-
   Uint8List _ods(List<Nota> notas) {
     final constructor = XmlBuilder();
     constructor.processing('xml', 'version="1.0" encoding="UTF-8"');
@@ -483,15 +501,15 @@ class PluginExportacion extends PluginNotekat {
           'office:spreadsheet',
           nest: () => constructor.element(
             'table:table',
-            attributes: {'table:name': 'Notas'},
+            attributes: {'table:name': t('Notas')},
             nest: () {
               final filas = [
                 [
-                  'Título',
-                  'Carpeta',
-                  'Contenido Markdown',
-                  'Etiquetas',
-                  'Modificada',
+                  t('Título'),
+                  t('Carpeta'),
+                  t('Contenido Markdown'),
+                  t('Etiquetas'),
+                  t('Modificada'),
                 ],
                 ...notas.map(
                   (nota) => [

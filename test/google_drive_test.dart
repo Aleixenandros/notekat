@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,7 +24,15 @@ class _Llavero implements AlmacenSecreto {
 class DriveFalso {
   late final HttpServer servidor;
   final archivos =
-      <String, ({String contenido, String siguiente, int orden})>{};
+      <String, ({String contenido, String? siguiente, int orden})>{};
+
+  /// Archivos por página del listado; `null` los devuelve todos juntos.
+  int? porPagina;
+
+  /// Sin `siguiente`, el archivo se lista con `appProperties: null` en lugar
+  /// de omitirlas.
+  var propiedadesNulas = false;
+  var listados = 0;
   final sesiones = <Map<String, dynamic>>[];
   var tokenValido = 'bueno';
   var reservados = 0;
@@ -56,18 +65,28 @@ class DriveFalso {
         );
       } else if (ruta == '/drive/v3/files') {
         expect(p.uri.queryParameters['spaces'], 'appDataFolder');
+        listados++;
+        final todos = archivos.entries.toList();
+        final desde = int.parse(p.uri.queryParameters['pageToken'] ?? '0');
+        final hasta = porPagina == null
+            ? todos.length
+            : (desde + porPagina!).clamp(0, todos.length);
         r.write(
           jsonEncode({
             'files': [
-              for (final e in archivos.entries)
+              for (final e in todos.sublist(desde, hasta))
                 {
                   'id': e.key,
                   'createdTime': DateTime.utc(2026)
                       .add(Duration(seconds: e.value.orden))
                       .toIso8601String(),
-                  'appProperties': {'siguiente': e.value.siguiente},
+                  if (e.value.siguiente != null)
+                    'appProperties': {'siguiente': e.value.siguiente}
+                  else if (propiedadesNulas)
+                    'appProperties': null,
                 },
             ],
+            if (hasta < todos.length) 'nextPageToken': '$hasta',
           }),
         );
       } else if (ruta == '/upload/drive/v3/files') {
@@ -86,7 +105,7 @@ class DriveFalso {
         } else {
           archivos[datos['id'] as String] = (
             contenido: cuerpo,
-            siguiente: (datos['appProperties'] as Map)['siguiente'] as String,
+            siguiente: (datos['appProperties'] as Map)['siguiente'] as String?,
             orden: creados++,
           );
         }
@@ -285,5 +304,100 @@ void main() {
       },
     );
     await expectLater(cuenta.token(), throwsA(isA<StateError>()));
+  });
+
+  test('Drive recorre todas las páginas del listado', () async {
+    drive.porPagina = 2;
+    final t = transporte(bueno);
+    addTearDown(t.cerrar);
+    await t.escribir('uno', null);
+    final vigente = drive.archivos.keys.single;
+    // Una cadena de versiones antiguas que la limpieza no llegó a borrar y
+    // que acaba en la vigente. Sin leer todas las páginas, la primera vieja
+    // parecería no tener sucesora y pasaría por la vigente.
+    for (var i = 0; i < 5; i++) {
+      drive.archivos['vieja$i'] = (
+        contenido: 'vieja',
+        siguiente: i == 4 ? vigente : 'vieja${i + 1}',
+        orden: -10 + i,
+      );
+    }
+    final antes = drive.listados;
+    final leido = await t.leer();
+    expect(leido.contenido, 'uno');
+    expect(drive.listados - antes, 3);
+    var version = leido.version;
+    for (final texto in ['dos', 'tres']) {
+      await t.escribir(texto, version);
+      version = (await t.leer()).version;
+    }
+    expect((await t.leer()).contenido, 'tres');
+    // Las viejas, aunque estuvieran en otras páginas, se han limpiado.
+    expect(drive.archivos.keys.where((id) => id.startsWith('vieja')), isEmpty);
+  });
+
+  for (final nulas in [false, true]) {
+    test('Drive admite un archivo sin appProperties '
+        '(${nulas ? 'nulas' : 'ausentes'})', () async {
+      drive.propiedadesNulas = nulas;
+      drive.archivos['huerfano'] = (
+        contenido: 'antiguo',
+        siguiente: null,
+        orden: -1,
+      );
+      final t = transporte(bueno);
+      addTearDown(t.cerrar);
+      final leido = await t.leer();
+      expect(leido.contenido, 'antiguo');
+      expect(leido.version, 'huerfano');
+      await t.escribir('nuevo', leido.version);
+      final nuevo = await t.leer();
+      expect(nuevo.contenido, 'nuevo');
+      await t.escribir('otro', nuevo.version);
+      expect((await t.leer()).contenido, 'otro');
+      expect(drive.archivos.containsKey('huerfano'), isFalse);
+    });
+  }
+
+  test('OAuth de escritorio se puede cancelar antes del límite', () async {
+    final abierto = Completer<void>();
+    final cuenta = CuentaGoogleEscritorio(
+      idCliente: 'cliente',
+      espera: const Duration(minutes: 5),
+      abrirNavegador: (_) async {
+        abierto.complete();
+        return true;
+      },
+    );
+    expect(cuenta.esperandoPermiso.value, isFalse);
+    final token = cuenta.token();
+    await abierto.future;
+    expect(cuenta.esperandoPermiso.value, isTrue);
+    cuenta.cancelarPermiso();
+    await expectLater(token, throwsA(isA<PermisoGoogleCancelado>()));
+    expect(cuenta.esperandoPermiso.value, isFalse);
+  });
+
+  test('Desconectar sin red olvida el permiso local y avisa', () async {
+    // Un puerto cerrado: la revocación falla como sin conexión.
+    final cerrado = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final puerto = cerrado.port;
+    await cerrado.close();
+    final llavero = _Llavero()..datos['google_drive_permiso'] = 'renovar';
+    final cuenta = CuentaGoogleEscritorio(
+      idCliente: 'cliente',
+      almacen: llavero,
+      revocacion: 'http://127.0.0.1:$puerto/revoke',
+    );
+    await cuenta.recordar(true);
+    await expectLater(
+      cuenta.desconectar(),
+      throwsA(isA<RevocacionGooglePendiente>()),
+    );
+    expect(llavero.datos, isEmpty);
+    await expectLater(
+      cuenta.token(interactivo: false),
+      throwsA(isA<PermisoGoogleNecesario>()),
+    );
   });
 }

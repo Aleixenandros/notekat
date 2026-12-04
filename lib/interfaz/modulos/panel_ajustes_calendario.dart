@@ -85,9 +85,11 @@ class PanelAjustesCalendario extends StatelessWidget {
                     DropdownMenuItem(
                       value: cal.id,
                       child: Text(
-                        cal.principal
-                            ? '${cal.nombre} (${t('Principal')})'
-                            : cal.nombre,
+                        [
+                          cal.nombre,
+                          if (cal.principal) ' (${t('Principal')})',
+                          if (cal.soloLectura) ' (${t('Solo lectura')})',
+                        ].join(),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -99,8 +101,10 @@ class PanelAjustesCalendario extends StatelessWidget {
                         final elegido = calendarios.firstWhere(
                           (cal) => cal.id == valor,
                         );
-                        c.configurar('cal_google_id', elegido.id);
-                        c.configurar('cal_google_nombre', elegido.nombre);
+                        c.configurarVarias({
+                          'cal_google_id': elegido.id,
+                          'cal_google_nombre': elegido.nombre,
+                        });
                       },
               ),
               const SizedBox(height: 14),
@@ -144,6 +148,16 @@ class PanelAjustesCalendario extends StatelessWidget {
                   key: const Key('cal-desconectar'),
                   onPressed: gestor.ocupado ? null : gestor.desconectar,
                   child: Text(t('Desconectar')),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: gestor.esperandoPermiso,
+                  builder: (context, esperando, _) => esperando
+                      ? TextButton(
+                          key: const Key('cal-cancelar-permiso'),
+                          onPressed: gestor.cancelarPermiso,
+                          child: Text(t('Cancelar')),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ],
             ),
@@ -211,7 +225,7 @@ class PanelAjustesCalendario extends StatelessWidget {
           OutlinedButton.icon(
             key: const Key('restablecer-calendario'),
             onPressed: () =>
-                AjustesCalendario.predeterminados.forEach(c.configurar),
+                c.configurarVarias(AjustesCalendario.predeterminados),
             icon: const Icon(Icons.restart_alt, size: 18),
             label: Text(t('Restablecer')),
           ),

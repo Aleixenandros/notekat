@@ -12,6 +12,46 @@ class PermisoGoogleNecesario implements Exception {
   String toString() => 'Vuelve a conectar con Google Drive.';
 }
 
+/// Notekat ha olvidado el acceso, pero no ha podido retirar el permiso en
+/// Google, normalmente por falta de conexión.
+class RevocacionGooglePendiente implements Exception {
+  const RevocacionGooglePendiente();
+  @override
+  String toString() => 'No se ha podido retirar el permiso en Google.';
+}
+
+/// El usuario ha dejado de esperar a que Google conceda el permiso.
+class PermisoGoogleCancelado implements Exception {
+  const PermisoGoogleCancelado();
+  @override
+  String toString() => 'Se ha cancelado la conexión con Google.';
+}
+
+/// Cuenta que espera el permiso en el navegador del sistema y puede dejar de
+/// esperar antes del límite.
+abstract interface class CuentaGoogleCancelable {
+  /// `true` mientras espera la respuesta del navegador.
+  ValueListenable<bool> get esperandoPermiso;
+
+  /// Deja de esperar: la petición en curso falla con [PermisoGoogleCancelado].
+  void cancelarPermiso();
+}
+
+/// Si [cuenta] espera ahora el permiso en el navegador. Las cuentas que no lo
+/// esperan así nunca lo están.
+ValueListenable<bool> esperandoPermisoDe(CuentaGoogle cuenta) =>
+    switch (cuenta) {
+      final CuentaGoogleCancelable cancelable => cancelable.esperandoPermiso,
+      _ => _sinEspera,
+    };
+final _sinEspera = ValueNotifier(false);
+
+void cancelarPermisoDe(CuentaGoogle cuenta) {
+  if (cuenta case final CuentaGoogleCancelable cancelable) {
+    cancelable.cancelarPermiso();
+  }
+}
+
 /// Proporciona tokens de acceso de Google con el alcance de Drive de Notekat.
 abstract interface class CuentaGoogle {
   /// Si esta compilación incluye credenciales para la plataforma actual.
@@ -26,7 +66,8 @@ abstract interface class CuentaGoogle {
   /// guardado, sin cerrar la sesión actual.
   Future<void> recordar(bool valor);
 
-  /// Revoca el permiso concedido y olvida los tokens.
+  /// Olvida los tokens y, si hay conexión, revoca el permiso concedido. Lo
+  /// local se borra siempre primero; un fallo de red no lo deshace.
   Future<void> desconectar();
 }
 
@@ -124,15 +165,20 @@ class CuentaGoogleSistema implements CuentaGoogle {
 
   @override
   Future<void> desconectar() async {
-    if (_inicio == null) return;
-    await _inicio;
     final token = _token;
     _token = null;
-    if (token != null) {
-      await GoogleSignIn.instance.authorizationClient.clearAuthorizationToken(
-        accessToken: token,
-      );
+    if (_inicio == null) return;
+    // Sin red, la revocación falla: el acceso local ya queda olvidado.
+    try {
+      await _inicio;
+      if (token != null) {
+        await GoogleSignIn.instance.authorizationClient.clearAuthorizationToken(
+          accessToken: token,
+        );
+      }
+      if (revocar) await GoogleSignIn.instance.disconnect();
+    } catch (_) {
+      throw const RevocacionGooglePendiente();
     }
-    if (revocar) await GoogleSignIn.instance.disconnect();
   }
 }

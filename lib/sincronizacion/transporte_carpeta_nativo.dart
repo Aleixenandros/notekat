@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import 'transporte.dart';
@@ -9,10 +10,55 @@ import 'transporte.dart';
 TransporteSincronizacion crearTransporteCarpeta(String ruta) =>
     TransporteCarpeta(ruta);
 
+/// Huella ya calculada de una copia, válida mientras el archivo conserve
+/// tamaño y fecha de modificación.
+class _HuellaConocida {
+  const _HuellaConocida(this.tamano, this.modificado, this.huella, this.vista);
+  final int tamano;
+  final DateTime modificado;
+  final String huella;
+
+  /// Cuándo se calculó, con el reloj de este equipo.
+  final DateTime vista;
+}
+
 class TransporteCarpeta implements TransporteSincronizacion {
   TransporteCarpeta(this.ruta);
   final String ruta;
   File get _archivo => File(p.join(ruta, 'notekat-boveda.json'));
+
+  /// Se crea un transporte en cada sincronización: la caché es de la ruta.
+  static final _conocidas = <String, _HuellaConocida>{};
+
+  /// Si la fecha del archivo está tan cerca del cálculo, otra escritura en el
+  /// mismo instante podría no cambiarla: se vuelve a leer. Cubre sistemas de
+  /// archivos con resolución de dos segundos, como FAT o algunos SMB.
+  static const _margenFecha = Duration(seconds: 3);
+
+  /// Como respaldo, la huella se recalcula leyendo el archivo de vez en cuando
+  /// aunque tamaño y fecha no cambien.
+  static const caducidadHuella = Duration(minutes: 30);
+
+  /// Lecturas completas de la copia.
+  @visibleForTesting
+  static int lecturas = 0;
+
+  static String _huella(String contenido) =>
+      sha256.convert(utf8.encode(contenido)).toString();
+
+  Future<void> _recordar(String huella) async {
+    try {
+      final datos = await _archivo.stat();
+      _conocidas[_archivo.path] = _HuellaConocida(
+        datos.size,
+        datos.modified,
+        huella,
+        DateTime.now(),
+      );
+    } on FileSystemException {
+      _conocidas.remove(_archivo.path);
+    }
+  }
 
   @override
   Future<DocumentoRemoto> leer() async {
@@ -21,16 +67,43 @@ class TransporteCarpeta implements TransporteSincronizacion {
         'La carpeta de sincronización no está disponible.',
       );
     }
-    if (!await _archivo.exists()) return const DocumentoRemoto(null, null);
+    if (!await _archivo.exists()) {
+      _conocidas.remove(_archivo.path);
+      return const DocumentoRemoto(null, null);
+    }
+    lecturas++;
     final contenido = await _archivo.readAsString();
-    return DocumentoRemoto(
-      contenido,
-      sha256.convert(utf8.encode(contenido)).toString(),
-    );
+    final huella = _huella(contenido);
+    await _recordar(huella);
+    return DocumentoRemoto(contenido, huella);
   }
 
+  /// La versión sigue siendo la huella del contenido, pero no se vuelve a leer
+  /// el archivo si su tamaño y su fecha coinciden con los de la última lectura
+  /// o escritura, salvo que esa fecha fuera demasiado reciente para fiarse de
+  /// ella o que haya pasado [caducidadHuella].
   @override
-  Future<String?> version() async => (await leer()).version;
+  Future<String?> version() async {
+    if (!await Directory(ruta).exists()) {
+      throw const FileSystemException(
+        'La carpeta de sincronización no está disponible.',
+      );
+    }
+    final datos = await _archivo.stat();
+    if (datos.type == FileSystemEntityType.notFound) {
+      _conocidas.remove(_archivo.path);
+      return null;
+    }
+    final conocida = _conocidas[_archivo.path];
+    if (conocida != null &&
+        conocida.tamano == datos.size &&
+        conocida.modificado == datos.modified &&
+        conocida.vista.difference(datos.modified) > _margenFecha &&
+        DateTime.now().difference(conocida.vista) < caducidadHuella) {
+      return conocida.huella;
+    }
+    return (await leer()).version;
+  }
 
   @override
   Future<String?> escribir(String contenido, String? versionAnterior) async {
@@ -40,6 +113,7 @@ class TransporteCarpeta implements TransporteSincronizacion {
     try {
       await bloqueo.lock(FileLock.exclusive);
       bloqueado = true;
+      // Con el bloqueo tomado se lee siempre: aquí no vale la caché.
       final actual = await leer();
       if (actual.version != versionAnterior) {
         throw CambioRemoto();
@@ -47,7 +121,9 @@ class TransporteCarpeta implements TransporteSincronizacion {
       final temporal = File('${_archivo.path}.tmp');
       await temporal.writeAsString(contenido, flush: true);
       await temporal.rename(_archivo.path);
-      return sha256.convert(utf8.encode(contenido)).toString();
+      final huella = _huella(contenido);
+      await _recordar(huella);
+      return huella;
     } finally {
       if (bloqueado) await bloqueo.unlock();
       await bloqueo.close();

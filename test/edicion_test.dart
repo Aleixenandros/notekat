@@ -294,7 +294,10 @@ void main() {
     probador,
   ) async {
     await preparar(probador, movil: true);
-    await probador.tap(find.byTooltip('Buscar en esta nota (Ctrl/Cmd+F)'));
+    // En estrecho, la búsqueda está en el menú de la nota.
+    await probador.tap(find.byTooltip('Opciones de la nota'));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('buscar-en-nota-menu')));
     await probador.pumpAndSettle();
     probador.view.viewInsets = const FakeViewPadding(bottom: 280);
     addTearDown(probador.view.resetViewInsets);

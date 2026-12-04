@@ -13,6 +13,7 @@ class EventoCalendario {
     this.googleId,
     this.googleEtag,
     this.googleCalendarioId,
+    this.recurrente = false,
   });
 
   final String id;
@@ -31,6 +32,11 @@ class EventoCalendario {
   final String? googleId;
   final String? googleEtag;
   final String? googleCalendarioId;
+
+  /// Serie periódica de Google Calendar (con `recurrence`). Notekat la muestra
+  /// en su primera fecha y no envía cambios ni borrados, que afectarían a toda
+  /// la serie.
+  final bool recurrente;
 
   /// Comprueba si el evento coincide con la fecha local [dia].
   bool ocupaDia(DateTime dia) {
@@ -68,6 +74,7 @@ class EventoCalendario {
     bool limpiarGoogle = false,
     String? googleEtag,
     String? googleCalendarioId,
+    bool? recurrente,
   }) => EventoCalendario(
     id: id,
     titulo: titulo ?? this.titulo,
@@ -83,6 +90,7 @@ class EventoCalendario {
     googleCalendarioId: limpiarGoogle
         ? null
         : (googleCalendarioId ?? this.googleCalendarioId),
+    recurrente: limpiarGoogle ? false : (recurrente ?? this.recurrente),
   );
 
   Map<String, Object?> aJson() => {
@@ -98,6 +106,7 @@ class EventoCalendario {
     if (googleId != null) 'googleId': googleId,
     if (googleEtag != null) 'googleEtag': googleEtag,
     if (googleCalendarioId != null) 'googleCalendarioId': googleCalendarioId,
+    if (recurrente) 'recurrente': true,
   };
 
   factory EventoCalendario.desdeJson(Map<String, dynamic> datos) {
@@ -122,6 +131,7 @@ class EventoCalendario {
       googleId: datos['googleId'] as String?,
       googleEtag: datos['googleEtag'] as String?,
       googleCalendarioId: datos['googleCalendarioId'] as String?,
+      recurrente: datos['recurrente'] as bool? ?? false,
     );
   }
 }

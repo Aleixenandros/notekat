@@ -1,5 +1,56 @@
 # Historial de cambios
 
+## [0.9.0] — 2026-12-04
+
+### Pestañas
+- **Grupos de pestañas** con nombre y uno de ocho colores. La etiqueta del grupo va delante de sus pestañas; pulsarla lo pliega y su menú permite editarlo, moverlo, desagruparlo o cerrarlo entero. Arrastrar una pestaña la lleva al grupo en el que se suelta.
+- **Pestañas fijadas**: compactas, siempre delante y a salvo de **Cerrar las demás**.
+- Módulo **Pestañas** para organizarlas en una página y elegir la fila horizontal o una columna vertical.
+- **Ctrl+Tab** / **Ctrl+Mayús+Tab** (y **Ctrl+AvPág** / **Ctrl+RePág**; en macOS también **Cmd+Alt+→/←**) recorren las pestañas.
+- Cada pestaña recuerda su cursor, su desplazamiento y lo que se puede deshacer. Una pestaña reabierta vuelve a su grupo o a su fijación. Al cerrar una pestaña se pasa a la de la derecha.
+- Las pestañas de notas que una sincronización elimina, manda a la papelera o lleva a otro espacio se cierran solas.
+
+### Datos y recuperación
+- **Copia de seguridad completa** en **Opciones → Almacenamiento**: un ZIP con toda la bóveda, sin credenciales, que se comprueba y se resume antes de restaurar. Restaurar fusiona sin borrar nada y deja lo sustituido en el historial.
+- **Web: una sola pestaña edita cada bóveda.** Si se abre en otra pestaña del navegador, esa queda en solo lectura con **Tomar el control**. Antes, dos pestañas podían borrarse notas la una a la otra.
+- Una bóveda con un archivo de nota o de adjunto dañado se abre igualmente con el resto y avisa de cuántos no se han podido leer, sin tocar los dañados.
+- Al eliminar un espacio con carpeta propia se olvida esa carpeta, también al volver a abrir Notekat.
+- Los idiomas personales de una bóveda ya no se quedan aplicados al abrir otra.
+- Cambiar solo el icono de un espacio deja la sincronización pendiente, como cualquier otro cambio.
+
+### Sincronización
+- **Resolver conflictos**: desde el aviso de la sincronización o el pie de la columna, **Revisar conflictos** enseña cada pareja con sus diferencias para conservar una, las dos o combinarlas. Lo descartado queda en el historial. Si las dos versiones tienen el mismo texto, ya no se crea una copia.
+- **WebDAV** exige HTTPS cuando hay contraseña; para un NAS en la red local se puede permitir HTTP por servidor. **Probar conexión** comprueba la carpeta sin escribir, y los fallos se explican uno a uno (credenciales, permisos, carpeta, servidor que no es WebDAV, ETag, CORS en la web) sin mostrar la dirección ni la contraseña.
+- **Google Drive** lee bien carpetas con muchas versiones (paginación) y se puede cancelar la espera del permiso. Desconectar funciona sin red.
+- **Google Calendar**: los eventos guardados con el calendario «principal» ya no se duplican al elegirlo por su nombre; un evento rechazado por Google ya no detiene la sincronización; los calendarios de solo lectura y las series periódicas no reciben cambios que no aceptarían.
+- La carpeta de escritorio o NAS solo vuelve a leer la copia cuando cambia, y una sincronización sin cambios avisa menos veces a la interfaz.
+
+### Notas, búsqueda y conexiones
+- **Importar carpeta**: trae una colección de Markdown (de Obsidian, por ejemplo; en la web, en un ZIP) con vista previa de lo que entra, lo que se omite y por qué. Conserva subcarpetas, adjunta las imágenes, convierte los enlaces relativos en `[[ ]]` y, si se repite, solo trae lo que ha cambiado. Acepta archivos en Windows-1252, latin1 y UTF-16.
+- Importar notas sueltas entra ahora en un solo paso, con una sola pestaña, respeta la carpeta filtrada y sanea los títulos con `[`, `]` o `|`.
+- **Pegar una captura** con **Ctrl/Cmd+V** la guarda como adjunto en el cursor, y en escritorio se pueden **soltar archivos** sobre la nota para adjuntarlos.
+- **Opciones → Almacenamiento → Adjuntos** muestra cuánto ocupan y **Liberar adjuntos sin usar** borra, tras una vista previa, los que no usa ninguna nota, versión ni la papelera.
+- **Buscar sin tildes**: la apertura rápida y la búsqueda de la columna encuentran «Guía» escribiendo «guia». Abrir desde la búsqueda de la columna lleva a la primera coincidencia.
+- Los **enlaces entrantes** muestran la frase de cada mención y la abren en ese punto.
+- **Ver alrededor en el mapa**: la nota con las que enlaza y las que la enlazan; con el botón derecho o una pulsación larga se centra en otra.
+- **Mover a otro espacio** permite elegir la carpeta de destino, y los enlaces entre las notas que viajan juntas siguen a sus títulos nuevos.
+- **Abrir ubicación del archivo** en el menú de la nota y en la paleta (Linux, Windows y macOS).
+- Una tarea vinculada a una nota que está en la papelera lo explica y ofrece **Restaurar**.
+- Al crear una nota, el cursor queda en el cuerpo, listo para escribir.
+- El índice de encabezados respeta el modo: en Leer desplaza la vista y en Editar sitúa el cursor. Buscar en la nota ya no quita la vista dividida.
+- **Ctrl/Cmd+B** y los demás atajos de formato ya no cambian la nota en modo Leer, y en macOS usan Cmd.
+
+### Exportación
+- El menú **Exportar a…** dice qué saldrá: «HTML (ZIP con adjuntos)», «PDF»…
+- El **PDF** incrusta imágenes PNG y JPEG y conserva negrita, cursiva, código, enlaces (también entre notas), listas anidadas, casillas, citas y tablas, con marcadores en los títulos. Los adjuntos que no se imprimen salen al lado, en un ZIP.
+- El HTML enlaza entre sí las notas exportadas juntas y declara el idioma de la aplicación; la hoja ODS traduce sus cabeceras.
+
+### Móvil y primera apertura
+- En una bóveda nueva, **Crear mi primera nota** y **Ver ejemplos** aparecen antes del texto de bienvenida.
+- La barra inferior dice **Nueva** y **Buscar notas**; **Buscar en esta nota** y **Detalles de la nota** pasan al menú de la nota.
+- Los botones Editar, Dividir y Leer miden al menos 48 × 48 en Android e iOS.
+- La cabecera del mapa ya no le quita sitio al mapa en ventanas estrechas.
+
 ## [0.8.3] — 2026-12-03
 
 - **El código con HTML ya no se corta en la lectura.** Un texto entre comillas invertidas con una etiqueta al principio de una línea (`<tbody>`, `<tr>`, `<div>`…) se quedaba en su primera línea y el resto desaparecía. Notekat no interpreta HTML, y ahora lo trata siempre como texto: se ve entero, escrito tal cual, dentro o fuera del código, en la lectura y al exportar.

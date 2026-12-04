@@ -134,6 +134,61 @@ void main() {
     expect(c.notas.single.titulo, 'Viajera');
   });
 
+  test('Mover a otro espacio deja las notas en la carpeta elegida', () async {
+    final c = await _abrir();
+    final suelta = c.crearNota(titulo: 'Suelta');
+    c.anadirCarpeta('Recetas');
+    c.crearEspacio('Cocina');
+    final cocina = c.espacioActivo;
+    c.anadirCarpeta('Postres/Fríos');
+    c.cambiarEspacio('');
+    c.moverNotasAEspacio([suelta.id], cocina, carpeta: 'Postres/Fríos');
+    expect(c.notaPorId(suelta.id)!.carpeta, 'Postres/Fríos');
+    // Una carpeta que allí no existe no se inventa: va a la raíz.
+    final otra = c.crearNota(titulo: 'Otra');
+    c.moverNotasAEspacio([otra.id], cocina, carpeta: 'Inventada');
+    expect(c.notaPorId(otra.id)!.carpeta, '');
+    // Una carpeta entera, dentro de otra del destino.
+    c.crearNota(titulo: 'Pan', enCarpeta: 'Recetas');
+    expect(
+      c.moverCarpetaAEspacio('Recetas', cocina, dentroDe: 'Postres'),
+      isNull,
+    );
+    expect(c.carpetasDe(cocina), contains('Postres/Recetas'));
+    expect(
+      c.moverCarpetaAEspacio('Nada', cocina, dentroDe: 'Inventada'),
+      isNotNull,
+    );
+  });
+
+  test('Las notas que se mueven juntas siguen enlazadas', () async {
+    final c = await _abrir();
+    c.crearEspacio('Trabajo');
+    final trabajo = c.espacioActivo;
+    c.crearNota(titulo: 'Ideas', contenido: 'de aquí');
+    c.cambiarEspacio('');
+    final ideas = c.crearNota(titulo: 'Ideas', contenido: 'propias');
+    final plan = c.crearNota(
+      titulo: 'Plan',
+      contenido: 'Ver [[Ideas]] y [[ideas|esto]]; `[[Ideas]]` es código.',
+    );
+    c.moverNotasAEspacio([ideas.id, plan.id], trabajo);
+    expect(c.notaPorId(ideas.id)!.titulo, 'Ideas (2)');
+    expect(
+      c.notaPorId(plan.id)!.contenido,
+      'Ver [[Ideas (2)]] y [[Ideas (2)|esto]]; `[[Ideas]]` es código.',
+    );
+  });
+
+  test('Los títulos no admiten lo que rompe un enlace', () async {
+    final c = await _abrir();
+    final nota = c.crearNota(titulo: 'Acta [v2] a|b');
+    expect(nota.titulo, 'Acta (v2) a-b');
+    final antes = c.notaPorId(nota.id)!.modificadaEl;
+    expect(c.renombrarNota(nota.id, nota.titulo), isNull);
+    expect(c.notaPorId(nota.id)!.modificadaEl, antes);
+  });
+
   test(
     'Mover una carpeta a otro espacio se lleva todo lo que contiene',
     () async {

@@ -18,6 +18,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
     this.externos, {
     Set<String> activos = const {},
     Set<String> noDisponibles = const {},
+    this.alRetirarEspacio,
   }) : _activos = {...activos},
        _noDisponibles = {...noDisponibles};
 
@@ -29,6 +30,10 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
   Set<String> _noDisponibles;
   Set<String> get activos => {..._activos};
   Set<String> get noDisponibles => {..._noDisponibles};
+
+  /// Un espacio con carpeta propia ya no existe: eliminado aquí o al
+  /// sincronizar.
+  final Future<void> Function(String id)? alRetirarEspacio;
 
   @override
   String get location => principal.location;
@@ -43,6 +48,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
     final notas = {for (final nota in base.notas) nota.id: nota};
     final adjuntos = {for (final a in base.adjuntos) a.id: a};
     final historial = {...base.historial};
+    final ignorados = [...base.archivosIgnorados];
     for (final MapEntry(key: id, value: repositorio) in externos.entries) {
       if (!ids.contains(id)) continue;
       final Boveda? propia;
@@ -56,6 +62,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
         continue;
       }
       _activos.add(id);
+      ignorados.addAll(propia?.archivosIgnorados ?? const []);
       for (final nota in propia?.notas ?? const <Nota>[]) {
         // Un cierre a medias puede dejarla en dos sitios.
         final otra = notas[nota.id];
@@ -93,6 +100,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
       adjuntos: adjuntos.values.toList(),
       historial: historial,
       espaciosNoDisponibles: noDisponibles,
+      archivosIgnorados: ignorados,
     );
   }
 
@@ -158,7 +166,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
       Boveda parte,
     ) async {
       try {
-        await repositorio.guardar(parte);
+        await repositorio.guardar(parte, retirarSobrantes: false);
         escritos[repositorio] = parte;
       } catch (error, pila) {
         fallo ??= error;
@@ -180,11 +188,16 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
           for (final nota in boveda.notas)
             if (!propias.contains(nota.id)) nota.id,
         },
-        adjuntos: {
-          for (final adjunto in boveda.adjuntos)
-            if (!propios.contains(adjunto.id)) adjunto.id,
-        },
+        // También los que ya no están en la bóveda, como los liberados.
+        adjuntos: repositorio.adjuntosGuardados.difference(propios),
       );
+    }
+    // La carpeta de un espacio que ya no existe acaba de vaciarse: sus notas
+    // están en otro. Desde ahora no se usa.
+    final existentes = boveda.espacios.map((e) => e.id).toSet();
+    for (final id in _activos.difference(existentes)) {
+      _activos.remove(id);
+      await alRetirarEspacio?.call(id);
     }
   }
 

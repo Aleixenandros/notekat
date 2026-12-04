@@ -9,6 +9,7 @@ import '../../sincronizacion/almacen_secreto.dart';
 import '../../sincronizacion/cuenta_google.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../componentes/pie_sincronizacion.dart';
+import '../componentes/resolver_conflictos.dart';
 import '../tema_aplicacion.dart';
 
 class PanelSincronizacion extends StatefulWidget {
@@ -146,6 +147,21 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           t('Usa HTTPS para proteger las credenciales.'),
           style: explicacion,
         ),
+        // Con HTTP y credenciales no se envía nada sin una confirmación
+        // expresa, que se recuerda solo para esta dirección.
+        if (_gestor.webDavInseguro)
+          SwitchListTile(
+            key: const Key('webdav-permitir-http'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(t('Permitir HTTP sin cifrar para este servidor')),
+            subtitle: Text(
+              t(
+                'La contraseña viajará sin cifrar. Úsalo solo en una red de confianza.',
+              ),
+            ),
+            value: _gestor.httpPermitido,
+            onChanged: ocupado ? null : _gestor.permitirHttp,
+          ),
         const SizedBox(height: 12),
         Text(
           t(
@@ -230,28 +246,52 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
         ),
       ],
       const SizedBox(height: 25),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.icon(
-          onPressed:
-              ocupado || (tipo == 'google_drive' && !cuentaGoogle.disponible)
-              ? null
-              : _gestor.sincronizar,
-          icon: ocupado
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.sync),
-          label: Text(t(ocupado ? 'Sincronizando…' : 'Sincronizar ahora')),
-        ),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          FilledButton.icon(
+            onPressed:
+                ocupado || (tipo == 'google_drive' && !cuentaGoogle.disponible)
+                ? null
+                : _gestor.sincronizar,
+            icon: ocupado
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+            label: Text(t(ocupado ? 'Sincronizando…' : 'Sincronizar ahora')),
+          ),
+          if (tipo == 'webdav')
+            OutlinedButton.icon(
+              key: const Key('webdav-probar'),
+              onPressed: ocupado || _gestor.direccion.isEmpty
+                  ? null
+                  : _gestor.probarConexion,
+              icon: const Icon(Icons.network_check, size: 18),
+              label: Text(t('Probar conexión')),
+            ),
+          if (tipo == 'google_drive')
+            ValueListenableBuilder(
+              valueListenable: _gestor.esperandoPermiso,
+              builder: (context, esperando, _) => esperando
+                  ? TextButton(
+                      key: const Key('google-cancelar-permiso'),
+                      onPressed: _gestor.cancelarPermiso,
+                      child: Text(t('Cancelar')),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+        ],
       ),
       if (_gestor.mensaje != null)
         Padding(
           padding: const EdgeInsets.only(top: 20),
           child: SelectableText(_gestor.mensaje!),
         ),
+      ResumenConflictos(controlador: _gestor.controlador),
       const SizedBox(height: 20),
       Text(
         t('Última sincronización: {fecha}', {

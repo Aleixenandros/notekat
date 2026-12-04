@@ -173,6 +173,12 @@ void main() {
     await p.pump(const Duration(seconds: 31));
     expect(destino.contenido, contains('Trabajo'));
     expect(g.estado, EstadoSincronizacion.alDia);
+    // Cambiar solo el icono también cuenta.
+    c.cambiarIconoEspacio(c.espacios.last.id, 'trabajo');
+    expect(g.estado, EstadoSincronizacion.pendiente);
+    await p.pump(const Duration(seconds: 31));
+    expect(destino.contenido, contains('"trabajo"'));
+    expect(g.estado, EstadoSincronizacion.alDia);
     await cerrar();
   });
 

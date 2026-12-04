@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../tema_aplicacion.dart';
-import 'elementos_comunes.dart';
+import 'resolver_conflictos.dart';
 
 /// Fecha y hora cortas; hoy se dice, en vez de repetir la fecha.
 String fechaSincronizacion(BuildContext context, DateTime fecha) {
@@ -39,8 +39,7 @@ class PieSincronizacion extends StatelessWidget {
       return;
     }
     await gestor.sincronizar();
-    final mensaje = gestor.mensaje;
-    if (mensaje != null && context.mounted) mostrarAviso(context, mensaje);
+    if (context.mounted) avisarSincronizacion(context, gestor);
   }
 
   @override

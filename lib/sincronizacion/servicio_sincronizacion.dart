@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../aplicacion/adjuntos_sin_uso.dart';
 import '../aplicacion/controlador_boveda.dart';
 import '../dominio/boveda.dart';
 import '../dominio/espacio.dart';
@@ -85,6 +86,14 @@ ResultadoMezcla mezclarNotas(
       resultado[remota.id] = remota;
       continue;
     }
+    // Los dos cambios dejan lo mismo, por ejemplo el mismo conflicto resuelto
+    // en dos dispositivos: no hay ninguna versión que conservar aparte.
+    if (_mismoContenido(local, remota)) {
+      if (remota.modificadaEl.isAfter(local.modificadaEl)) {
+        resultado[remota.id] = remota;
+      }
+      continue;
+    }
     final idConflicto = '${remota.id}-${huellaRemota.substring(0, 12)}';
     if (!resultado.containsKey(idConflicto)) {
       resultado[idConflicto] = Nota.desdeJson({
@@ -109,6 +118,12 @@ ResultadoMezcla mezclarNotas(
     return titulo == nota.titulo ? nota : nota.copiar(titulo: titulo);
   }).toList();
   return ResultadoMezcla(notas, conflictos);
+}
+
+/// Iguales salvo por la fecha de modificación.
+bool _mismoContenido(Nota una, Nota otra) {
+  String sinFecha(Nota nota) => jsonEncode(nota.aJson()..remove('updatedAt'));
+  return sinFecha(una) == sinFecha(otra);
 }
 
 /// Descarta las notas eliminadas definitivamente en algún dispositivo. Se
@@ -311,6 +326,9 @@ class ServicioSincronizacion {
         PlanCompartido.desdeJson(controlador.preferencias[clavePlan]),
         espacios: {for (final espacio in espacios) espacio.id},
       );
+      // La copia compartida conserva todos los adjuntos: otro dispositivo
+      // puede seguir usándolos. Los liberados aquí no vuelven a este salvo que
+      // una nota los mencione de nuevo.
       final adjuntos = {
         for (final adjunto in [...controlador.adjuntos, ...remoto.adjuntos])
           adjunto.id: adjunto,
@@ -322,6 +340,19 @@ class ServicioSincronizacion {
         espacios: _compartibles(espacios),
         purgadas: eliminadas,
         adjuntos: adjuntos,
+      );
+      // Lo que queda aquí si nada cambia durante el envío.
+      final aqui = Boveda(
+        notas: compartida.notas,
+        carpetas: compartida.carpetas,
+        espacios: compartida.espacios,
+        purgadas: compartida.purgadas,
+        adjuntos: adjuntosRecibidos(
+          locales: controlador.adjuntos,
+          remotos: remoto.adjuntos,
+          liberados: controlador.adjuntosLiberados,
+          notas: mezcla.notas,
+        ),
       );
       // Escribir remotamente antes de aplicar; un 412 no modifica la bóveda local.
       // Si el destino ya contiene lo mismo no se vuelve a subir.
@@ -374,40 +405,44 @@ class ServicioSincronizacion {
         planAnterior,
         espacios: {for (final espacio in espaciosPosteriores) espacio.id},
       );
+      final recibidos = adjuntosRecibidos(
+        locales: controlador.adjuntos,
+        remotos: adjuntos,
+        liberados: controlador.adjuntosLiberados,
+        notas: posteriores.notas,
+      );
       final resultado = Boveda(
         notas: posteriores.notas,
         carpetas: _principales(espaciosPosteriores),
         espacios: _compartibles(espaciosPosteriores),
         purgadas: eliminadasDespues,
-        adjuntos: {
-          for (final adjunto in [...controlador.adjuntos, ...adjuntos])
-            adjunto.id: adjunto,
-        }.values.toList(),
+        adjuntos: recibidos,
       );
       if (huellaCompartida(resultado, plan: planPosterior.plan) !=
           huellaCompartida(controlador.instantanea)) {
         controlador.aplicarSincronizacion(
           posteriores.notas,
           _principales(espaciosPosteriores),
-          adjuntos: adjuntos,
+          adjuntos: recibidos,
           espacios: espaciosPosteriores,
           purgadas: eliminadasDespues,
           plan: planPosterior.plan,
         );
       }
-      controlador.configurar(claveCarpetas, _principales(espacios));
-      controlador.configurar(
-        claveEspacios,
-        _compartibles(espacios).map((espacio) => espacio.aJson()).toList(),
-      );
-      controlador.configurar(clave, {
-        for (final nota in mezcla.notas) nota.id: huellaNota(nota),
+      // Todo de una vez: un solo aviso a la interfaz y un solo guardado.
+      controlador.configurarVarias({
+        claveCarpetas: _principales(espacios),
+        claveEspacios: _compartibles(espacios)
+            .map((espacio) => espacio.aJson())
+            .toList(),
+        clave: {for (final nota in mezcla.notas) nota.id: huellaNota(nota)},
+        clavePlan: plan.plan.aJson(),
+        // Se compara con este dispositivo, que puede no tener los liberados.
+        claveHuella: huellaCompartida(aqui, plan: plan.plan),
+        claveVersion: version,
+        // La hora de inicio: lo escrito durante el envío sigue pendiente.
+        'ultima_sincronizacion': inicio.toIso8601String(),
       });
-      controlador.configurar(clavePlan, plan.plan.aJson());
-      controlador.configurar(claveHuella, huella);
-      controlador.configurar(claveVersion, version);
-      // La hora de inicio: lo escrito durante el envío sigue pendiente.
-      controlador.configurar('ultima_sincronizacion', inicio.toIso8601String());
       await controlador.guardarPendientes();
       if (controlador.estadoGuardado == EstadoGuardado.error) {
         throw StateError(

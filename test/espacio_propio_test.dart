@@ -10,6 +10,7 @@ import 'package:notekat/dominio/adjunto.dart';
 import 'package:notekat/dominio/espacio.dart';
 import 'package:notekat/sincronizacion/servicio_sincronizacion.dart';
 import 'package:notekat/sincronizacion/transporte_carpeta_nativo.dart';
+import 'package:notekat/ubicacion/archivo_nota.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -91,6 +92,39 @@ void main() {
     final otra = await reabrir();
     expect(otra.todasLasNotas.length, c.todasLasNotas.length);
     expect(otra.adjuntoPorId(adjunto), isNotNull);
+  });
+
+  test('La ruta del archivo de una nota sigue a su espacio', () async {
+    for (final (nota, base) in [
+      (propia, 'trabajo'),
+      (comun, 'soporte/vault'),
+    ]) {
+      final archivo = rutaArchivoNota(c.repositorio, c.notaPorId(nota)!)!;
+      expect(archivo, p.join(ruta(base), 'notes', '$nota.md'));
+      expect(File(archivo).existsSync(), isTrue);
+    }
+  });
+
+  test('Al eliminar el espacio, su carpeta queda libre', () async {
+    c.eliminarEspacio(id, conservar: true);
+    await c.guardarPendientes();
+    expect(ubicacion.carpetaEspacio(id), isNull);
+    expect(
+      File(ruta('soporte/ubicacion.json')).existsSync(),
+      isFalse,
+      reason: 'no queda ninguna ruta que recordar',
+    );
+    // Ya no escribe en ella.
+    final antes = File(ruta('trabajo/workspace.json')).lastModifiedSync();
+    c.crearNota(titulo: 'Después', contenido: 'b');
+    await c.guardarPendientes();
+    expect(File(ruta('trabajo/workspace.json')).lastModifiedSync(), antes);
+    // Y se puede elegir para otro espacio.
+    final destino = await ubicacion.examinar(ruta('trabajo'));
+    expect(destino.ruta, ruta('trabajo'));
+    final otra = await reabrir();
+    expect(otra.notaPorId(propia), isNotNull);
+    expect(ubicacion.carpetaEspacio(id), isNull);
   });
 
   test('Vuelve con los demás y conserva la copia de la carpeta', () async {

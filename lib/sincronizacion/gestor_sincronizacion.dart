@@ -120,7 +120,7 @@ class GestorSincronizacion extends ChangeNotifier {
     _notificar();
   }
 
-  void configurar(String clave, String valor) {
+  void configurar(String clave, String? valor) {
     _mensaje = null;
     _fallo = false;
     _reactivar();
@@ -166,6 +166,7 @@ class GestorSincronizacion extends ChangeNotifier {
       for (final espacio in controlador.espacios) ...[
         espacio.id,
         espacio.nombre,
+        espacio.icono,
         ...espacio.carpetas,
       ],
     ]),
@@ -217,12 +218,70 @@ class GestorSincronizacion extends ChangeNotifier {
     }
   }
 
+  /// Olvida la cuenta aunque no haya conexión: la interfaz deja de mostrarla
+  /// conectada antes de intentar nada en la red.
   Future<void> desconectarGoogle() => _ejecutar(() async {
-    await _cuenta.desconectar();
     controlador.configurar('google_drive_correo', null);
+    try {
+      await _cuenta.desconectar();
+    } on RevocacionGooglePendiente {
+      return t(
+        'Notekat ha olvidado el acceso, pero no ha podido retirar el permiso en Google. Puedes hacerlo en myaccount.google.com/permissions.',
+      );
+    }
     return t(
       'Notekat ha olvidado la cuenta. Puedes retirar el permiso en myaccount.google.com/permissions.',
     );
+  });
+
+  /// Mientras se espera el permiso en el navegador, se puede cancelar.
+  ValueListenable<bool> get esperandoPermiso => esperandoPermisoDe(_cuenta);
+
+  void cancelarPermiso() => cancelarPermisoDe(_cuenta);
+
+  /// La dirección WebDAV es HTTP sin cifrar y se enviarían credenciales.
+  bool get webDavInseguro => TransporteWebDav.exigeHttps(
+    direccion,
+    conCredenciales: usuario.isNotEmpty || _contrasena.isNotEmpty,
+  );
+
+  /// El usuario ha aceptado HTTP sin cifrar para esta dirección concreta: si
+  /// cambia, hay que volver a aceptarlo.
+  bool get httpPermitido =>
+      direccion.isNotEmpty &&
+      controlador.preferencias['webdav_http_permitido'] == direccion;
+
+  void permitirHttp(bool valor) =>
+      configurar('webdav_http_permitido', valor ? direccion : null);
+
+  TransporteWebDav _webDav() => TransporteWebDav(
+    direccion,
+    usuario,
+    _contrasena,
+    permitirHttp: httpPermitido,
+  );
+
+  /// Comprueba la carpeta WebDAV sin escribir nada.
+  Future<void> probarConexion() => _ejecutar(() async {
+    if (direccion.isEmpty) {
+      throw FormatException(t('Configura un destino de sincronización.'));
+    }
+    final transporte = _webDav();
+    try {
+      return switch (await transporte.probar()) {
+        PruebaWebDav.conCopia => t(
+          'Conexión correcta. La carpeta ya contiene una copia de Notekat.',
+        ),
+        PruebaWebDav.sinCopia => t(
+          'Conexión correcta. La carpeta aún no contiene ninguna copia de Notekat.',
+        ),
+        PruebaWebDav.sinComprobarCopia => t(
+          'Conexión correcta. El servidor no permite comprobar la copia sin descargarla.',
+        ),
+      };
+    } finally {
+      transporte.cerrar();
+    }
   });
 
   /// Arranca los disparadores automáticos. Se llama con la bóveda ya abierta.
@@ -271,11 +330,8 @@ class GestorSincronizacion extends ChangeNotifier {
   void cambiarRecordar(bool valor) =>
       controlador.configurar('sinc_recordar', valor);
 
-  void restablecerAjustes() {
-    for (final entrada in AjustesSincronizacion.predeterminados.entries) {
-      controlador.configurar(entrada.key, entrada.value);
-    }
-  }
+  void restablecerAjustes() =>
+      controlador.configurarVarias(AjustesSincronizacion.predeterminados);
 
   void _reactivar() {
     _suspendida = false;
@@ -447,7 +503,7 @@ class GestorSincronizacion extends ChangeNotifier {
       transporte = drive;
     } else {
       transporte = tipo == 'webdav'
-          ? TransporteWebDav(direccion, usuario, _contrasena)
+          ? _webDav()
           : crearTransporteCarpeta(carpeta);
     }
     // El destino se fija aquí: la configuración puede cambiar durante el envío.
@@ -515,7 +571,7 @@ class GestorSincronizacion extends ChangeNotifier {
       }
       // Sin conexión no hay nada que corregir: se reintentará más tarde.
       _fallo = interactiva || !_esPasajero(error);
-      _mensaje = _describir(error, enDrive);
+      _mensaje = _describir(error, enDrive: enDrive);
       if (!interactiva) _suspendida = _suspendida || _exigeAtencion(error);
     } finally {
       _ocupado = false;
@@ -533,16 +589,47 @@ class GestorSincronizacion extends ChangeNotifier {
   /// Insistir con credenciales rechazadas puede bloquear la cuenta.
   bool _exigeAtencion(Object error) =>
       error is CopiaRemotaAusente ||
+      (error is ErrorWebDav &&
+          error.fallo != FalloWebDav.ruta &&
+          error.fallo != FalloWebDav.noEsWebDav) ||
       (error is DioException &&
           (error.response?.statusCode == 401 ||
               (tipo == 'webdav' && error.response?.statusCode == 403)));
 
-  static String _describir(Object error, bool enDrive) {
+  /// Los mensajes nunca incluyen la dirección, el usuario ni la contraseña:
+  /// se pueden copiar para pedir ayuda.
+  static String _describir(Object error, {required bool enDrive}) {
     if (error is CambioRemotoGoogleDrive) {
       return t('La copia de Google Drive ha cambiado. Vuelve a sincronizar.');
     }
     if (error is PermisoGoogleNecesario) {
       return t('Vuelve a conectar con Google Drive.');
+    }
+    if (error is PermisoGoogleCancelado) {
+      return t('Se ha cancelado la conexión con Google.');
+    }
+    if (error is ErrorWebDav) {
+      final texto = switch (error.fallo) {
+        FalloWebDav.inseguro => t(
+          'La dirección usa HTTP sin cifrar y la contraseña viajaría en claro. Usa HTTPS o permite HTTP para este servidor.',
+        ),
+        FalloWebDav.autenticacion => t(
+          'El servidor rechaza el usuario o la contraseña. Revisa las credenciales; en Nextcloud, usa una contraseña de aplicación.',
+        ),
+        FalloWebDav.permisos => t(
+          'El usuario no tiene permiso para usar esta carpeta del servidor.',
+        ),
+        FalloWebDav.ruta => t(
+          'La carpeta no existe en el servidor. Revisa la URL y crea antes la carpeta.',
+        ),
+        FalloWebDav.noEsWebDav => t(
+          'La dirección no responde como una carpeta WebDAV. Revisa la URL.',
+        ),
+        FalloWebDav.sinEtag => t(
+          'El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.',
+        ),
+      };
+      return error.codigo == null ? texto : '$texto HTTP ${error.codigo}';
     }
     if (error is CopiaRemotaAusente) {
       return t(
@@ -554,6 +641,13 @@ class GestorSincronizacion extends ChangeNotifier {
     final codigo = error.response?.statusCode;
     if (codigo == 412) {
       return t('El servidor ha cambiado. Vuelve a sincronizar.');
+    }
+    // En web, el navegador oculta la respuesta si el servidor no permite
+    // CORS: el error no se distingue de una caída de red.
+    if (kIsWeb && !enDrive && error.response == null) {
+      return t(
+        'No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.',
+      );
     }
     return t(
           enDrive ? 'No se pudo conectar con Google Drive.' : 'No se pudo conectar. Revisa la URL, las credenciales y los permisos del servidor.',

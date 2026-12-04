@@ -9,9 +9,11 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../edicion/adjuntos_entrantes.dart';
 import '../edicion/autocompletado.dart';
 import '../edicion/controlador_texto_nota.dart';
 import '../edicion/operaciones_markdown.dart';
@@ -21,10 +23,12 @@ import '../edicion/resaltado_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../dominio/adjunto.dart';
 import '../../dominio/casillas.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import 'apertura_rapida.dart';
+import 'aviso_solo_lectura.dart';
 import 'dialogos_insercion.dart';
 import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
@@ -33,6 +37,7 @@ import 'selector_emoticonos.dart';
 import 'selector_espacio.dart';
 import 'dialogo_adjuntos.dart';
 import 'visor_adjunto.dart';
+import 'zona_soltar_adjuntos.dart';
 import 'elementos_comunes.dart';
 import '../tema_aplicacion.dart';
 
@@ -61,6 +66,12 @@ class EditorNota extends StatefulWidget {
   State<EditorNota> createState() => EstadoEditorNota();
 }
 
+typedef _Recuerdo = ({
+  TextSelection seleccion,
+  double? editor,
+  double? lectura,
+});
+
 class EstadoEditorNota extends State<EditorNota> {
   late ControladorTextoNota _texto;
   late HistorialEdicion _historial;
@@ -83,6 +94,17 @@ class EstadoEditorNota extends State<EditorNota> {
   /// no debe arrastrar de vuelta a la primera.
   bool _acompanando = false;
 
+  /// Cómo se dejó cada nota: al volver a su pestaña el cursor y las dos
+  /// vistas siguen donde estaban. Dura lo que la sesión, aunque el editor se
+  /// rehaga al cambiar de módulo.
+  static final _recuerdosPorBoveda = Expando<Map<String, _Recuerdo>>();
+  Map<String, _Recuerdo> get _recuerdos =>
+      _recuerdosPorBoveda[widget.controller] ??= {};
+
+  /// Lo que se puede deshacer en cada nota visitada, mientras su texto no
+  /// cambie por otro lado.
+  final _historiales = <String, HistorialEdicion>{};
+
   final _capaSugerencias = OverlayPortalController();
   DisparoSugerencia? _disparo;
   List<String> _sugerencias = const [];
@@ -94,11 +116,22 @@ class EstadoEditorNota extends State<EditorNota> {
   /// Principio del disparo cerrado a mano: no vuelve a abrirse solo.
   int? _disparoDescartado;
 
+  /// En el navegador, las imágenes pegadas llegan por su propio evento.
+  late final void Function() _dejarDeEscucharPegado;
+
   @override
   void initState() {
     super.initState();
     _prepararTexto();
+    // Al volver de otro módulo, la nota sigue donde se dejó.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _volverAlSitio();
+    });
     _foco.addListener(_actualizarSugerencias);
+    _dejarDeEscucharPegado = escucharImagenesPegadas(
+      activo: () => _foco.hasFocus && !widget.nota.eliminada,
+      alPegar: (imagenes) => _adjuntarImagenes(imagenes),
+    );
     _desplazamientoEditor.addListener(_situarSugerencias);
     _desplazamientoEditor.addListener(
       () => _acompanar(_desplazamientoEditor, _desplazamientoLectura),
@@ -140,9 +173,56 @@ class EstadoEditorNota extends State<EditorNota> {
       _buscarVisible ? _consulta.text : '',
       distinguirMayusculas: _distinguirMayusculas,
     );
-    _texto.selection = const TextSelection.collapsed(offset: 0);
-    _historial = HistorialEdicion(_texto.value);
+    final recuerdo = _recuerdos[widget.nota.id]?.seleccion;
+    final largo = _ultimoContenido.length;
+    _texto.selection =
+        recuerdo != null && recuerdo.isValid && recuerdo.end <= largo
+        ? recuerdo
+        : const TextSelection.collapsed(offset: 0);
+    final guardado = _historiales.remove(widget.nota.id);
+    if (guardado != null && guardado.texto == _ultimoContenido) {
+      _historial = guardado..separarGrupo();
+    } else {
+      guardado?.dispose();
+      _historial = HistorialEdicion(_texto.value);
+    }
     _texto.addListener(_alEditarTexto);
+  }
+
+  void _recordar(String id) {
+    double? donde(ScrollController desplazamiento) =>
+        desplazamiento.positions.length == 1 ? desplazamiento.offset : null;
+    final previo = _recuerdos.remove(id);
+    _recuerdos[id] = (
+      seleccion: _texto.selection,
+      editor: donde(_desplazamientoEditor) ?? previo?.editor,
+      lectura: donde(_desplazamientoLectura) ?? previo?.lectura,
+    );
+    if (_recuerdos.length > 200) _recuerdos.remove(_recuerdos.keys.first);
+  }
+
+  void _guardarHistorial(String id, HistorialEdicion historial) {
+    _historiales.remove(id)?.dispose();
+    _historiales[id] = historial;
+    if (_historiales.length > 20) {
+      _historiales.remove(_historiales.keys.first)!.dispose();
+    }
+  }
+
+  /// Devuelve las vistas adonde se dejaron, sin que una arrastre a la otra.
+  void _volverAlSitio() {
+    final recuerdo = _recuerdos[widget.nota.id];
+    _acompanando = true;
+    for (final (desplazamiento, punto) in [
+      (_desplazamientoEditor, recuerdo?.editor),
+      (_desplazamientoLectura, recuerdo?.lectura),
+    ]) {
+      if (desplazamiento.positions.length != 1) continue;
+      final posicion = desplazamiento.position;
+      if (!posicion.hasContentDimensions) continue;
+      desplazamiento.jumpTo((punto ?? 0).clamp(0.0, posicion.maxScrollExtent));
+    }
+    _acompanando = false;
   }
 
   void _alEditarTexto() {
@@ -161,18 +241,16 @@ class EstadoEditorNota extends State<EditorNota> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.nota.id != widget.nota.id) {
       final anterior = _texto;
-      final historialAnterior = _historial;
+      _recordar(oldWidget.nota.id);
       anterior.removeListener(_alEditarTexto);
+      _guardarHistorial(oldWidget.nota.id, _historial);
       _prepararTexto();
       _coincidencia = 0;
       _disparoDescartado = null;
       _actualizarSugerencias();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         anterior.dispose();
-        historialAnterior.dispose();
-        if (mounted && _desplazamientoEditor.hasClients) {
-          _desplazamientoEditor.jumpTo(0);
-        }
+        if (mounted) _volverAlSitio();
       });
     } else if (_texto.text != widget.nota.contenido) {
       // Los cambios externos reinician la base del historial de esta nota.
@@ -199,9 +277,14 @@ class EstadoEditorNota extends State<EditorNota> {
 
   @override
   void dispose() {
+    _dejarDeEscucharPegado();
+    _recordar(widget.nota.id);
     _texto.removeListener(_alEditarTexto);
     _texto.dispose();
     _historial.dispose();
+    for (final historial in _historiales.values) {
+      historial.dispose();
+    }
     _consulta.dispose();
     _reemplazo.dispose();
     _focoBusqueda.dispose();
@@ -243,23 +326,7 @@ class EstadoEditorNota extends State<EditorNota> {
         notaId: id,
         alInsertar: (adjuntos) {
           if (!mounted || widget.nota.id != id || widget.nota.eliminada) return;
-          widget.controller.registrarAdjuntos(adjuntos);
-          final seleccion = _texto.selection;
-          final inicio = seleccion.isValid
-              ? seleccion.start
-              : _texto.text.length;
-          final fin = seleccion.isValid ? seleccion.end : inicio;
-          final enlaces =
-              '\n\n${adjuntos.map((a) => a.markdown).join('\n\n')}\n\n';
-          _aplicar(
-            TextEditingValue(
-              text: _texto.text.replaceRange(inicio, fin, enlaces),
-              selection: TextSelection.collapsed(
-                offset: inicio + enlaces.length,
-              ),
-            ),
-            enfocar: false,
-          );
+          _insertarAdjuntos(adjuntos, enfocar: false);
         },
         alQuitar: (adjunto) {
           if (!mounted || widget.nota.id != id || widget.nota.eliminada) return;
@@ -281,6 +348,71 @@ class EstadoEditorNota extends State<EditorNota> {
         },
       ),
     );
+  }
+
+  /// Guarda los adjuntos y escribe sus referencias donde está el cursor, o al
+  /// final si no lo hay.
+  void _insertarAdjuntos(List<Adjunto> adjuntos, {bool enfocar = true}) {
+    widget.controller.registrarAdjuntos(adjuntos);
+    final seleccion = _texto.selection;
+    final inicio = seleccion.isValid ? seleccion.start : _texto.text.length;
+    final fin = seleccion.isValid ? seleccion.end : inicio;
+    final enlaces = '\n\n${adjuntos.map((a) => a.markdown).join('\n\n')}\n\n';
+    _aplicar(
+      TextEditingValue(
+        text: _texto.text.replaceRange(inicio, fin, enlaces),
+        selection: TextSelection.collapsed(offset: inicio + enlaces.length),
+      ),
+      enfocar: enfocar,
+    );
+  }
+
+  /// Pegados o soltados: los mismos límites que el selector de adjuntos. Un
+  /// lote que no cabe no deja ni archivos ni enlaces a medias.
+  void _adjuntarArchivos(
+    List<ArchivoEntrante> archivos, {
+    bool reutilizarIgual = false,
+  }) {
+    if (!mounted || widget.nota.eliminada || archivos.isEmpty) return;
+    try {
+      final lote = LoteAdjuntos(widget.controller.adjuntos);
+      for (final archivo in archivos) {
+        lote.anadir(
+          archivo.nombre,
+          archivo.bytes,
+          reutilizarIgual: reutilizarIgual,
+        );
+      }
+      _insertarAdjuntos(lote.nuevos);
+    } on FormatException catch (error) {
+      mostrarAviso(context, error.message);
+    }
+  }
+
+  Future<void> _adjuntarImagenes(List<Uint8List> imagenes) async {
+    final id = widget.nota.id;
+    final fecha = DateTime.now();
+    final archivos = [
+      for (final bytes in imagenes) ?await imagenPegada(bytes, fecha),
+    ];
+    if (!mounted || widget.nota.id != id) return;
+    if (archivos.isEmpty) {
+      _mensaje('No hay ninguna imagen en el portapapeles.');
+      return;
+    }
+    _adjuntarArchivos(archivos, reutilizarIgual: true);
+  }
+
+  /// Pega la imagen del portapapeles como adjunto. Devuelve si había una.
+  Future<bool> _pegarImagen({bool avisar = false}) async {
+    if (widget.nota.eliminada) return false;
+    final imagen = await imagenPortapapeles();
+    if (imagen == null) {
+      if (avisar) _mensaje('No hay ninguna imagen en el portapapeles.');
+      return false;
+    }
+    if (mounted) await _adjuntarImagenes([imagen]);
+    return true;
   }
 
   void format(String apertura, String cierre, String relleno) {
@@ -484,6 +616,10 @@ class EstadoEditorNota extends State<EditorNota> {
         (6, LogicalKeyboardKey.digit6),
       ])
         con(tecla): () => _encabezado(nivel),
+      // Solo con el cursor en el texto: fuera de él cambiarían la nota sin
+      // que se esté escribiendo en ella.
+      con(LogicalKeyboardKey.keyB): () => format('**', '**', 'texto'),
+      con(LogicalKeyboardKey.keyI): () => format('*', '*', 'texto'),
       con(LogicalKeyboardKey.keyU): () => format('<u>', '</u>', 'texto'),
       con(LogicalKeyboardKey.keyE): _codigo,
       con(LogicalKeyboardKey.keyK): _insertarEnlace,
@@ -513,7 +649,7 @@ class EstadoEditorNota extends State<EditorNota> {
   }
 
   Widget _menuTexto(BuildContext context, EditableTextState campo) {
-    final basicas = campo.contextMenuButtonItems;
+    var basicas = campo.contextMenuButtonItems;
     if (widget.nota.eliminada) {
       return AdaptiveTextSelectionToolbar.buttonItems(
         anchors: campo.contextMenuAnchors,
@@ -523,6 +659,17 @@ class EstadoEditorNota extends State<EditorNota> {
     void elegir(VoidCallback accion) {
       campo.hideToolbar();
       accion();
+    }
+
+    // Sin texto que pegar puede haber una imagen, como una captura.
+    if (!basicas.any((b) => b.type == ContextMenuButtonType.paste)) {
+      basicas = [
+        ...basicas,
+        ContextMenuButtonItem(
+          label: t('Pegar imagen'),
+          onPressed: () => elegir(() => _pegarImagen(avisar: true)),
+        ),
+      ];
     }
 
     // La misma plataforma con la que Flutter elige la barra.
@@ -641,7 +788,9 @@ class EstadoEditorNota extends State<EditorNota> {
       }
     }
     _texto.buscar(_consulta.text, distinguirMayusculas: _distinguirMayusculas);
-    if (!widget.nota.eliminada) {
+    // Las coincidencias se marcan en el texto: la vista dividida lo tiene.
+    if (!widget.nota.eliminada &&
+        widget.controller.modoEditor == ModoEditor.leer) {
       widget.controller.cambiarModoEditor(ModoEditor.editar);
     }
     setState(() {
@@ -661,6 +810,8 @@ class EstadoEditorNota extends State<EditorNota> {
   /// Abre la búsqueda con [consulta] ya escrita y va a su primera aparición.
   void buscarTexto(String consulta) {
     _texto.selection = const TextSelection.collapsed(offset: 0);
+    // Quien la encontró no distinguía mayúsculas.
+    _distinguirMayusculas = false;
     _consulta.text = consulta;
     abrirBusqueda();
   }
@@ -1077,27 +1228,105 @@ class EstadoEditorNota extends State<EditorNota> {
     );
   }
 
-  void irAEncabezado(int offset) {
-    widget.controller.cambiarModoEditor(ModoEditor.editar);
+  /// Lleva al encabezado que empieza en [offset] sin cambiar de modo. En la
+  /// lectura se desplaza hasta él; al escribir, el cursor queda en él. Sin
+  /// [enfocar] no se abre el teclado en pantalla.
+  void irAEncabezado(int offset, {bool enfocar = true}) {
     final posicion = offset.clamp(0, _texto.text.length);
+    if (widget.controller.modoEditor == ModoEditor.leer ||
+        widget.nota.eliminada) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted) _irEnLectura(posicion);
+        })
+        ..ensureVisualUpdate();
+      return;
+    }
     _texto.selection = TextSelection.collapsed(offset: posicion);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _foco.requestFocus();
-      final campo = _campo;
-      campo?.bringIntoView(
-        TextPosition(offset: posicion.clamp(0, _texto.text.length)),
+    // El campo enseña el cursor lo justo al cambiar la selección o recibir el
+    // foco: primero se deja que lo haga, después se desplaza y, con el
+    // cursor ya a la vista, se enfoca sin que vuelva a moverse.
+    void despues(VoidCallback accion) => WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) accion();
+      })
+      ..ensureVisualUpdate();
+    despues(
+      () => despues(() async {
+        await _desplazarAlCursor(posicion);
+        if (enfocar && mounted) _foco.requestFocus();
+      }),
+    );
+  }
+
+  Future<void> _desplazarAlCursor(int posicion) async {
+    final campo = _campo;
+    final render = campo?.renderEditable;
+    final vista = render == null
+        ? null
+        : RenderAbstractViewport.maybeOf(render);
+    if (render != null && vista != null && _desplazamientoEditor.hasClients) {
+      // El título arriba, con su sección debajo; no pegado al borde.
+      final caret = render.getLocalRectForCaret(TextPosition(offset: posicion));
+      final destino =
+          vista.getOffsetToReveal(render, 0, rect: caret).offset - 24;
+      final posicionDesplazamiento = _desplazamientoEditor.position;
+      await _desplazamientoEditor.animateTo(
+        destino.clamp(
+          posicionDesplazamiento.minScrollExtent,
+          posicionDesplazamiento.maxScrollExtent,
+        ),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
       );
-      if (campo == null && _desplazamientoEditor.hasClients) {
-        final fraction =
-            posicion / (_texto.text.isEmpty ? 1 : _texto.text.length);
-        _desplazamientoEditor.animateTo(
-          _desplazamientoEditor.position.maxScrollExtent * fraction,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
+      return;
+    }
+    campo?.bringIntoView(TextPosition(offset: posicion));
+  }
+
+  static String _sinMarcas(String texto) => texto
+      .replaceAll(RegExp(r'[*_`~\[\]#=]'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .toLowerCase();
+
+  /// En la lectura no hay posiciones de texto: se busca el párrafo con el
+  /// texto del encabezado, contando los que se repiten antes que él.
+  void _irEnLectura(int posicion) {
+    final encabezados = widget.nota.encabezados;
+    final elegido =
+        encabezados.where((e) => e.offset <= posicion).lastOrNull ??
+        encabezados.firstOrNull;
+    if (elegido == null) return;
+    final buscado = _sinMarcas(elegido.text);
+    var saltar = encabezados
+        .takeWhile((e) => e != elegido)
+        .where((e) => _sinMarcas(e.text) == buscado)
+        .length;
+    Element? hallado;
+    void visitar(Element elemento) {
+      if (hallado != null) return;
+      final render = elemento.renderObject;
+      if (elemento is RenderObjectElement &&
+          render is RenderParagraph &&
+          _sinMarcas(render.text.toPlainText()) == buscado) {
+        if (saltar-- == 0) {
+          hallado = elemento;
+          return;
+        }
       }
-    });
+      elemento.visitChildElements(visitar);
+    }
+
+    (context as Element).visitChildElements(visitar);
+    final destino = hallado;
+    if (destino == null) return;
+    Scrollable.ensureVisible(
+      destino,
+      alignment: 0.02,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -1188,11 +1417,14 @@ class EstadoEditorNota extends State<EditorNota> {
                             compacto,
                           ),
                         ],
-                        IconButton(
-                          tooltip: t('Buscar en esta nota (Ctrl/Cmd+F)'),
-                          icon: const Icon(Icons.search, size: 18),
-                          onPressed: abrirBusqueda,
-                        ),
+                        // En estrecho va en el menú de la nota y deja sitio al
+                        // título.
+                        if (!compacto)
+                          IconButton(
+                            tooltip: t('Buscar en esta nota (Ctrl/Cmd+F)'),
+                            icon: const Icon(Icons.search, size: 18),
+                            onPressed: abrirBusqueda,
+                          ),
                         IconButton(
                           tooltip: t('Adjuntos'),
                           onPressed: abrirAdjuntos,
@@ -1228,25 +1460,30 @@ class EstadoEditorNota extends State<EditorNota> {
                     !nota.eliminada)
                   _barraFormato(context, compacto),
                 Expanded(
-                  child: mode == ModoEditor.dividir
-                      ? Row(
-                          // Las dos mitades empiezan a la misma altura.
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: _panelEdicion(context, true)),
-                            VerticalDivider(width: 1),
-                            Expanded(
-                              child: _vistaPrevia(
-                                context,
-                                true,
-                                dividida: true,
+                  child: ZonaSoltarAdjuntos(
+                    habilitada: !nota.eliminada,
+                    alSoltar: _adjuntarArchivos,
+                    alFallar: (mensaje) => mostrarAviso(context, mensaje),
+                    child: mode == ModoEditor.dividir
+                        ? Row(
+                            // Las dos mitades empiezan a la misma altura.
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _panelEdicion(context, true)),
+                              VerticalDivider(width: 1),
+                              Expanded(
+                                child: _vistaPrevia(
+                                  context,
+                                  true,
+                                  dividida: true,
+                                ),
                               ),
-                            ),
-                          ],
-                        )
-                      : mode == ModoEditor.leer
-                      ? _vistaPrevia(context, compacto)
-                      : _panelEdicion(context, compacto),
+                            ],
+                          )
+                        : mode == ModoEditor.leer
+                        ? _vistaPrevia(context, compacto)
+                        : _panelEdicion(context, compacto),
+                  ),
                 ),
                 if (!widget.sinDistracciones) Divider(),
                 if (!widget.sinDistracciones)
@@ -1308,11 +1545,17 @@ class EstadoEditorNota extends State<EditorNota> {
     bool compacto,
   ) {
     final color = Theme.of(context).colorScheme.primary;
+    // Con el dedo, cada modo ocupa al menos 48 × 48 para no fallar el toque.
+    final tactil = const {
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }.contains(Theme.of(context).platform);
     return Padding(
-      padding: EdgeInsets.only(left: 3),
+      padding: EdgeInsets.only(left: tactil ? 4 : 3),
       child: Tooltip(
         message: t(label),
         child: Material(
+          key: ValueKey('modo-${value.name}'),
           color: value == selected
               ? color.withValues(alpha: .13)
               : Colors.transparent,
@@ -1320,27 +1563,38 @@ class EstadoEditorNota extends State<EditorNota> {
           child: InkWell(
             borderRadius: BorderRadius.circular(7),
             onTap: () => widget.controller.cambiarModoEditor(value),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  Icon(icon, size: 16, color: value == selected ? color : null),
-                  if (!compacto) ...[
-                    SizedBox(width: 6),
-                    Text(
-                      t(label),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: value == selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: value == selected
-                            ? color
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+            child: ConstrainedBox(
+              constraints: tactil
+                  ? const BoxConstraints(minWidth: 48, minHeight: 48)
+                  : const BoxConstraints(),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: value == selected ? color : null,
                     ),
+                    if (!compacto) ...[
+                      SizedBox(width: 6),
+                      Text(
+                        t(label),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: value == selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: value == selected
+                              ? color
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -1792,6 +2046,7 @@ class EstadoEditorNota extends State<EditorNota> {
                   },
                   child: Actions(
                     actions: {
+                      PasteTextIntent: AccionPegarConImagen(_pegarImagen),
                       UndoTextIntent: CallbackAction<UndoTextIntent>(
                         onInvoke: (_) {
                           _restaurarEdicion();
@@ -1812,7 +2067,10 @@ class EstadoEditorNota extends State<EditorNota> {
                         overlayChildBuilder: _listaSugerencias,
                         child: TextField(
                           key: Key('markdown-editor'),
-                          readOnly: widget.nota.eliminada,
+                          // Sin el control de la bóveda no se acepta texto.
+                          readOnly:
+                              widget.nota.eliminada ||
+                              AmbitoControlEscritura.soloLectura(context),
                           controller: _texto,
                           focusNode: _foco,
                           contextMenuBuilder: _menuTexto,
@@ -1829,6 +2087,15 @@ class EstadoEditorNota extends State<EditorNota> {
                             ContinuadorListas(),
                             EnlazadorPegado(),
                           ],
+                          // Imágenes que ofrecen los teclados táctiles.
+                          contentInsertionConfiguration:
+                              ContentInsertionConfiguration(
+                                onContentInserted: (contenido) {
+                                  if (contenido.data case final datos?) {
+                                    _adjuntarImagenes([datos]);
+                                  }
+                                },
+                              ),
                           textAlignVertical: TextAlignVertical.top,
                           keyboardType: TextInputType.multiline,
                           autocorrect: false,

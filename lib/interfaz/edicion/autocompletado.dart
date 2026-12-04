@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../dominio/clave_busqueda.dart';
+
 enum TipoSugerencia { nota, etiqueta }
 
 /// Lo que se está escribiendo y admite sugerencias: el título tras `[[` o la
@@ -66,37 +68,8 @@ abstract final class Autocompletado {
     return hallado;
   }
 
-  static const _sinAcento = {
-    'á': 'a',
-    'à': 'a',
-    'â': 'a',
-    'ä': 'a',
-    'ã': 'a',
-    'é': 'e',
-    'è': 'e',
-    'ê': 'e',
-    'ë': 'e',
-    'í': 'i',
-    'ì': 'i',
-    'î': 'i',
-    'ï': 'i',
-    'ó': 'o',
-    'ò': 'o',
-    'ô': 'o',
-    'ö': 'o',
-    'õ': 'o',
-    'ú': 'u',
-    'ù': 'u',
-    'û': 'u',
-    'ü': 'u',
-  };
-  static final _acentos = RegExp('[${_sinAcento.keys.join()}]');
-
   /// Sin mayúsculas ni acentos: «cafe» encuentra «Café».
-  static String clave(String texto) => texto.toLowerCase().replaceAllMapped(
-    _acentos,
-    (letra) => _sinAcento[letra[0]]!,
-  );
+  static String clave(String texto) => claveBusqueda(texto);
 
   /// Las que empiezan por la consulta preceden a las que solo la contienen;
   /// dentro de cada grupo se conserva el orden recibido.

@@ -67,11 +67,21 @@ class UbicacionBovedaNativa implements UbicacionBoveda {
         for (final MapEntry(key: id, value: ruta) in _espacios.entries)
           id: RepositorioBovedaNativo(Directory(ruta), exigirExistente: true),
       },
+      alRetirarEspacio: _olvidarEspacio,
     );
   }
 
   @override
   String? carpetaEspacio(String id) => _espacios[id];
+
+  /// Sin esto, la carpeta seguiría ocupada: no podría elegirse para otro.
+  Future<void> _olvidarEspacio(String id) async {
+    if (!_espacios.containsKey(id)) return;
+    await _recordar(_elegida, {
+      for (final entrada in _espacios.entries)
+        if (entrada.key != id) entrada.key: entrada.value,
+    });
+  }
 
   Future<bool> _hayBoveda(Directory carpeta) async {
     final archivo = File(p.join(carpeta.path, 'workspace.json'));
@@ -170,6 +180,7 @@ class UbicacionBovedaNativa implements UbicacionBoveda {
         externos,
         activos: _repositorio?.activos ?? const {},
         noDisponibles: _repositorio?.noDisponibles ?? const {},
+        alRetirarEspacio: _olvidarEspacio,
       ),
     );
   }
@@ -212,6 +223,7 @@ class UbicacionBovedaNativa implements UbicacionBoveda {
           if (ruta != null) id,
         },
         noDisponibles: actual.noDisponibles.difference({id}),
+        alRetirarEspacio: _olvidarEspacio,
       ),
     );
   }
@@ -270,8 +282,10 @@ class _TrasladoEntero implements TrasladoBoveda {
   final RepositorioBovedaRepartida repositorio;
 
   @override
-  Future<void> copiar(Boveda boveda) =>
-      repositorio.principal.guardar(repositorio.resto(boveda));
+  Future<void> copiar(Boveda boveda) => repositorio.principal.guardar(
+    repositorio.resto(boveda),
+    retirarSobrantes: false,
+  );
 
   @override
   Future<void> confirmar(Boveda boveda) async {
@@ -300,9 +314,13 @@ class _TrasladoEspacio implements TrasladoBoveda {
 
   @override
   Future<void> copiar(Boveda boveda) => _carpeta == null
-      ? repositorio.principal.guardar(repositorio.resto(boveda))
+      ? repositorio.principal.guardar(
+          repositorio.resto(boveda),
+          retirarSobrantes: false,
+        )
       : repositorio.externos[_id]!.guardar(
           RepositorioBovedaRepartida.parte(boveda, _id),
+          retirarSobrantes: false,
         );
 
   @override

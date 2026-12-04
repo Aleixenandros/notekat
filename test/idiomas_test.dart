@@ -57,6 +57,30 @@ void main() {
     gestor.aplicar('en', original);
   });
 
+  test('Las traducciones propias de una bóveda no pasan a otra', () {
+    final gestor = GestorIdiomas.instancia..actual = 'en';
+    gestor.usarPersonales({
+      'idioma_xml_en':
+          '<idioma codigo="en"><texto clave="Nueva nota">My note</texto>'
+          '</idioma>',
+    });
+    expect(t('Nueva nota'), 'My note');
+    // Otra bóveda sin traducciones propias.
+    gestor.usarPersonales(const {});
+    expect(t('Nueva nota'), 'New note');
+    gestor.actual = 'es';
+  });
+
+  test('Las entidades XML se rechazan aunque vayan en minúsculas', () {
+    expect(
+      () => GestorIdiomas.instancia.validar(
+        '<!doctype idioma><idioma codigo="es"/>',
+        'es',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('Una actualización completa claves nuevas y conserva ediciones XML', () {
     final gestor = GestorIdiomas.instancia;
     const anterior =

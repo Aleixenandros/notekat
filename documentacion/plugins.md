@@ -50,6 +50,8 @@ Los plugins importados se guardan en las preferencias del dispositivo y no se si
 
 La sincronización bidireccional usa la API de Google Calendar v3 (`calendar.events` y `calendar.calendarlist.readonly`) con `syncToken` incremental, `If-Match` por ETag y conservación de ambas versiones en caso de conflicto. Para compilar con acceso a Google Calendar, activa también la **Google Calendar API** y esos dos alcances en el mismo proyecto de Google Cloud descrito en [sincronizacion.md](sincronizacion.md#credenciales-para-compilar).
 
+Si el calendario elegido es de solo lectura, sus eventos se reciben pero los cambios hechos en Notekat no se envían; el desplegable lo marca como «(Solo lectura)». Tampoco se envían los cambios a eventos periódicos, para no alterar la serie entera: Notekat muestra cada serie en su primera fecha. Un evento que Google rechaza (sin permiso o eliminado) se omite y se reintenta en la siguiente sincronización. Mientras se espera el permiso de Google, **Cancelar** corta la espera. Al desconectar, Notekat olvida primero el acceso; si no puede retirarlo en Google, lo avisa para hacerlo en myaccount.google.com/permissions.
+
 Las tareas del módulo **Tareas** admiten una fecha de vencimiento desde su menú de opciones; las que tienen fecha aparecen automáticamente en el día correspondiente del calendario.
 
 ## Casillas Markdown
@@ -76,7 +78,7 @@ El formato se elige en cada exportación. En **Opciones → Exportación** se co
 
 - **Markdown:** contenido original en UTF-8. Una selección múltiple genera un ZIP con identificadores en los nombres para evitar colisiones.
 - **HTML:** documento independiente con estilos, títulos, listas, tablas, código y enlaces seguros. Se escapan los fragmentos HTML del contenido y se aplica una política de contenido sin scripts.
-- **PDF:** documento paginado, fuentes incluidas, encabezados, listas, código y tablas. La primera versión simplifica algunos estilos en línea y no incrusta imágenes.
+- **PDF:** documento paginado, fuentes incluidas, con marcadores en los títulos, negrita, cursiva, código, resaltado, tachado, enlaces que se pueden pulsar (los `[[ ]]` llevan a la nota dentro del mismo PDF), listas anidadas, casillas, citas, tablas e imágenes PNG y JPEG incrustadas. Inter no tiene variantes de negrita ni cursiva para el PDF, así que se dibujan a partir de la normal; el texto se puede buscar y copiar. Los adjuntos que no se imprimen aparecen por su nombre y salen con el PDF en un ZIP.
 - **ODS:** libro OpenDocument con una hoja `Notas`. Cada nota ocupa una fila con título, carpeta, contenido Markdown, etiquetas y fecha de modificación. Las celdas son texto, no fórmulas.
 
 El selector nativo permite elegir el destino. En web inicia la descarga. Los archivos exportados son copias: exportar no mueve ni elimina las notas.

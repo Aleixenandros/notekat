@@ -40,6 +40,18 @@ class _ServidorGoogleCalendar {
   int _secuencia = 1;
   bool exigirSyncTokenNuevo = false;
 
+  /// Entradas de `calendarList/{id}`; `primary` es el alias del principal.
+  final Map<String, Map<String, dynamic>> entradas = {};
+
+  /// Eventos que Google rechaza con 403 al modificarlos o borrarlos.
+  final Set<String> prohibidos = {};
+
+  /// Responde 403 por límite de uso a cualquier escritura.
+  bool limiteDeUso = false;
+
+  /// Peticiones que modifican algo: POST, PATCH y DELETE.
+  final List<String> escrituras = [];
+
   String get url => 'http://127.0.0.1:${_servidor.port}';
 
   Future<void> iniciar() async {
@@ -60,6 +72,52 @@ class _ServidorGoogleCalendar {
     }
 
     final ruta = req.uri.path;
+    if (req.method != 'GET') escrituras.add('${req.method} $ruta');
+    if (req.method == 'GET' &&
+        ruta.startsWith('/calendar/v3/users/me/calendarList/')) {
+      final entrada = entradas[Uri.decodeComponent(ruta.split('/').last)];
+      req.response
+        ..statusCode = entrada == null ? 404 : 200
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(entrada ?? {'error': 'notFound'}));
+      await req.response.close();
+      return;
+    }
+    if (req.method != 'GET' && limiteDeUso) {
+      req.response
+        ..statusCode = 403
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode({
+            'error': {
+              'code': 403,
+              'errors': [
+                {'reason': 'rateLimitExceeded'},
+              ],
+            },
+          }),
+        );
+      await req.response.close();
+      return;
+    }
+    if ((req.method == 'PATCH' || req.method == 'DELETE') &&
+        prohibidos.contains(Uri.decodeComponent(ruta.split('/events/').last))) {
+      req.response
+        ..statusCode = 403
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode({
+            'error': {
+              'code': 403,
+              'errors': [
+                {'reason': 'forbiddenForNonOrganizer'},
+              ],
+            },
+          }),
+        );
+      await req.response.close();
+      return;
+    }
     if (req.method == 'GET' && ruta == '/calendar/v3/users/me/calendarList') {
       req.response
         ..statusCode = 200
@@ -177,6 +235,9 @@ class _TransporteCalendarioMemoria implements TransporteGoogleCalendar {
   Future<List<CalendarioRemoto>> listarCalendarios() async => const [
     CalendarioRemoto(id: 'primary', nombre: 'Personal', principal: true),
   ];
+
+  @override
+  Future<CalendarioRemoto?> calendario(String calendarioId) async => null;
 
   @override
   Future<PaginaEventosGoogle> listarEventos(
@@ -563,5 +624,252 @@ void main() {
         expect(p.takeException(), isNull);
       },
     );
+  });
+
+  group('Auditoría de Google Calendar', () {
+    late _ServidorGoogleCalendar servidor;
+    HttpOverrides? httpAnterior;
+    const correo = 'ana@example.com';
+
+    setUp(() async {
+      httpAnterior = HttpOverrides.current;
+      HttpOverrides.global = null;
+      servidor = _ServidorGoogleCalendar();
+      await servidor.iniciar();
+      final principal = {
+        'id': correo,
+        'summary': 'Personal',
+        'primary': true,
+        'accessRole': 'owner',
+      };
+      servidor.entradas
+        ..['primary'] = principal
+        ..[correo] = principal
+        ..['festivos@group.calendar.google.com'] = {
+          'id': 'festivos@group.calendar.google.com',
+          'summary': 'Festivos',
+          'accessRole': 'reader',
+        };
+    });
+
+    tearDown(() async {
+      await servidor.cerrar();
+      HttpOverrides.global = httpAnterior;
+    });
+
+    TransporteGoogleCalendarHttp crearTransporte() =>
+        TransporteGoogleCalendarHttp(
+          ({renovar = false}) async => 'token-valido',
+          servidor: servidor.url,
+        );
+
+    Future<ControladorBoveda> preparar([
+      Map<String, dynamic> preferencias = const {},
+    ]) async {
+      final c = ControladorBoveda(RepositorioMemoria());
+      await c.inicializar();
+      addTearDown(c.dispose);
+      if (preferencias.isNotEmpty) c.configurarVarias(preferencias);
+      return c;
+    }
+
+    GestorCalendario gestor(ControladorBoveda c) {
+      final g = GestorCalendario(
+        c,
+        cuenta: _CuentaFalsa(),
+        crearTransporte: crearTransporte,
+      );
+      addTearDown(g.dispose);
+      return g;
+    }
+
+    Map<String, dynamic> remoto(
+      String id,
+      String titulo, {
+      Map<String, dynamic> extra = const {},
+    }) => {
+      'id': id,
+      'etag': '"e-$id"',
+      'status': 'confirmed',
+      'summary': titulo,
+      'start': {'dateTime': '2026-12-15T12:00:00Z'},
+      'end': {'dateTime': '2026-12-15T13:00:00Z'},
+      'updated': '2026-12-01T12:00:00Z',
+      ...extra,
+    };
+
+    test('el alias primary y el id real no duplican eventos', () async {
+      servidor.eventos['g-1'] = remoto('g-1', 'Dentista');
+      final c = await preparar();
+      // Una sincronización antigua con el alias.
+      await ServicioSincronizacionCalendario().sincronizar(
+        c,
+        crearTransporte(),
+        'primary',
+      );
+      expect(c.eventos.single.googleCalendarioId, 'primary');
+      // Elegir el calendario principal por su id real.
+      c.configurarVarias({'cal_google_id': correo});
+      final g = gestor(c);
+      await g.sincronizar();
+      expect(g.fallo, isFalse, reason: g.mensaje);
+      expect(c.eventos, hasLength(1));
+      expect(c.eventos.single.googleCalendarioId, correo);
+      // Volver al alias guarda el id real en lugar de duplicar.
+      c.configurarVarias({'cal_google_id': 'primary'});
+      await g.sincronizar();
+      expect(c.eventos, hasLength(1));
+      expect(c.preferencias['cal_google_id'], correo);
+      expect(
+        c.preferencias[ServicioSincronizacionCalendario.claveBase('primary')],
+        isNull,
+      );
+    });
+
+    test(
+      'un 403 en un evento se salta con aviso y no detiene el resto',
+      () async {
+        servidor.eventos['g-ajeno'] = remoto('g-ajeno', 'Reunión ajena');
+        final c = await preparar({'cal_google_id': correo});
+        final g = gestor(c);
+        await g.sincronizar();
+        final ajeno = c.eventos.single;
+        c.actualizarEvento(
+          ajeno.id,
+          titulo: 'Reunión ajena editada',
+          inicio: ajeno.inicio,
+          fin: ajeno.fin,
+        );
+        c.crearEvento(
+          titulo: 'Propio',
+          inicio: DateTime.utc(2026, 12, 20, 9),
+          fin: DateTime.utc(2026, 12, 20, 10),
+        );
+        servidor.prohibidos.add('g-ajeno');
+        await g.sincronizar();
+        expect(g.fallo, isFalse, reason: g.mensaje);
+        expect(g.mensaje, contains('Eventos omitidos'));
+        // El evento nuevo se ha subido pese al rechazo del otro.
+        expect(
+          servidor.eventos.values.map((e) => e['summary']),
+          contains('Propio'),
+        );
+        expect(
+          c.eventos.firstWhere((e) => e.titulo == 'Propio').googleId,
+          isNotNull,
+        );
+        // La edición rechazada se conserva aquí para reintentarla.
+        expect(
+          c.eventos.map((e) => e.titulo),
+          contains('Reunión ajena editada'),
+        );
+      },
+    );
+
+    test('un 403 por límite de uso sí detiene la sincronización', () async {
+      final c = await preparar({'cal_google_id': correo});
+      c.crearEvento(
+        titulo: 'Propio',
+        inicio: DateTime.utc(2026, 12, 20, 9),
+        fin: DateTime.utc(2026, 12, 20, 10),
+      );
+      servidor.limiteDeUso = true;
+      final g = gestor(c);
+      await g.sincronizar();
+      expect(g.fallo, isTrue);
+      expect(c.eventos.single.googleId, isNull);
+    });
+
+    test('un calendario de solo lectura solo recibe eventos', () async {
+      servidor.eventos['g-festivo'] = remoto('g-festivo', 'Navidad');
+      final c = await preparar({
+        'cal_google_id': 'festivos@group.calendar.google.com',
+      });
+      final g = gestor(c);
+      await g.sincronizar();
+      final festivo = c.eventos.single;
+      expect(festivo.titulo, 'Navidad');
+      c.actualizarEvento(
+        festivo.id,
+        titulo: 'Navidad editada',
+        inicio: festivo.inicio,
+        fin: festivo.fin,
+      );
+      c.crearEvento(
+        titulo: 'Solo aquí',
+        inicio: DateTime.utc(2026, 12, 26, 9),
+        fin: DateTime.utc(2026, 12, 26, 10),
+      );
+      await g.sincronizar();
+      c.eliminarEvento(
+        c.eventos.firstWhere((e) => e.titulo == 'Navidad editada').id,
+      );
+      await g.sincronizar();
+      expect(g.fallo, isFalse, reason: g.mensaje);
+      expect(g.mensaje, contains('solo lectura'));
+      expect(servidor.escrituras, isEmpty);
+      expect(servidor.eventos['g-festivo']!['summary'], 'Navidad');
+      expect(c.eventos.single.titulo, 'Solo aquí');
+      expect(c.eventos.single.googleId, isNull);
+    });
+
+    test('las series periódicas no se duplican ni se modifican', () async {
+      servidor.eventos['g-serie'] = remoto(
+        'g-serie',
+        'Clase semanal',
+        extra: {
+          'recurrence': ['RRULE:FREQ=WEEKLY;BYDAY=TU'],
+        },
+      );
+      // Una fecha de la serie cambiada en Google llega como evento aparte.
+      servidor.eventos['g-serie_20261222T120000Z'] = remoto(
+        'g-serie_20261222T120000Z',
+        'Clase semanal (aula 2)',
+        extra: {
+          'recurringEventId': 'g-serie',
+          'originalStartTime': {'dateTime': '2026-12-22T12:00:00Z'},
+        },
+      );
+      final c = await preparar({'cal_google_id': correo});
+      final g = gestor(c);
+      await g.sincronizar();
+      await g.sincronizar();
+      expect(c.eventos, hasLength(2));
+      final serie = c.eventos.firstWhere((e) => e.googleId == 'g-serie');
+      expect(serie.recurrente, isTrue);
+      expect(
+        c.eventos.firstWhere((e) => e.googleId != 'g-serie').recurrente,
+        isFalse,
+      );
+      // Ni la edición ni el borrado de la serie llegan a Google.
+      c.actualizarEvento(
+        serie.id,
+        titulo: 'Clase movida',
+        inicio: serie.inicio.add(const Duration(hours: 1)),
+        fin: serie.fin.add(const Duration(hours: 1)),
+      );
+      await g.sincronizar();
+      expect(g.mensaje, contains('periódicos'));
+      c.eliminarEvento(serie.id);
+      await g.sincronizar();
+      expect(g.fallo, isFalse, reason: g.mensaje);
+      expect(servidor.escrituras, isEmpty);
+      expect(servidor.eventos['g-serie']!['status'], 'confirmed');
+      expect(c.eventos.map((e) => e.googleId), ['g-serie_20261222T120000Z']);
+    });
+
+    test('la marca de serie se conserva al guardar', () {
+      final evento = EventoCalendario(
+        id: 'serie',
+        titulo: 'Serie',
+        inicio: DateTime.utc(2026),
+        fin: DateTime.utc(2026),
+        modificadoEl: DateTime.utc(2026),
+        googleId: 'g',
+        recurrente: true,
+      );
+      expect(EventoCalendario.desdeJson(evento.aJson()).recurrente, isTrue);
+      expect(evento.copiar(limpiarGoogle: true).recurrente, isFalse);
+    });
   });
 }

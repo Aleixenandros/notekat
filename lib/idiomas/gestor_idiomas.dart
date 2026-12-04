@@ -41,7 +41,8 @@ class GestorIdiomas {
     bool exigirTodasLasClaves = true,
     bool descartarSobrantes = false,
   }) {
-    if (fuente.contains('<!DOCTYPE') || fuente.contains('<!ENTITY')) {
+    final mayusculas = fuente.toUpperCase();
+    if (mayusculas.contains('<!DOCTYPE') || mayusculas.contains('<!ENTITY')) {
       throw const FormatException('No se permiten entidades XML.');
     }
     final documento = XmlDocument.parse(fuente);
@@ -111,6 +112,19 @@ class GestorIdiomas {
   }
 
   String original(String codigo) => _originales[codigo]!;
+
+  /// Aplica las traducciones guardadas en las preferencias de una bóveda. Los
+  /// idiomas sin traducción propia vuelven al original: las de la bóveda
+  /// anterior no pasan a la que se abre.
+  void usarPersonales(Map<String, Object?> preferencias) {
+    for (final codigo in disponibles.keys) {
+      final fuente = preferencias['idioma_xml_$codigo'];
+      aplicar(
+        codigo,
+        fuente is String ? completarCatalogo(codigo, fuente) : original(codigo),
+      );
+    }
+  }
 
   String traducir(String clave, [Map<String, Object> valores = const {}]) {
     var texto = _catalogos[actual]?[clave] ?? _catalogos['es']?[clave] ?? clave;

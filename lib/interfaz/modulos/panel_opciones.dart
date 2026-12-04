@@ -9,12 +9,14 @@ import '../../aplicacion/controlador_boveda.dart';
 import '../../datos/ubicacion_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/registro_plugins.dart';
+import 'almacen_adjuntos.dart';
 import 'panel_plugins.dart';
 import 'panel_ajustes_calendario.dart';
 import 'panel_ajustes_casillas.dart';
 import 'panel_ajustes_planificacion.dart';
 import 'panel_exportacion.dart';
 import 'panel_ubicacion.dart';
+import 'panel_copia_seguridad.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
 import '../edicion/resaltado_markdown.dart';
@@ -919,6 +921,10 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
       const SizedBox(height: 28),
       const Divider(),
       const SizedBox(height: 28),
+      AlmacenAdjuntos(controlador: c),
+      const SizedBox(height: 28),
+      const Divider(),
+      const SizedBox(height: 28),
       _apartado('Ubicación de la bóveda'),
       SelectableText(
         c.repositorio.location,
@@ -943,6 +949,14 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           sincronizacion: widget.sincronizacion,
           alAbrirBoveda: widget.alAbrirBoveda,
         ),
+      const SizedBox(height: 28),
+      const Divider(),
+      const SizedBox(height: 28),
+      _apartado('Copia de seguridad'),
+      PanelCopiaSeguridad(
+        controlador: c,
+        sincronizacion: widget.sincronizacion,
+      ),
     ]);
   }
 }

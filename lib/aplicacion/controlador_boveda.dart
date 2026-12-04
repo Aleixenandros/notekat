@@ -10,8 +10,10 @@ import '../datos/notas_bienvenida.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
 import '../dominio/boveda.dart';
+import '../dominio/clave_busqueda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
+import '../dominio/grupo_pestanas.dart';
 import '../dominio/evento_calendario.dart';
 import '../dominio/proyecto.dart';
 import '../dominio/tarea.dart';
@@ -24,6 +26,9 @@ import '../plugins/paquetes/manifiesto_plugin.dart';
 import '../plugins/paquetes/paquete_plugin.dart';
 import '../plugins/registro_plugins.dart';
 import '../sincronizacion/plan_compartido.dart';
+import 'adjuntos_sin_uso.dart' as sin_uso;
+import 'importacion.dart' as importacion;
+import 'importacion.dart' show LoteImportacion, PlanImportacion;
 
 enum FiltroNotas { todas, favoritas, papelera }
 
@@ -97,6 +102,11 @@ class ControladorBoveda extends ChangeNotifier {
   _sesionesEspacios = {};
   List<String> get _carpetas => _carpetasEspacios[_espacioActivo]!;
   final List<String> _idsAbiertas = [];
+  final _organizacionPorEspacio = <String, OrganizacionPestanas>{};
+  OrganizacionPestanas get _organizacion => _organizacionPorEspacio.putIfAbsent(
+    _espacioActivo,
+    OrganizacionPestanas.new,
+  );
 
   /// Pestañas cerradas en esta sesión, la última al final, para reabrirlas.
   final List<String> _idsCerradas = [];
@@ -345,6 +355,13 @@ class ControladorBoveda extends ChangeNotifier {
 
   void configurar(String clave, dynamic valor) {
     _preferencias[clave] = valor;
+    _cambio();
+  }
+
+  /// Varias preferencias de una vez: un solo aviso y un solo guardado.
+  void configurarVarias(Map<String, dynamic> valores) {
+    if (valores.isEmpty) return;
+    _preferencias.addAll(valores);
     _cambio();
   }
 
@@ -662,6 +679,34 @@ class ControladorBoveda extends ChangeNotifier {
     }
   }
 
+  /// Adjuntos que ninguna nota, ni de la papelera, ni versión del historial
+  /// menciona. Sin la carpeta de algún espacio no se sabe qué usan sus notas.
+  List<Adjunto> get adjuntosSinUso => hayEspaciosNoDisponibles
+      ? const []
+      : sin_uso.adjuntosSinUso(_adjuntos.values, _notas, _historial);
+
+  /// Liberados en este dispositivo: la sincronización no los vuelve a traer.
+  Set<String> get adjuntosLiberados => {
+    ...(_preferencias[sin_uso.claveAdjuntosLiberados] as List? ?? const [])
+        .whereType<String>(),
+  };
+
+  /// Borra los [ids] que siguen sin uso y devuelve cuántos ha borrado.
+  int liberarAdjuntos(Iterable<String> ids) {
+    final sinUso = {for (final adjunto in adjuntosSinUso) adjunto.id};
+    final quitar = {
+      for (final id in ids)
+        if (sinUso.contains(id)) id,
+    };
+    if (quitar.isEmpty) return 0;
+    _adjuntos.removeWhere((id, _) => quitar.contains(id));
+    _preferencias[sin_uso.claveAdjuntosLiberados] = [
+      ...{...adjuntosLiberados, ...quitar},
+    ];
+    _cambio();
+    return quitar.length;
+  }
+
   void aplicarSincronizacion(
     List<Nota> notas,
     List<String> carpetas, {
@@ -678,6 +723,10 @@ class ControladorBoveda extends ChangeNotifier {
     _adjuntos
       ..clear()
       ..addAll(todos);
+    final enPapeleraAntes = {
+      for (final id in _idsAbiertas)
+        if (notaPorId(id)?.eliminada ?? false) id,
+    };
     // Lo recibido de otro dispositivo también se puede deshacer.
     for (final nueva in notas) {
       final anterior = notaPorId(nueva.id);
@@ -695,6 +744,21 @@ class ControladorBoveda extends ChangeNotifier {
       _olvidar(purgadas.keys.toSet());
     }
     _aplicarEspacios(carpetas, espacios ?? this.espacios);
+    _organizacionPorEspacio.removeWhere(
+      (id, _) => !_nombresEspacios.containsKey(id),
+    );
+    for (final entrada in _organizacionPorEspacio.entries) {
+      if (espacioDisponible(entrada.key)) {
+        entrada.value.olvidar([
+          for (final id in {
+            ...entrada.value.asignaciones.keys,
+            ...entrada.value.fijadas,
+          })
+            if (notaPorId(id)?.espacio != entrada.key) id,
+        ]);
+      }
+    }
+    _podarPestanas(enPapeleraAntes);
     if (plan != null) {
       // Los proyectos conservan el orden que tienen aquí.
       final lugar = {for (final (i, p) in _proyectos.indexed) p.id: i};
@@ -754,6 +818,39 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  /// Cierra un conflicto de sincronización: [idOriginal] se queda con
+  /// [contenido] y la copia [idCopia] va a la papelera. Lo que se descarta de
+  /// cada una pasa al historial de la original para poder volver.
+  void resolverConflicto(String idOriginal, String idCopia, String contenido) {
+    final original = notaPorId(idOriginal);
+    final copia = notaPorId(idCopia);
+    if (original == null ||
+        copia == null ||
+        original.eliminada ||
+        copia.eliminada) {
+      return;
+    }
+    // Primero la recibida, para que la que había aquí quede la más reciente.
+    _anotarVersion(
+      Nota(
+        id: original.id,
+        titulo: copia.titulo,
+        contenido: copia.contenido,
+        creadaEl: copia.creadaEl,
+        modificadaEl: copia.modificadaEl,
+      ),
+      contenido,
+      siempre: true,
+    );
+    _anotarVersion(original, contenido, siempre: true);
+    if (original.contenido != contenido) {
+      _reemplazar(
+        original.copiar(contenido: contenido, modificadaEl: _reloj()),
+      );
+    }
+    enviarNotasPapelera([idCopia]);
+  }
+
   /// Escribir guarda a cada pulsación, así que se anota una versión por tramo:
   /// al empezar, tras cinco minutos de pausa, cada diez de escritura seguida y
   /// siempre que desaparece de golpe la mitad de un texto.
@@ -803,6 +900,10 @@ class ControladorBoveda extends ChangeNotifier {
   bool cargada = false;
   EstadoGuardado estadoGuardado = EstadoGuardado.guardado;
   String? errorLectura;
+
+  /// Notas y adjuntos que no se pudieron leer al abrir la bóveda. Siguen en el
+  /// disco sin tocar.
+  List<String> archivosIgnorados = const [];
   String? errorGuardado;
   int _revision = 0;
   int _revisionGuardada = 0;
@@ -948,19 +1049,27 @@ class ControladorBoveda extends ChangeNotifier {
       final destino = _carpetasEspacios[Espacio.idPrincipal]!;
       destino.addAll(carpetasDe(id).where((c) => !destino.contains(c)));
     }
+    final movidas = <String>{};
+    final renombradas = <String, String>{};
     for (var i = 0; i < _notas.length; i++) {
       final nota = _notas[i];
       if (nota.espacio != id) continue;
+      final titulo = conservar && !nota.eliminada
+          ? _tituloUnico(nota.titulo, espacio: Espacio.idPrincipal)
+          : null;
+      if (titulo != null && titulo != nota.titulo) {
+        renombradas[nota.titulo] = titulo;
+      }
       _notas[i] = nota.copiar(
         espacio: Espacio.idPrincipal,
-        titulo: conservar && !nota.eliminada
-            ? _tituloUnico(nota.titulo, espacio: Espacio.idPrincipal)
-            : null,
+        titulo: titulo,
         carpeta: conservar ? null : '',
         eliminada: conservar ? null : true,
         modificadaEl: ahora,
       );
+      movidas.add(nota.id);
     }
+    _seguirEnlaces(movidas, renombradas);
     if (conservar) {
       for (var i = 0; i < _tareas.length; i++) {
         if (_tareas[i].espacio == id) {
@@ -994,6 +1103,7 @@ class ControladorBoveda extends ChangeNotifier {
     _iconosEspacios.remove(id);
     _carpetasEspacios.remove(id);
     _sesionesEspacios.remove(id);
+    _organizacionPorEspacio.remove(id);
     _preferencias.remove('carpetas_plegadas_$id');
     _preferencias.remove('plan_proyecto_$id');
     if (_espacioActivo == id) _abrirEspacio(Espacio.idPrincipal);
@@ -1001,26 +1111,37 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   /// Las notas llegan sin carpeta y con un título que no choque con otro.
-  void moverNotasAEspacio(Iterable<String> ids, String destino) {
+  /// Lleva las notas a [carpeta] de otro espacio, o a su raíz si no existe.
+  void moverNotasAEspacio(
+    Iterable<String> ids,
+    String destino, {
+    String carpeta = '',
+  }) {
     if (!_nombresEspacios.containsKey(destino) || !espacioDisponible(destino)) {
       return;
     }
+    final enCarpeta = carpetasDe(destino).contains(carpeta) ? carpeta : '';
     final ahora = _reloj();
     final movidas = <String>{};
+    final renombradas = <String, String>{};
     for (final id in ids.toSet()) {
       final nota = notaPorId(id);
       if (nota == null || nota.eliminada || nota.espacio == destino) continue;
+      _organizacionPorEspacio[nota.espacio]?.olvidar([id]);
+      final titulo = _tituloUnico(nota.titulo, espacio: destino);
+      if (titulo != nota.titulo) renombradas[nota.titulo] = titulo;
       _reemplazar(
         nota.copiar(
           espacio: destino,
-          carpeta: '',
-          titulo: _tituloUnico(nota.titulo, espacio: destino),
+          carpeta: enCarpeta,
+          titulo: titulo,
           modificadaEl: ahora,
         ),
       );
       movidas.add(id);
     }
     if (movidas.isEmpty) return;
+    _seguirEnlaces(movidas, renombradas);
     _idsAbiertas.removeWhere(movidas.contains);
     if (movidas.contains(_idSeleccionada)) {
       _idSeleccionada = _idsAbiertas.lastOrNull;
@@ -1028,22 +1149,30 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
-  /// Lleva una carpeta a la raíz de otro espacio, con sus subcarpetas y sus
-  /// notas. Si allí ya hay una con ese nombre, se reúnen en ella. Las notas
-  /// de la papelera se quedan en la de este espacio, fuera de la carpeta.
-  String? moverCarpetaAEspacio(String origen, String destino) {
+  /// Lleva una carpeta a otro espacio, a su raíz o dentro de [dentroDe], con
+  /// sus subcarpetas y sus notas. Si allí ya hay una con ese nombre, se reúnen
+  /// en ella. Las notas de la papelera se quedan en la de este espacio, fuera
+  /// de la carpeta.
+  String? moverCarpetaAEspacio(
+    String origen,
+    String destino, {
+    String dentroDe = '',
+  }) {
     if (!carpetas.contains(origen)) return 'No se ha encontrado la carpeta.';
     if (destino == _espacioActivo ||
         !_nombresEspacios.containsKey(destino) ||
         !espacioDisponible(destino)) {
       return 'No se ha encontrado el espacio.';
     }
+    if (dentroDe.isNotEmpty && !carpetasDe(destino).contains(dentroDe)) {
+      return 'No se ha encontrado la carpeta.';
+    }
     // Las carpetas de allí mandan sobre las mayúsculas de las que llegan.
     final alli = {
       for (final carpeta in carpetasDe(destino)) carpeta.toLowerCase(): carpeta,
     };
     String llevar(String ruta) {
-      var nueva = '';
+      var nueva = dentroDe;
       for (final nombre in [
         RutaCarpeta.nombre(origen),
         if (ruta != origen)
@@ -1064,23 +1193,28 @@ class ControladorBoveda extends ChangeNotifier {
     final fuera = RutaCarpeta.padre(origen);
     final ahora = _reloj();
     final movidas = <String>{};
+    final renombradas = <String, String>{};
     for (final nota in notas) {
       if (!RutaCarpeta.contiene(origen, nota.carpeta)) continue;
       if (nota.eliminada) {
         _reemplazar(nota.copiar(carpeta: fuera, modificadaEl: ahora));
         continue;
       }
+      final titulo = _tituloUnico(nota.titulo, espacio: destino);
+      if (titulo != nota.titulo) renombradas[nota.titulo] = titulo;
       _reemplazar(
         nota.copiar(
           espacio: destino,
           carpeta: llevar(nota.carpeta),
-          titulo: _tituloUnico(nota.titulo, espacio: destino),
+          titulo: titulo,
           modificadaEl: ahora,
         ),
       );
       movidas.add(nota.id);
     }
+    _seguirEnlaces(movidas, renombradas);
     // Al llevarse lo último que contenía, la de fuera no debe desaparecer.
+    _organizacion.olvidar(movidas);
     _carpetas
       ..removeWhere((carpeta) => RutaCarpeta.contiene(origen, carpeta))
       ..addAll([
@@ -1139,8 +1273,271 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   Nota? get notaSeleccionada => notaPorId(_idSeleccionada);
-  List<Nota> get notasAbiertas =>
-      _idsAbiertas.map(notaPorId).whereType<Nota>().toList();
+
+  /// En el orden de la fila: primero las fijadas, luego las sueltas y después
+  /// cada grupo, en el orden de los grupos.
+  List<Nota> get notasAbiertas {
+    final abiertas = _idsAbiertas
+        .map(notaPorId)
+        .whereType<Nota>()
+        .where((nota) => nota.espacio == _espacioActivo);
+    final organizacion = _organizacion;
+    if (organizacion.asignaciones.isEmpty && organizacion.fijadas.isEmpty) {
+      return abiertas.toList();
+    }
+    final fijadas = <Nota>[];
+    final porGrupo = <String?, List<Nota>>{};
+    for (final nota in abiertas) {
+      if (organizacion.fijadas.contains(nota.id)) {
+        fijadas.add(nota);
+      } else {
+        (porGrupo[organizacion.asignaciones[nota.id]] ??= []).add(nota);
+      }
+    }
+    return [
+      ...fijadas,
+      ...?porGrupo[null],
+      for (final grupo in organizacion.grupos.keys) ...?porGrupo[grupo],
+    ];
+  }
+
+  /// Las que se ven en la fila: las de un grupo plegado no, salvo la que está
+  /// a la vista.
+  List<Nota> get pestanasVisibles => [
+    for (final nota in notasAbiertas)
+      if (!(grupoDePestana(nota.id)?.plegado ?? false) ||
+          nota.id == _idSeleccionada)
+        nota,
+  ];
+
+  bool pestanaFijada(String nota) => _organizacion.fijadas.contains(nota);
+
+  /// Una pestaña fijada va delante de todas y sale de su grupo.
+  void fijarPestana(String nota, {required bool fijada}) {
+    if (!_idsAbiertas.contains(nota) || pestanaFijada(nota) == fijada) return;
+    if (fijada) {
+      _organizacion.asignaciones.remove(nota);
+      _organizacion.fijadas.add(nota);
+    } else {
+      _organizacion.fijadas.remove(nota);
+    }
+    _cambio();
+  }
+
+  /// Pasa a la pestaña siguiente de la fila, o a la anterior, dando la vuelta
+  /// al llegar al final.
+  void recorrerPestanas({bool atras = false}) {
+    final fila = pestanasVisibles;
+    if (fila.length < 2) return;
+    final actual = fila.indexWhere((nota) => nota.id == _idSeleccionada);
+    final siguiente = actual < 0
+        ? 0
+        : (actual + (atras ? -1 : 1)) % fila.length;
+    seleccionarNota(fila[siguiente].id);
+  }
+
+  /// Deja [nota] justo detrás de [detrasDe] (al principio, sin él) y en
+  /// [grupo], o suelta. Es lo que hace soltar una pestaña arrastrada.
+  void colocarPestana(String nota, {String? detrasDe, String? grupo}) {
+    if (!_idsAbiertas.contains(nota) || detrasDe == nota) return;
+    final fijada = pestanaFijada(nota);
+    final destino = fijada || !_organizacion.grupos.containsKey(grupo)
+        ? null
+        : grupo;
+    final antes = [..._idsAbiertas];
+    final grupoAntes = _organizacion.asignaciones[nota];
+    _idsAbiertas.remove(nota);
+    final lugar = detrasDe == null ? -1 : _idsAbiertas.indexOf(detrasDe);
+    _idsAbiertas.insert(lugar + 1, nota);
+    if (destino == null) {
+      _organizacion.asignaciones.remove(nota);
+    } else {
+      _organizacion.asignaciones[nota] = destino;
+    }
+    if (grupoAntes != destino || !listEquals(antes, _idsAbiertas)) _cambio();
+  }
+
+  bool get pestanasVerticales => _organizacion.vertical;
+  List<GrupoPestanas> get gruposPestanas =>
+      List.unmodifiable(_organizacion.grupos.values);
+  GrupoPestanas? grupoDePestana(String nota) =>
+      _organizacion.grupos[_organizacion.asignaciones[nota]];
+
+  void orientarPestanas({required bool vertical}) {
+    if (pestanasVerticales == vertical) return;
+    _organizacion.vertical = vertical;
+    _cambio();
+  }
+
+  String? guardarGrupoPestanas(
+    String nombre,
+    ColorGrupo color, {
+    String? id,
+    String? incluirNota,
+  }) {
+    final limpio = nombre.trim();
+    if (limpio.isEmpty) return 'Escribe un nombre.';
+    final grupos = _organizacion.grupos;
+    if (grupos.values.any(
+      (g) => g.id != id && g.nombre.toLowerCase() == limpio.toLowerCase(),
+    )) {
+      return 'Ya existe un grupo con ese nombre.';
+    }
+    if (id != null && !grupos.containsKey(id)) return 'Grupo no disponible.';
+    final clave = id ?? const Uuid().v4();
+    grupos[clave] = GrupoPestanas(clave, limpio, color);
+    if (incluirNota != null &&
+        _idsAbiertas.contains(incluirNota) &&
+        notaPorId(incluirNota)?.espacio == _espacioActivo) {
+      _organizacion.asignaciones[incluirNota] = clave;
+      _organizacion.fijadas.remove(incluirNota);
+    }
+    _cambio();
+    return null;
+  }
+
+  void asignarGruposPestanas(Map<String, String?> cambios) {
+    final abiertas = _idsAbiertas.toSet();
+    var modificado = false;
+    for (final MapEntry(key: nota, value: grupo) in cambios.entries) {
+      if (!abiertas.contains(nota) ||
+          notaPorId(nota)?.espacio != _espacioActivo ||
+          _organizacion.asignaciones[nota] == grupo) {
+        continue;
+      }
+      if (grupo == null) {
+        _organizacion.asignaciones.remove(nota);
+      } else if (_organizacion.grupos.containsKey(grupo)) {
+        _organizacion.asignaciones[nota] = grupo;
+        _organizacion.fijadas.remove(nota);
+      } else {
+        continue;
+      }
+      modificado = true;
+    }
+    if (modificado) _cambio();
+  }
+
+  void disolverGrupoPestanas(String id) {
+    if (_organizacion.grupos.remove(id) == null) return;
+    _organizacion.asignaciones.removeWhere((_, grupo) => grupo == id);
+    _cambio();
+  }
+
+  /// Plegado, el grupo solo enseña su etiqueta en la fila.
+  void plegarGrupoPestanas(String id, {bool? plegado}) {
+    final grupo = _organizacion.grupos[id];
+    if (grupo == null) return;
+    final nuevo = plegado ?? !grupo.plegado;
+    if (nuevo == grupo.plegado) return;
+    _organizacion.grupos[id] = grupo.copiar(plegado: nuevo);
+    _cambio();
+  }
+
+  /// Cierra todas las pestañas del grupo, que deja de existir. Se pueden
+  /// reabrir de una en una con Ctrl/Cmd+Mayús+T.
+  void cerrarGrupoPestanas(String id) {
+    if (!_organizacion.grupos.containsKey(id)) return;
+    final suyas = [
+      for (final nota in notasAbiertas)
+        if (_organizacion.asignaciones[nota.id] == id) nota.id,
+    ];
+    final fila = notasAbiertas.map((nota) => nota.id).toList();
+    _organizacion.grupos.remove(id);
+    _organizacion.asignaciones.removeWhere((_, grupo) => grupo == id);
+    _quitarPestanas(suyas, fila);
+    _cambio();
+  }
+
+  /// Adelanta o atrasa un grupo [desplazamiento] puestos en la fila.
+  void moverGrupoPestanas(String id, int desplazamiento) {
+    final orden = _organizacion.grupos.keys.toList();
+    final desde = orden.indexOf(id);
+    if (desde < 0) return;
+    final hasta = (desde + desplazamiento).clamp(0, orden.length - 1);
+    if (hasta == desde) return;
+    orden
+      ..removeAt(desde)
+      ..insert(hasta, id);
+    final grupos = Map.of(_organizacion.grupos);
+    _organizacion.grupos
+      ..clear()
+      ..addEntries(orden.map((clave) => MapEntry(clave, grupos[clave]!)));
+    _cambio();
+  }
+
+  /// Quita [ids] de la fila recordándolas para reabrirlas. Si se va la que
+  /// estaba a la vista, pasa a verse su vecina en [fila], como en un
+  /// navegador: la de la derecha, o la de la izquierda si era la última.
+  void _quitarPestanas(Iterable<String> ids, List<String> fila) {
+    final quitadas = ids.where(_idsAbiertas.contains).toList();
+    if (quitadas.isEmpty) return;
+    _recordarCerradas(quitadas);
+    for (final id in quitadas) {
+      _sitiosCerradas[id] = (
+        grupo: _organizacion.asignaciones[id],
+        fijada: pestanaFijada(id),
+      );
+    }
+    _idsAbiertas.removeWhere(quitadas.contains);
+    _organizacion.olvidar(quitadas);
+    final vista = _idSeleccionada;
+    if (vista == null || !quitadas.contains(vista)) return;
+    final lugar = fila.indexOf(vista);
+    String? vecina;
+    for (var i = lugar + 1; i < fila.length && vecina == null; i++) {
+      if (_idsAbiertas.contains(fila[i])) vecina = fila[i];
+    }
+    for (var i = lugar - 1; i >= 0 && vecina == null; i--) {
+      if (_idsAbiertas.contains(fila[i])) vecina = fila[i];
+    }
+    _idSeleccionada = vecina ?? _idsAbiertas.lastOrNull;
+  }
+
+  /// Tras sincronizar, las pestañas de notas que han desaparecido, han ido a
+  /// la papelera o a otro espacio se cierran.
+  void _podarPestanas(Set<String> enPapeleraAntes) {
+    bool queda(String id, String espacio) {
+      final nota = notaPorId(id);
+      return nota != null &&
+          nota.espacio == espacio &&
+          (!nota.eliminada || enPapeleraAntes.contains(id));
+    }
+
+    final fila = notasAbiertas.map((nota) => nota.id).toList();
+    final sobran = [
+      for (final id in _idsAbiertas)
+        if (!queda(id, _espacioActivo)) id,
+    ];
+    if (sobran.isNotEmpty) {
+      _idsAbiertas.removeWhere(sobran.contains);
+      _organizacion.olvidar(sobran);
+      if (sobran.contains(_idSeleccionada)) {
+        final lugar = fila.indexOf(_idSeleccionada!);
+        _idSeleccionada =
+            fila.skip(lugar + 1).where(_idsAbiertas.contains).firstOrNull ??
+            _idsAbiertas.lastOrNull;
+      }
+    }
+    for (final MapEntry(key: espacio, value: sesion)
+        in _sesionesEspacios.entries.toList()) {
+      if (!espacioDisponible(espacio)) continue;
+      final abiertas = sesion.abiertas
+          .where((id) => queda(id, espacio))
+          .toList();
+      if (abiertas.length == sesion.abiertas.length) continue;
+      _organizacionPorEspacio[espacio]?.olvidar(
+        sesion.abiertas.where((id) => !abiertas.contains(id)),
+      );
+      _sesionesEspacios[espacio] = (
+        abiertas: abiertas,
+        seleccionada: abiertas.contains(sesion.seleccionada)
+            ? sesion.seleccionada
+            : abiertas.lastOrNull,
+      );
+    }
+  }
+
   List<Nota> get notasMarcadas => _idsMarcadas.isEmpty
       ? []
       : notasVisibles.where((nota) => _idsMarcadas.contains(nota.id)).toList();
@@ -1189,15 +1586,25 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   /// Los títulos son únicos dentro de cada espacio.
+  int? _marcaTitulos;
+  Map<(String, String), Nota> _porTitulo = const {};
+
+  /// Se consulta por cada enlace de cada nota: el índice solo se rehace si
+  /// cambian las notas. Con títulos repetidos, la primera, como antes.
   Nota? notaPorTitulo(String titulo, {String? espacio}) {
-    for (final nota in _notas) {
-      if (!nota.eliminada &&
-          nota.espacio == (espacio ?? _espacioActivo) &&
-          nota.titulo.toLowerCase() == titulo.trim().toLowerCase()) {
-        return nota;
+    if (_marcaTitulos != _notas.cambios) {
+      final indice = <(String, String), Nota>{};
+      for (final nota in _notas) {
+        if (nota.eliminada) continue;
+        indice.putIfAbsent((
+          nota.espacio,
+          nota.titulo.toLowerCase(),
+        ), () => nota);
       }
+      _porTitulo = indice;
+      _marcaTitulos = _notas.cambios;
     }
-    return null;
+    return _porTitulo[(espacio ?? _espacioActivo, titulo.trim().toLowerCase())];
   }
 
   Object? _marcaVisibles;
@@ -1217,9 +1624,9 @@ class ControladorBoveda extends ChangeNotifier {
       orden,
     );
     if (marca == _marcaVisibles) return _visibles;
-    // Sin búsqueda no hace falta recorrer el texto de ninguna nota.
-    final palabras = busqueda
-        .toLowerCase()
+    // Sin búsqueda no hace falta recorrer el texto de ninguna nota. Con o
+    // sin tildes: «guia» encuentra «Guía».
+    final palabras = claveBusqueda(busqueda)
         .trim()
         .split(RegExp(r'\s+'))
         .where((palabra) => palabra.isNotEmpty)
@@ -1232,7 +1639,7 @@ class ControladorBoveda extends ChangeNotifier {
       }
       if (tag != null && !nota.etiquetas.contains(tag)) return false;
       if (palabras.isEmpty) return true;
-      final textoBuscable = '${nota.titulo}\n${nota.contenido}'.toLowerCase();
+      final textoBuscable = claveBusqueda('${nota.titulo}\n${nota.contenido}');
       return palabras.every(textoBuscable.contains);
     }).toList();
     final titulos = {
@@ -1336,31 +1743,46 @@ class ControladorBoveda extends ChangeNotifier {
       ..._sesionesEspacios,
       _espacioActivo: (abiertas: _idsAbiertas, seleccionada: _idSeleccionada),
     }.entries)
-      if (sesion.abiertas.isNotEmpty)
+      if (sesion.abiertas.isNotEmpty ||
+          (_organizacionPorEspacio[espacio]?.personalizada ?? false))
         espacio: {
           'abiertas': List.of(sesion.abiertas),
           'seleccionada': ?sesion.seleccionada,
+          ...?_organizacionPorEspacio[espacio]?.aJson(),
         },
   };
 
   /// Vuelve a abrir las pestañas guardadas que siguen existiendo en su
   /// espacio. La nota elegida siempre tiene pestaña.
   void _restaurarPestanas() {
+    _organizacionPorEspacio.clear();
     final guardadas = _preferencias.remove(_clavePestanas);
     for (final MapEntry(key: espacio, value: sesion)
         in (guardadas is Map ? guardadas : const {}).entries) {
-      if (sesion is! Map || !_nombresEspacios.containsKey(espacio)) continue;
+      if (sesion is! Map ||
+          espacio is! String ||
+          !_nombresEspacios.containsKey(espacio)) {
+        continue;
+      }
       bool sigueAqui(Object? id) =>
           id is String && notaPorId(id)?.espacio == espacio;
+      final organizacion = OrganizacionPestanas.desdeJson(
+        sesion,
+        (id) => !espacioDisponible(espacio) || sigueAqui(id),
+      );
+      _organizacionPorEspacio[espacio] = organizacion;
       final lista = sesion['abiertas'];
       final abiertas = [
         ...{...(lista is List ? lista : const []).where(sigueAqui)},
       ].cast<String>();
       if (espacio == _espacioActivo) {
         _idsAbiertas.addAll(abiertas);
-      } else if (abiertas.isNotEmpty) {
+        if (lista is List && lista.isEmpty && sesion['seleccionada'] == null) {
+          _idSeleccionada = null;
+        }
+      } else if (abiertas.isNotEmpty || organizacion.personalizada) {
         final seleccionada = sesion['seleccionada'];
-        _sesionesEspacios[espacio as String] = (
+        _sesionesEspacios[espacio] = (
           abiertas: abiertas,
           seleccionada: sigueAqui(seleccionada) ? seleccionada as String : null,
         );
@@ -1393,6 +1815,7 @@ class ControladorBoveda extends ChangeNotifier {
         ..addAll(boveda.notas);
       _aplicarEspacios(boveda.carpetas, boveda.espacios);
       _noDisponibles = boveda.espaciosNoDisponibles;
+      archivosIgnorados = List.unmodifiable(boveda.archivosIgnorados);
       _sesionesEspacios.clear();
       _tareas
         ..clear()
@@ -1455,6 +1878,19 @@ class ControladorBoveda extends ChangeNotifier {
 
   void mostrarMapa(bool value) {
     mapaVisible = value;
+    mapaAlrededor = null;
+    _notificar();
+  }
+
+  /// Con él, el mapa enseña solo esa nota y sus conexiones directas.
+  String? mapaAlrededor;
+
+  void mostrarMapaAlrededor(String id) {
+    final nota = notaPorId(id);
+    if (nota == null || nota.eliminada) return;
+    if (nota.espacio != _espacioActivo) _abrirEspacio(nota.espacio);
+    mapaVisible = true;
+    mapaAlrededor = id;
     _notificar();
   }
 
@@ -1486,7 +1922,20 @@ class ControladorBoveda extends ChangeNotifier {
     if (desde < 0 || desde >= abiertas.length) return;
     final destino = hasta.clamp(0, abiertas.length - 1);
     if (destino == desde) return;
-    abiertas.insert(destino, abiertas.removeAt(desde));
+    final grupoDestino = grupoDePestana(abiertas[destino]);
+    final fijada = pestanaFijada(abiertas[destino]);
+    final movida = abiertas.removeAt(desde);
+    if (grupoDestino == null) {
+      _organizacion.asignaciones.remove(movida);
+    } else {
+      _organizacion.asignaciones[movida] = grupoDestino.id;
+    }
+    if (fijada) {
+      _organizacion.fijadas.add(movida);
+    } else {
+      _organizacion.fijadas.remove(movida);
+    }
+    abiertas.insert(destino, movida);
     _idsAbiertas
       ..clear()
       ..addAll(abiertas);
@@ -1494,8 +1943,7 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void cerrarPestana(String id) {
-    if (_idsAbiertas.remove(id)) _recordarCerradas([id]);
-    if (_idSeleccionada == id) _idSeleccionada = _idsAbiertas.lastOrNull;
+    _quitarPestanas([id], notasAbiertas.map((nota) => nota.id).toList());
     _cambio();
   }
 
@@ -1506,7 +1954,12 @@ class ControladorBoveda extends ChangeNotifier {
     if (_idsCerradas.length > 50) {
       _idsCerradas.removeRange(0, _idsCerradas.length - 50);
     }
+    _sitiosCerradas.removeWhere((id, _) => !_idsCerradas.contains(id));
   }
+
+  /// Grupo y fijación de las pestañas cerradas, para que al reabrirlas
+  /// vuelvan a su sitio.
+  final _sitiosCerradas = <String, ({String? grupo, bool fijada})>{};
 
   /// Una pestaña cerrada se puede reabrir si su nota sigue en este espacio,
   /// fuera de la papelera, y no está ya abierta.
@@ -1525,14 +1978,26 @@ class ControladorBoveda extends ChangeNotifier {
   void reabrirPestana() {
     final indice = _idsCerradas.lastIndexWhere(_reabrible);
     if (indice < 0) return;
-    seleccionarNota(_idsCerradas.removeAt(indice));
+    final id = _idsCerradas.removeAt(indice);
+    final sitio = _sitiosCerradas.remove(id);
+    if (sitio?.fijada ?? false) {
+      _organizacion.fijadas.add(id);
+    } else if (_organizacion.grupos.containsKey(sitio?.grupo)) {
+      _organizacion.asignaciones[id] = sitio!.grupo!;
+    }
+    seleccionarNota(id);
   }
 
-  /// Deja abierta solo la pestaña [id], que pasa a ser la nota a la vista.
+  /// Deja abierta solo la pestaña [id], y las fijadas, y la pone a la vista.
   void cerrarOtrasPestanas(String id) {
-    if (!_idsAbiertas.contains(id) || _idsAbiertas.length == 1) return;
-    _recordarCerradas(_idsAbiertas.where((abierta) => abierta != id).toList());
-    _idsAbiertas.retainWhere((abierta) => abierta == id);
+    if (!_idsAbiertas.contains(id)) return;
+    final fila = notasAbiertas.map((nota) => nota.id).toList();
+    final otras = [
+      for (final abierta in fila)
+        if (abierta != id && !pestanaFijada(abierta)) abierta,
+    ];
+    if (otras.isEmpty) return;
+    _quitarPestanas(otras, fila);
     _idSeleccionada = id;
     _cambio();
   }
@@ -1542,18 +2007,57 @@ class ControladorBoveda extends ChangeNotifier {
     final abiertas = notasAbiertas.map((nota) => nota.id).toList();
     final indice = abiertas.indexOf(id);
     if (indice < 0 || indice == abiertas.length - 1) return;
-    final cerradas = abiertas.sublist(indice + 1).toSet();
-    _recordarCerradas(abiertas.sublist(indice + 1));
-    _idsAbiertas.removeWhere(cerradas.contains);
-    if (cerradas.contains(_idSeleccionada)) _idSeleccionada = id;
+    final cerradas = abiertas
+        .sublist(indice + 1)
+        .where((abierta) => !pestanaFijada(abierta))
+        .toList();
+    if (cerradas.isEmpty) return;
+    final veia = cerradas.contains(_idSeleccionada);
+    _quitarPestanas(cerradas, abiertas);
+    if (veia) _idSeleccionada = id;
     _cambio();
   }
 
-  String _tituloUnico(String candidato, {String? espacio}) {
-    final base = candidato.trim().isEmpty ? 'Sin título' : candidato.trim();
+  /// Las notas que llegan juntas a otro espacio siguen enlazándose entre sí
+  /// aunque alguna cambie de título al llegar. [renombradas] va del título
+  /// anterior al nuevo.
+  void _seguirEnlaces(Set<String> movidas, Map<String, String> renombradas) {
+    if (renombradas.isEmpty) return;
+    for (var i = 0; i < _notas.length; i++) {
+      final nota = _notas[i];
+      if (!movidas.contains(nota.id)) continue;
+      final contenido = SintaxisEnlaceInterno.renombrarDestinos(
+        nota.contenido,
+        renombradas,
+      );
+      if (contenido == nota.contenido) continue;
+      _anotarVersion(nota, contenido);
+      _notas[i] = nota.copiar(contenido: contenido);
+    }
+  }
+
+  /// Los corchetes, la barra y los saltos de línea romperían `[[enlaces]]`.
+  static String sanearTitulo(String candidato) {
+    final saneado = candidato
+        .replaceAll('[', '(')
+        .replaceAll(']', ')')
+        .replaceAll('|', '-')
+        .replaceAll(RegExp(r'[\r\n]+'), ' ');
+    return saneado.trim().isEmpty ? 'Sin título' : saneado.trim();
+  }
+
+  /// [ocupados], en minúsculas, son títulos de notas que aún no están en la
+  /// bóveda pero van a entrar con esta.
+  String _tituloUnico(
+    String candidato, {
+    String? espacio,
+    Set<String> ocupados = const {},
+  }) {
+    final base = sanearTitulo(candidato);
     var titulo = base;
     var sufijo = 2;
-    while (notaPorTitulo(titulo, espacio: espacio) != null) {
+    while (notaPorTitulo(titulo, espacio: espacio) != null ||
+        ocupados.contains(titulo.toLowerCase())) {
       titulo = '$base (${sufijo++})';
     }
     return titulo;
@@ -1720,32 +2224,142 @@ class ControladorBoveda extends ChangeNotifier {
     return nuevas;
   }
 
+  /// Todas de una vez: un solo guardado y una sola pestaña, la primera.
   void anadirNotasEjemplo() {
     final ejemplos = bovedaBienvenida().notas;
-    final nuevas = <Nota>[];
+    if (ejemplos.isEmpty) return;
+    final ocupados = <String>{};
     final titulos = <String, String>{};
     for (final ejemplo in ejemplos) {
-      final nueva = crearNota(
-        titulo: ejemplo.titulo,
-        contenido: ejemplo.contenido,
-        enCarpeta: ejemplo.carpeta,
-      );
-      titulos[ejemplo.titulo] = nueva.titulo;
-      nuevas.add(nueva);
+      final titulo = _tituloUnico(ejemplo.titulo, ocupados: ocupados);
+      ocupados.add(titulo.toLowerCase());
+      titulos[ejemplo.titulo] = titulo;
     }
-    for (final nota in nuevas) {
-      var contenido = nota.contenido;
-      for (final entrada in titulos.entries) {
-        contenido = SintaxisEnlaceInterno.renombrarDestino(
-          contenido,
-          entrada.key,
-          entrada.value,
-        );
-      }
-      actualizarContenido(nota.id, contenido);
+    final renombrados = {
+      for (final MapEntry(:key, :value) in titulos.entries)
+        if (key != value) key: value,
+    };
+    final ahora = _reloj();
+    final nuevas = [
+      for (final ejemplo in ejemplos)
+        Nota(
+          id: const Uuid().v4(),
+          titulo: titulos[ejemplo.titulo]!,
+          contenido: SintaxisEnlaceInterno.renombrarDestinos(
+            ejemplo.contenido,
+            renombrados,
+          ),
+          carpeta: ejemplo.carpeta,
+          espacio: _espacioActivo,
+          creadaEl: ahora,
+          modificadaEl: ahora,
+        ),
+    ];
+    _notas.addAll(nuevas);
+    _idSeleccionada = nuevas.first.id;
+    if (!_idsAbiertas.contains(nuevas.first.id)) {
+      _idsAbiertas.add(nuevas.first.id);
     }
-    seleccionarNota(nuevas.first.id);
-    cambiarModoEditor(ModoEditor.leer);
+    filtro = FiltroNotas.todas;
+    carpeta = null;
+    tag = null;
+    busqueda = '';
+    mapaVisible = false;
+    modoEditor = ModoEditor.leer;
+    _idsMarcadas.clear();
+    _idAnclaSeleccion = null;
+    _cambio();
+  }
+
+  // --- Importación en lote ---
+
+  /// Dónde va lo importado: [dentroDe] si existe o, si no se indica, la
+  /// carpeta por la que se está filtrando. Así todo el lote va al mismo sitio.
+  String _destinoImportacion(String? dentroDe) {
+    final pedida = RutaCarpeta.normalizar(dentroDe ?? carpeta ?? '');
+    return carpetas.contains(pedida) ? pedida : '';
+  }
+
+  /// Qué haría [importarNotasEnLote] con [lote], sin cambiar nada.
+  PlanImportacion planificarImportacion(
+    LoteImportacion lote, {
+    String? dentroDe,
+    bool omitirRepetidas = true,
+  }) => importacion.planificarImportacion(
+    lote,
+    destino: _destinoImportacion(dentroDe),
+    notasActuales: notasActivas,
+    carpetasActuales: carpetas,
+    sanear: sanearTitulo,
+    tituloUnico: (candidato, ocupados) =>
+        _tituloUnico(candidato, ocupados: ocupados),
+    omitirRepetidas: omitirRepetidas,
+  );
+
+  /// Crea de una vez todas las notas nuevas de [lote], con sus carpetas y sus
+  /// imágenes: o entra todo o no entra nada, y se guarda una sola vez. Lo que
+  /// ya estaba importado no se repite.
+  ///
+  /// Se abre una sola pestaña, la de la primera nota nueva, y las demás
+  /// quedan marcadas en el listado: así se ve enseguida qué ha entrado sin
+  /// llenar la fila de pestañas. El modo del editor no cambia.
+  PlanImportacion importarNotasEnLote(
+    LoteImportacion lote, {
+    String? dentroDe,
+    bool omitirRepetidas = true,
+  }) {
+    final plan = planificarImportacion(
+      lote,
+      dentroDe: dentroDe,
+      omitirRepetidas: omitirRepetidas,
+    );
+    final planeadas = plan.nuevas;
+    if (planeadas.isEmpty) return plan;
+    // Se comprueba antes de tocar nada.
+    validarTamanoAdjuntos(
+      {
+        ..._adjuntos,
+        for (final adjunto in plan.adjuntos) adjunto.id: adjunto,
+      }.values,
+    );
+    final ahora = _reloj();
+    final nuevas = [
+      for (final planeada in planeadas)
+        Nota(
+          id: const Uuid().v4(),
+          titulo: planeada.titulo,
+          contenido: planeada.contenido,
+          carpeta: planeada.carpeta,
+          espacio: _espacioActivo,
+          creadaEl: ahora,
+          modificadaEl: ahora,
+        ),
+    ];
+    for (final adjunto in plan.adjuntos) {
+      _adjuntos[adjunto.id] = adjunto;
+    }
+    _notas.addAll(nuevas);
+    for (final carpeta in plan.carpetas) {
+      if (!_carpetas.contains(carpeta)) _carpetas.add(carpeta);
+    }
+    // Se ve lo importado: su carpeta, y las que la contienen, desplegadas.
+    final destino = {...RutaCarpeta.antecesoras(plan.destino), plan.destino};
+    _preferencias[_clavePlegadas] =
+        carpetasPlegadas.where((c) => !destino.contains(c)).toList()..sort();
+    filtro = FiltroNotas.todas;
+    tag = null;
+    busqueda = '';
+    mapaVisible = false;
+    if (carpeta != null && !RutaCarpeta.contiene(carpeta!, plan.destino)) {
+      carpeta = null;
+    }
+    _idsMarcadas.clear();
+    if (nuevas.length > 1) _idsMarcadas.addAll(nuevas.map((nota) => nota.id));
+    _idAnclaSeleccion = nuevas.first.id;
+    _idSeleccionada = nuevas.first.id;
+    _idsAbiertas.add(nuevas.first.id);
+    _cambio();
+    return plan;
   }
 
   void actualizarContenido(String id, String contenido) {
@@ -1769,6 +2383,8 @@ class ControladorBoveda extends ChangeNotifier {
     if (existente != null && existente.id != id) {
       return 'Ya existe una nota con ese título.';
     }
+    // Sin cambios no hay nada que guardar ni que sincronizar.
+    if (recortado == nota.titulo) return null;
     final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       final actual = _notas[i];
@@ -1957,7 +2573,10 @@ class ControladorBoveda extends ChangeNotifier {
         _notas[i] = _notas[i].copiar(eliminada: true, modificadaEl: ahora);
       }
     }
-    _idsAbiertas.removeWhere(seleccion.contains);
+    final fila = notasAbiertas.map((nota) => nota.id).toList();
+    _quitarPestanas(seleccion, fila);
+    // Lo que se va a la papelera se recupera desde ella, no con el atajo.
+    _idsCerradas.removeWhere(seleccion.contains);
     _idsMarcadas.removeAll(seleccion);
     if (seleccion.contains(_idSeleccionada)) {
       _idSeleccionada = _idsAbiertas.lastOrNull;
@@ -1985,6 +2604,9 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void _olvidar(Set<String> ids) {
+    for (final organizacion in _organizacionPorEspacio.values) {
+      organizacion.olvidar(ids);
+    }
     _historial.removeWhere((id, _) => ids.contains(id));
     _edicionesSeguidas.removeWhere((id, _) => ids.contains(id));
     _idsAbiertas.removeWhere(ids.contains);
@@ -2063,6 +2685,41 @@ class ControladorBoveda extends ChangeNotifier {
       fin.complete();
     }
     await guardarPendientes();
+  }
+
+  /// Sustituye la bóveda guardada por la que [construir] hace a partir de la
+  /// actual, sin que ningún guardado automático se cruce, y después la relee.
+  /// Si la escritura falla se intenta dejar la anterior y se relanza el error.
+  /// Lo editado mientras escribe se descarta: la bóveda nueva manda.
+  Future<void> sustituirBoveda(Boveda Function(Boveda actual) construir) async {
+    // Primero lo pendiente; luego se toma el turno sin ceder entre medias.
+    while (_guardadoEnCurso != null ||
+        (cargada && _revision != _revisionGuardada)) {
+      await guardarPendientes();
+      if (estadoGuardado == EstadoGuardado.error) {
+        throw StateError(errorGuardado ?? 'guardado');
+      }
+    }
+    final fin = Completer<void>();
+    _guardadoEnCurso = fin.future;
+    try {
+      final anterior = instantanea;
+      try {
+        await repositorio.guardar(construir(anterior));
+      } catch (_) {
+        try {
+          await repositorio.guardar(anterior);
+        } catch (_) {
+          // Lo que hay en memoria se volverá a guardar con el próximo cambio.
+        }
+        rethrow;
+      }
+      _revisionGuardada = _revision;
+    } finally {
+      _guardadoEnCurso = null;
+      fin.complete();
+    }
+    await inicializar();
   }
 
   /// Vuelve a leer la bóveda, por ejemplo al conectar un disco.

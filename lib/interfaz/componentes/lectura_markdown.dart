@@ -44,6 +44,10 @@ class CuerpoLectura extends StatefulWidget {
 class _EstadoCuerpoLectura extends State<CuerpoLectura>
     implements MarkdownBuilderDelegate {
   final _enlaces = <GestureRecognizer>[];
+
+  /// Los constructores que crean sus propios enlaces al componer: se sueltan
+  /// con los de aquí.
+  final _marcados = <TextoMarcado>{};
   List<Widget> _bloques = const [];
 
   @override
@@ -71,10 +75,15 @@ class _EstadoCuerpoLectura extends State<CuerpoLectura>
       enlace.dispose();
     }
     _enlaces.clear();
+    for (final marcado in _marcados) {
+      marcado.soltarEnlaces();
+    }
+    _marcados.clear();
   }
 
   void _componer() {
     _soltarEnlaces();
+    _marcados.addAll(widget.constructores.values.whereType<TextoMarcado>());
     _bloques =
         MarkdownBuilder(
           delegate: this,
@@ -320,6 +329,9 @@ class _EstadoBloqueCodigo extends State<BloqueCodigo> {
               maintainState: true,
               maintainAnimation: true,
               maintainSize: true,
+              // Oculto a la vista, pero el lector de pantalla lo encuentra.
+              maintainSemantics: true,
+              maintainInteractivity: true,
               child: IconButton(
                 key: const Key('copiar-codigo'),
                 tooltip: t('Copiar código'),
@@ -354,6 +366,15 @@ class TextoMarcado extends MarkdownElementBuilder {
   /// Estilo de cada etiqueta que puede haber dentro.
   final Map<String, TextStyle?> estilos;
   final ValueChanged<String?> alAbrir;
+  final _enlaces = <GestureRecognizer>[];
+
+  /// Quien compone con él los suelta cuando deja de usar lo compuesto.
+  void soltarEnlaces() {
+    for (final enlace in _enlaces) {
+      enlace.dispose();
+    }
+    _enlaces.clear();
+  }
 
   @override
   Widget? visitElementAfterWithContext(
@@ -382,6 +403,7 @@ class TextoMarcado extends MarkdownElementBuilder {
     if (nodo.tag == 'a') {
       gesto = TapGestureRecognizer()
         ..onTap = () => alAbrir(nodo.attributes['href']);
+      _enlaces.add(gesto);
     }
     return [
       for (final hijo in nodo.children ?? const <md.Node>[])

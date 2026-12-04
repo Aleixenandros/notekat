@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'resaltado_markdown.dart';
+import '../../dominio/clave_busqueda.dart';
 
 /// Búsqueda literal y colores sin modificar el Markdown ni su composición IME.
 class ControladorTextoNota extends TextEditingController {
@@ -21,19 +22,33 @@ class ControladorTextoNota extends TextEditingController {
     notifyListeners();
   }
 
+  /// Sin distinguir mayúsculas tampoco se distinguen tildes, como en la
+  /// búsqueda de notas: «guia» marca «Guía».
+  static List<TextRange> _sinTildes(String consulta, String texto) {
+    final buscada = claveBusqueda(consulta);
+    final clave = claveBusqueda(texto);
+    final resultado = <TextRange>[];
+    for (
+      var inicio = clave.indexOf(buscada);
+      inicio >= 0;
+      inicio = clave.indexOf(buscada, inicio + buscada.length)
+    ) {
+      resultado.add(TextRange(start: inicio, end: inicio + buscada.length));
+    }
+    return resultado;
+  }
+
   List<TextRange> get coincidencias {
     if (_textoAnalizado != text) {
       _textoAnalizado = text;
       _coincidencias = _consulta.isEmpty
           ? []
-          : RegExp(
-                  RegExp.escape(_consulta),
-                  caseSensitive: _distinguirMayusculas,
-                  unicode: true,
-                )
+          : _distinguirMayusculas
+          ? RegExp(RegExp.escape(_consulta), unicode: true)
                 .allMatches(text)
                 .map((m) => TextRange(start: m.start, end: m.end))
-                .toList();
+                .toList()
+          : _sinTildes(_consulta, text);
     }
     return List.unmodifiable(_coincidencias);
   }

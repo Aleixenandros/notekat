@@ -133,10 +133,12 @@ void main() {
     expect(reabierta!.adjuntos.single.bytes, adjunto.bytes);
     expect(reabierta.notas.single.eliminada, isTrue);
     await binario.writeAsString('dañado');
-    await expectLater(
-      RepositorioBovedaNativo(carpeta).cargar(),
-      throwsFormatException,
-    );
+    // Un adjunto dañado no impide abrir la bóveda: se aparta sin tocarlo.
+    final danada = RepositorioBovedaNativo(carpeta);
+    final conDano = (await danada.cargar())!;
+    expect(conDano.adjuntos, isEmpty);
+    expect(conDano.archivosIgnorados.single, endsWith(adjunto.id));
+    await danada.guardar(conDano);
     expect(await binario.readAsString(), 'dañado');
   });
 

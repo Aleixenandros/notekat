@@ -5,6 +5,7 @@ import '../../idiomas/gestor_idiomas.dart';
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../dominio/mencion_enlace.dart';
 import '../../dominio/nota.dart';
 import '../tema_aplicacion.dart';
 
@@ -15,8 +16,13 @@ class InspectorNota extends StatelessWidget {
     required this.nota,
     required this.alEncabezado,
     this.alOcultar,
+    this.alMencion,
   });
   final VoidCallback? alOcultar;
+
+  /// Abre la nota de origen en la mención pulsada. Sin él, se abre al
+  /// principio.
+  final void Function(String nota, int offset)? alMencion;
   final ControladorBoveda controller;
   final Nota nota;
   final ValueChanged<int> alEncabezado;
@@ -128,17 +134,8 @@ class InspectorNota extends StatelessWidget {
                           ),
                         ],
                       ),
-                      SizedBox(height: 6),
-                      Text(
-                        enlazada.extracto,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.5,
-                          color: TemaAplicacion.tenue(context),
-                        ),
-                      ),
+                      for (final mencion in _menciones(enlazada))
+                        _mencion(context, enlazada, mencion),
                     ],
                   ),
                 ),
@@ -194,6 +191,51 @@ class InspectorNota extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// Hasta tres frases de [origen] que enlazan a esta nota.
+  List<MencionEnlace> _menciones(Nota origen) => [
+    for (final offset in SintaxisEnlaceInterno.menciones(
+      origen.contenido,
+      nota.titulo,
+    ).take(3))
+      MencionEnlace.extraer(origen.contenido, offset),
+  ];
+
+  Widget _mencion(BuildContext context, Nota origen, MencionEnlace mencion) {
+    final tenue = TemaAplicacion.tenue(context);
+    final estilo = TextStyle(fontSize: 11.5, height: 1.5, color: tenue);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Semantics(
+        button: true,
+        hint: t('Abrir {titulo} en esta mención', {'titulo': origen.titulo}),
+        child: InkWell(
+          onTap: alMencion == null
+              ? () => controller.seleccionarNota(origen.id)
+              : () => alMencion!(origen.id, mencion.offset),
+          borderRadius: BorderRadius.circular(4),
+          child: Text.rich(
+            TextSpan(
+              style: estilo,
+              children: [
+                TextSpan(text: mencion.texto.substring(0, mencion.inicio)),
+                TextSpan(
+                  text: mencion.texto.substring(mencion.inicio, mencion.fin),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                TextSpan(text: mencion.texto.substring(mencion.fin)),
+              ],
+            ),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ),
     );
   }

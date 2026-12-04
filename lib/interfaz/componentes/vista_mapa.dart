@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../dominio/nota.dart';
 import '../tema_aplicacion.dart';
 import 'elementos_comunes.dart';
 
@@ -75,18 +76,82 @@ class _EstadoVistaMapa extends State<VistaMapa> {
     _contenido = null;
   });
 
+  /// El centro que se estaba mirando: al cambiar, el mapa se vuelve a
+  /// encuadrar.
+  String? _centroAnterior;
+
+  /// La nota en torno a la que se dibuja, si sigue disponible.
+  Nota? get _centro {
+    final nota = controller.notaPorId(controller.mapaAlrededor);
+    return nota == null ||
+            nota.eliminada ||
+            nota.espacio != controller.espacioActivo
+        ? null
+        : nota;
+  }
+
+  /// La nota en el centro y, a su alrededor, las que enlaza y las que la
+  /// enlazan. Con muchas, en dos coronas.
+  ({
+    List<Nota> notas,
+    Map<String, Offset> posiciones,
+    int entrantes,
+    int salientes,
+  })
+  _alrededor(Nota centro, Offset medio) {
+    final salientes = <Nota>[
+      for (final titulo in centro.enlaces)
+        if (controller.notaPorTitulo(titulo) case final destino?
+            when destino.id != centro.id)
+          destino,
+    ];
+    final entrantes = controller.enlacesEntrantes(centro);
+    final vecinas = {
+      for (final nota in [...salientes, ...entrantes]) nota.id: nota,
+    }.values.toList();
+    final posiciones = {centro.id: medio};
+    final primera = math.min(vecinas.length, 10);
+    for (var i = 0; i < vecinas.length; i++) {
+      final exterior = i >= primera;
+      final cuantas = exterior ? vecinas.length - primera : primera;
+      final lugar = exterior ? i - primera : i;
+      final angulo = -math.pi / 2 + 2 * math.pi * lugar / cuantas;
+      final radio = exterior ? 420.0 : 230.0;
+      posiciones[vecinas[i].id] =
+          medio + Offset(math.cos(angulo) * radio, math.sin(angulo) * radio);
+    }
+    return (
+      notas: [centro, ...vecinas],
+      posiciones: posiciones,
+      entrantes: entrantes.length,
+      salientes: {for (final nota in salientes) nota.id}.length,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final notas = controller.notasActivas;
+    final centroNota = _centro;
+    if (centroNota?.id != _centroAnterior) {
+      _centroAnterior = centroNota?.id;
+      _movido = false;
+      _contenido = null;
+    }
+    final alrededor = centroNota == null
+        ? null
+        : _alrededor(centroNota, const Offset(600, 600));
+    final notas = alrededor?.notas ?? controller.notasActivas;
     final color = Theme.of(context).colorScheme;
-    final side = math.max(700.0, math.sqrt(notas.length) * 280 + 200);
+    final side = alrededor != null
+        ? 1200.0
+        : math.max(700.0, math.sqrt(notas.length) * 280 + 200);
     final center = Offset(side / 2, side / 2);
-    final posiciones = <String, Offset>{};
+    final posiciones = <String, Offset>{...?alrededor?.posiciones};
     var contenido = Rect.fromCenter(center: center, width: 200, height: 140);
     for (var i = 0; i < notas.length; i++) {
       final angle = i * math.pi * (3 - math.sqrt(5));
       final radius = i == 0 ? 0.0 : 130.0 * math.sqrt(i);
       final posicion =
+          posiciones[notas[i].id] ??
           center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
       posiciones[notas[i].id] = posicion;
       // Cada nodo ocupa 144 × 76; se deja un margen alrededor.
@@ -100,52 +165,96 @@ class _EstadoVistaMapa extends State<VistaMapa> {
     for (final nota in notas) {
       for (final link in nota.enlaces) {
         final destino = controller.notaPorTitulo(link);
-        if (destino != null && destino.id != nota.id) {
-          aristas.add((posiciones[nota.id]!, posiciones[destino.id]!));
-          conexiones[nota.id] = (conexiones[nota.id] ?? 0) + 1;
-          conexiones[destino.id] = (conexiones[destino.id] ?? 0) + 1;
+        if (destino == null || destino.id == nota.id) continue;
+        // Alrededor de una nota solo se dibujan sus conexiones directas.
+        if (alrededor != null &&
+            nota.id != centroNota!.id &&
+            destino.id != centroNota.id) {
+          continue;
         }
+        final desde = posiciones[nota.id];
+        final hasta = posiciones[destino.id];
+        if (desde == null || hasta == null) continue;
+        aristas.add((desde, hasta));
+        conexiones[nota.id] = (conexiones[nota.id] ?? 0) + 1;
+        conexiones[destino.id] = (conexiones[destino.id] ?? 0) + 1;
       }
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(28, 32, 28, 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t('Tus ideas, conectadas.'),
-                      style: TemaAplicacion.tituloPagina.copyWith(
-                        color: color.onSurface,
+        LayoutBuilder(
+          builder: (context, cabecera) => Padding(
+            padding: EdgeInsets.fromLTRB(28, 32, 28, 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        centroNota == null
+                            ? t('Tus ideas, conectadas.')
+                            : t('Alrededor de «{titulo}»', {
+                                'titulo': centroNota.titulo,
+                              }),
+                        style: TemaAplicacion.tituloPagina.copyWith(
+                          color: color.onSurface,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      t(
-                        '{notas} notas · {enlaces} enlaces. Toca una nota para abrirla.',
-                        {'notas': notas.length, 'enlaces': aristas.length},
+                      SizedBox(height: 6),
+                      Text(
+                        alrededor == null
+                            ? t(
+                                '{notas} notas · {enlaces} enlaces. Toca una nota para abrirla.',
+                                {
+                                  'notas': notas.length,
+                                  'enlaces': aristas.length,
+                                },
+                              )
+                            : t(
+                                '{entrantes} la enlazan · enlaza a {salientes}. Con el botón derecho o una pulsación larga, centra el mapa en otra nota.',
+                                {
+                                  'entrantes': alrededor.entrantes,
+                                  'salientes': alrededor.salientes,
+                                },
+                              ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: TemaAplicacion.tenue(context),
+                        ),
                       ),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: TemaAplicacion.tenue(context),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                key: const Key('encuadrar-mapa'),
-                tooltip: t('Ver todo el mapa'),
-                onPressed: notas.isEmpty ? null : _encuadrar,
-                icon: const Icon(Icons.fit_screen_outlined, size: 20),
-              ),
-            ],
+                if (centroNota != null)
+                  _accion(
+                    estrecho: cabecera.maxWidth < 640,
+                    clave: const Key('mapa-completo'),
+                    icono: Icons.hub_outlined,
+                    texto: t('Ver el mapa completo'),
+                    alPulsar: () => controller.mostrarMapa(true),
+                  )
+                else if (controller.notaSeleccionada case final elegida?
+                    when !elegida.eliminada)
+                  _accion(
+                    estrecho: cabecera.maxWidth < 640,
+                    clave: const Key('mapa-alrededor-seleccionada'),
+                    icono: Icons.filter_center_focus,
+                    texto: t('Alrededor de «{titulo}»', {
+                      'titulo': elegida.titulo,
+                    }),
+                    alPulsar: () => controller.mostrarMapaAlrededor(elegida.id),
+                  ),
+                IconButton(
+                  key: const Key('encuadrar-mapa'),
+                  tooltip: t('Ver todo el mapa'),
+                  onPressed: notas.isEmpty ? null : _encuadrar,
+                  icon: const Icon(Icons.fit_screen_outlined, size: 20),
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -185,8 +294,13 @@ class _EstadoVistaMapa extends State<VistaMapa> {
                                 width: 144,
                                 height: 76,
                                 child: InkWell(
+                                  key: ValueKey('nodo-${nota.id}'),
                                   onTap: () =>
                                       controller.seleccionarNota(nota.id),
+                                  onLongPress: () =>
+                                      controller.mostrarMapaAlrededor(nota.id),
+                                  onSecondaryTap: () =>
+                                      controller.mostrarMapaAlrededor(nota.id),
                                   borderRadius: BorderRadius.circular(12),
                                   child: Column(
                                     children: [
@@ -203,7 +317,9 @@ class _EstadoVistaMapa extends State<VistaMapa> {
                                             ),
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: color.primary,
+                                              color: nota.id == centroNota?.id
+                                                  ? color.tertiary
+                                                  : color.primary,
                                               // El borde separa el nodo de sus líneas.
                                               border: Border.all(
                                                 color: color.surface,
@@ -240,6 +356,31 @@ class _EstadoVistaMapa extends State<VistaMapa> {
     );
   }
 }
+
+/// Con sitio, botón con texto; en estrecho (según el ancho de la cabecera,
+/// no el de la ventana), solo el icono con su etiqueta.
+Widget _accion({
+  required bool estrecho,
+  required Key clave,
+  required IconData icono,
+  required String texto,
+  required VoidCallback alPulsar,
+}) => estrecho
+    ? IconButton(
+        key: clave,
+        tooltip: texto,
+        onPressed: alPulsar,
+        icon: Icon(icono, size: 20),
+      )
+    : TextButton.icon(
+        key: clave,
+        onPressed: alPulsar,
+        icon: Icon(icono, size: 18),
+        label: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 180),
+          child: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      );
 
 /// De 14 px sin enlaces a 24 px con cinco o más.
 double _diametro(int? conexiones) => 14 + 2.0 * (conexiones ?? 0).clamp(0, 5);

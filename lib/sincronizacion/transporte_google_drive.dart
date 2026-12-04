@@ -70,35 +70,56 @@ class TransporteGoogleDrive implements TransporteSincronizacion {
     return (respuesta.data!['user'] as Map)['emailAddress'] as String;
   }
 
+  /// Todas las versiones, página a página. Un archivo sin `appProperties` (o
+  /// sin `siguiente`) no rompe el listado: se trata como versión sin sucesora
+  /// reservada.
   Future<List<_VersionDrive>> _versiones() async {
-    final respuesta = await _peticion<Map<String, dynamic>>(
-      (cabeceras) => _cliente.get(
-        '$servidor/drive/v3/files',
-        queryParameters: {
-          'spaces': 'appDataFolder',
-          'q': "name = '$nombreArchivo' and trashed = false",
-          'fields': 'files(id,createdTime,appProperties)',
-          'pageSize': 100,
-        },
-        options: Options(headers: cabeceras),
-      ),
-    );
-    return [
-      for (final dato in respuesta.data!['files'] as List)
-        _VersionDrive(
-          dato['id'] as String,
-          DateTime.parse(dato['createdTime'] as String),
-          (dato['appProperties'] as Map)['siguiente'] as String,
+    final versiones = <_VersionDrive>[];
+    String? pagina;
+    do {
+      final respuesta = await _peticion<Map<String, dynamic>>(
+        (cabeceras) => _cliente.get(
+          '$servidor/drive/v3/files',
+          queryParameters: {
+            'spaces': 'appDataFolder',
+            'q': "name = '$nombreArchivo' and trashed = false",
+            'fields': 'nextPageToken,files(id,createdTime,appProperties)',
+            'pageSize': 100,
+            'pageToken': ?pagina,
+          },
+          options: Options(headers: cabeceras),
         ),
-    ];
+      );
+      final datos = respuesta.data ?? const <String, dynamic>{};
+      for (final dato in datos['files'] as List? ?? const []) {
+        if (dato is! Map || dato['id'] is! String) continue;
+        final propiedades = dato['appProperties'];
+        final siguiente = propiedades is Map ? propiedades['siguiente'] : null;
+        final creada = dato['createdTime'];
+        versiones.add(
+          _VersionDrive(
+            dato['id'] as String,
+            (creada is String ? DateTime.tryParse(creada) : null) ??
+                DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+            siguiente is String && siguiente.isNotEmpty ? siguiente : null,
+          ),
+        );
+      }
+      pagina = datos['nextPageToken'] as String?;
+    } while (pagina != null && pagina.isNotEmpty);
+    return versiones;
   }
 
   /// La versión vigente es la que todavía no tiene sucesora. Solo puede haber
   /// varias si dos dispositivos estrenan la copia a la vez: gana la primera.
+  /// Una versión sin sucesora reservada solo gana si no hay otra.
   static _VersionDrive? _vigente(List<_VersionDrive> versiones) {
     final ids = {for (final version in versiones) version.id};
     final finales = versiones.where((v) => !ids.contains(v.siguiente)).toList()
       ..sort((a, b) {
+        if ((a.siguiente == null) != (b.siguiente == null)) {
+          return a.siguiente == null ? 1 : -1;
+        }
         final orden = a.creada.compareTo(b.creada);
         return orden != 0 ? orden : a.id.compareTo(b.id);
       });
@@ -158,7 +179,10 @@ class TransporteGoogleDrive implements TransporteSincronizacion {
     final versiones = await _versiones();
     final actual = _vigente(versiones);
     if (actual?.id != versionAnterior) throw const CambioRemotoGoogleDrive();
-    final reservados = await _reservarIds(actual == null ? 2 : 1);
+    // Sin identificador reservado por la versión anterior, se reservan dos: el
+    // de esta y el de la siguiente.
+    final sinReserva = actual?.siguiente == null;
+    final reservados = await _reservarIds(sinReserva ? 2 : 1);
     final id = actual?.siguiente ?? reservados.last;
     try {
       // Subida reanudable: admite bóvedas con adjuntos por encima de 5 MB y
@@ -192,7 +216,7 @@ class TransporteGoogleDrive implements TransporteSincronizacion {
       }
       rethrow;
     }
-    if (actual == null && _vigente(await _versiones())?.id != id) {
+    if (sinReserva && _vigente(await _versiones())?.id != id) {
       await _borrar(id);
       throw const CambioRemotoGoogleDrive();
     }
@@ -225,5 +249,8 @@ class _VersionDrive {
   const _VersionDrive(this.id, this.creada, this.siguiente);
   final String id;
   final DateTime creada;
-  final String siguiente;
+
+  /// Identificador reservado para la versión siguiente; `null` si el archivo
+  /// no lo anuncia.
+  final String? siguiente;
 }

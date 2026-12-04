@@ -161,17 +161,25 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
     String fuente,
     String oldTitle,
     String newTitle,
-  ) {
+  ) => renombrarDestinos(fuente, {oldTitle: newTitle});
+
+  /// Cambia a la vez varios destinos: uno a uno, un título nuevo podría
+  /// coincidir con uno antiguo y volver a cambiar.
+  static String renombrarDestinos(String fuente, Map<String, String> cambios) {
+    if (cambios.isEmpty) return fuente;
+    final nuevos = {
+      for (final MapEntry(:key, :value) in cambios.entries)
+        key.toLowerCase(): value,
+    };
     final searchable = _sinCodigo(fuente);
     return fuente.replaceAllMapped(RegExp(r'\[\[([^\]\n]+)\]\]'), (match) {
       if (searchable.substring(match.start, match.end).trim().isEmpty) {
         return match[0]!;
       }
       final parts = match[1]!.split('|');
-      if (parts.first.trim().toLowerCase() != oldTitle.toLowerCase()) {
-        return match[0]!;
-      }
-      return '[[$newTitle${parts.length > 1 ? '|${parts.sublist(1).join('|')}' : ''}]]';
+      final nuevo = nuevos[parts.first.trim().toLowerCase()];
+      if (nuevo == null) return match[0]!;
+      return '[[$nuevo${parts.length > 1 ? '|${parts.sublist(1).join('|')}' : ''}]]';
     });
   }
 
@@ -186,6 +194,19 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
     element.attributes['href'] = 'notekat:${Uri.encodeComponent(destino)}';
     parser.addNode(element);
     return true;
+  }
+
+  /// Dónde empieza cada enlace de [fuente] a [destino], sin contar los que
+  /// están dentro de código.
+  static List<int> menciones(String fuente, String destino) {
+    final buscado = destino.trim().toLowerCase();
+    return [
+      for (final match in RegExp(
+        r'\[\[([^\]\n]+)\]\]',
+      ).allMatches(_sinCodigo(fuente)))
+        if (match[1]!.split('|').first.trim().toLowerCase() == buscado)
+          match.start,
+    ];
   }
 
   static List<String> destinos(String fuente) =>

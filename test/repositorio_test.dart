@@ -145,4 +145,41 @@ void main() {
       expect(await archivo.readAsString(), 'Contenido sin metadatos');
     },
   );
+
+  test('Una nota o un adjunto ilegibles no impiden abrir las demás', () async {
+    final repositorio = RepositorioBovedaNativo(directorio);
+    Nota nota(String id) => Nota(
+      id: id,
+      titulo: id,
+      contenido: 'Texto de $id',
+      creadaEl: DateTime(2026),
+      modificadaEl: DateTime(2026),
+    );
+    await repositorio.guardar(Boveda(notas: [nota('buena'), nota('vuelve')]));
+    final rota = File('${directorio.path}/notes/vuelve.md');
+    await rota.writeAsString('Editada a mano, sin metadatos');
+    final ajena = File('${directorio.path}/notes/ajena.md');
+    await ajena.writeAsString('---\nid: otra\ntitle: 2024\n---\nx');
+
+    final otro = RepositorioBovedaNativo(directorio);
+    final cargada = await otro.cargar();
+    expect(cargada!.notas.map((n) => n.id), ['buena']);
+    expect(
+      cargada.archivosIgnorados.map(
+        (r) => r.split(Platform.pathSeparator).last,
+      ),
+      unorderedEquals(['vuelve.md', 'ajena.md']),
+    );
+    // Guardar no los toca.
+    await otro.guardar(cargada);
+    expect(await rota.readAsString(), 'Editada a mano, sin metadatos');
+    expect(ajena.existsSync(), isTrue);
+    // Si la nota vuelve (por ejemplo, al sincronizar), el archivo se aparta.
+    await otro.guardar(Boveda(notas: [...cargada.notas, nota('vuelve')]));
+    expect(
+      await File('${rota.path}.danada').readAsString(),
+      'Editada a mano, sin metadatos',
+    );
+    expect(await rota.readAsString(), contains('Texto de vuelve'));
+  });
 }

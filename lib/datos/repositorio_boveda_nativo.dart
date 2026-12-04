@@ -106,6 +106,9 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
   @override
   String get location => directorio.path;
 
+  /// Binarios de adjuntos que hay en esta carpeta.
+  Set<String> get adjuntosGuardados => {..._adjuntosGuardados};
+
   @override
   Future<Boveda?> cargar() async {
     await _comprobarExistente();
@@ -119,53 +122,84 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     final carpetaNotas = Directory(p.join(directorio.path, 'notes'));
     final notas = <Nota>[];
     final purgadas = (opciones['purged'] as Map? ?? {}).keys.toSet();
+    _ignorados.clear();
     if (await carpetaNotas.exists()) {
       await for (final entry in carpetaNotas.list(followLinks: false)) {
         if (entry is! File || p.extension(entry.path) != '.md') continue;
-        final fuente = await entry.readAsString();
-        final normalizado = fuente.replaceAll('\r\n', '\n');
-        final header = RegExp(r'^---\n([\s\S]*?)\n---\n')
-            .firstMatch(normalizado);
-        if (header == null) {
-          throw FormatException(
-            'Metadatos de nota no válidos: ${p.basename(entry.path)}',
-          );
+        final String fuente;
+        final Nota nota;
+        // Un archivo ilegible no impide abrir las demás notas. Se deja como
+        // está: guardar solo toca los archivos que ha leído.
+        try {
+          fuente = await entry.readAsString();
+          nota = _leerNota(fuente);
+        } catch (_) {
+          _ignorados.add(p.join('notes', p.basename(entry.path)));
+          continue;
         }
-        final metadatos = loadYaml(header[1]!);
-        final nota = Nota.desdeJson({
-          ...Map<String, dynamic>.from(metadatos as Map),
-          'content': normalizado.substring(header.end),
-        });
         if (p.basenameWithoutExtension(entry.path) != nota.id) {
-          throw FormatException(
-            'El identificador no coincide con ${p.basename(entry.path)}',
-          );
+          _ignorados.add(p.join('notes', p.basename(entry.path)));
+          continue;
         }
         _archivosGuardados[nota.id] = fuente;
         // Quedó a medias el borrado: se completa al guardar.
         if (!purgadas.contains(nota.id)) notas.add(nota);
       }
     }
-    if (notas.isEmpty && !await archivoOpciones.exists()) return null;
+    if (notas.isEmpty && !await archivoOpciones.exists()) {
+      // Sin nada legible no hay bóveda que abrir, pero tampoco una vacía.
+      if (_ignorados.isNotEmpty) {
+        throw FormatException(
+          'Metadatos de nota no válidos: ${p.basename(_ignorados.first)}',
+        );
+      }
+      return null;
+    }
     final adjuntos = <Adjunto>[];
     for (final valor in opciones['attachments'] as List? ?? []) {
       final metadatos = Map<String, dynamic>.from(valor as Map);
       final id = metadatos['id'] as String;
       Adjunto.validarId(id);
       final archivo = File(p.join(directorio.path, 'attachments', id));
-      if (await archivo.length() > Adjunto.maximoBytes) {
-        throw const FormatException('El archivo supera el límite de 100 MB.');
+      // Sin su archivo, la nota lo enseña como no disponible.
+      try {
+        if (await archivo.length() > Adjunto.maximoBytes) {
+          throw const FormatException('El archivo supera el límite de 100 MB.');
+        }
+        adjuntos.add(
+          Adjunto.desdeJson(metadatos, bytes: await archivo.readAsBytes()),
+        );
+      } catch (_) {
+        _ignorados.add(p.join('attachments', id));
+        continue;
       }
-      adjuntos.add(
-        Adjunto.desdeJson(metadatos, bytes: await archivo.readAsBytes()),
-      );
       _adjuntosGuardados.add(id);
     }
     return Boveda.desdeJson(
       {...opciones, 'notes': notas.map((n) => n.aJson()).toList()},
       adjuntosCargados: adjuntos,
       historialCargado: await _cargarHistorial(),
+      archivosIgnorados: [
+        for (final ruta in _ignorados) p.join(directorio.path, ruta),
+      ],
     );
+  }
+
+  /// Archivos de la última carga que no se pudieron leer, relativos a la
+  /// carpeta de la bóveda.
+  final Set<String> _ignorados = {};
+
+  static Nota _leerNota(String fuente) {
+    final normalizado = fuente.replaceAll('\r\n', '\n');
+    final header = RegExp(r'^---\n([\s\S]*?)\n---\n').firstMatch(normalizado);
+    if (header == null) {
+      throw const FormatException('Metadatos de nota no válidos.');
+    }
+    final metadatos = loadYaml(header[1]!);
+    return Nota.desdeJson({
+      ...Map<String, dynamic>.from(metadatos as Map),
+      'content': normalizado.substring(header.end),
+    });
   }
 
   /// Un historial ilegible no debe impedir abrir las notas.
@@ -188,8 +222,11 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     return historial;
   }
 
+  /// Con [retirarSobrantes] se borran los binarios de los adjuntos que ya no
+  /// están en la bóveda, como los liberados en Almacenamiento. Una bóveda
+  /// repartida los retira ella misma cuando todas sus carpetas están escritas.
   @override
-  Future<void> guardar(Boveda boveda) async {
+  Future<void> guardar(Boveda boveda, {bool retirarSobrantes = true}) async {
     await _comprobarExistente();
     await directorio.create(recursive: true);
     // Publicar los binarios antes que las referencias de las notas.
@@ -235,6 +272,19 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
       if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(nota.id)) {
         throw const FormatException('Identificador de nota no válido.');
       }
+      // Una nota que no se pudo leer y vuelve, por ejemplo al sincronizar, no
+      // sustituye al archivo: este se aparta para revisarlo.
+      final ilegible = p.join('notes', '${nota.id}.md');
+      if (_ignorados.remove(ilegible)) {
+        final archivo = File(p.join(directorio.path, ilegible));
+        if (await archivo.exists()) {
+          var apartado = '${archivo.path}.danada';
+          for (var i = 2; await File(apartado).exists(); i++) {
+            apartado = '${archivo.path}.danada-$i';
+          }
+          await archivo.rename(apartado);
+        }
+      }
       await _escribirAtomico(
         File(p.join(carpetaNotas.path, '${nota.id}.md')),
         fuente,
@@ -262,6 +312,14 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         await _borrar(File(p.join(directorio.path, 'history', '$id.json')));
         _historialGuardado.remove(id);
       }
+    }
+    // Ya no figuran en workspace.json: nada volverá a cargarlos.
+    if (retirarSobrantes) {
+      final vigentes = {for (final adjunto in boveda.adjuntos) adjunto.id};
+      await retirar(
+        notas: const {},
+        adjuntos: _adjuntosGuardados.difference(vigentes),
+      );
     }
   }
 

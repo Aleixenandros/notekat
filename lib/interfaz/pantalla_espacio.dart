@@ -3,15 +3,25 @@ import 'dart:ui' show AppExitResponse;
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
-import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
+import '../ubicacion/archivo_nota.dart';
 import '../aplicacion/controlador_boveda.dart';
+import '../aplicacion/carpeta_importacion.dart';
+import '../aplicacion/importacion.dart'
+    show
+        ArchivoOrigen,
+        CarpetaDemasiadoGrande,
+        LoteImportacion,
+        PlanImportacion,
+        archivosDeZip,
+        leerLote;
+import 'componentes/dialogo_importacion.dart';
 import '../compartir/compartir.dart';
 import '../datos/ubicacion_boveda.dart';
 import 'tema_aplicacion.dart';
@@ -24,9 +34,13 @@ import 'componentes/cabecera_boveda.dart';
 import 'componentes/compartir_nota.dart';
 import 'componentes/separador_panel.dart';
 import 'componentes/pestanas_notas.dart';
+import 'componentes/grupos_pestanas.dart';
+import 'modulos/panel_pestanas.dart';
 import 'componentes/apertura_rapida.dart';
+import 'componentes/aviso_solo_lectura.dart';
 import 'componentes/dialogo_ayuda.dart';
 import 'componentes/dialogo_historial.dart';
+import 'componentes/resolver_conflictos.dart';
 import 'componentes/elementos_comunes.dart';
 import 'componentes/logotipo_notekat.dart';
 import 'ventana_escritorio.dart';
@@ -38,6 +52,8 @@ import 'modulos/panel_tareas.dart';
 import 'modulos/planificacion/dialogos_plan.dart';
 import 'modulos/planificacion/panel_planificacion.dart';
 import 'modulos/panel_opciones.dart';
+import '../datos/notas_bienvenida.dart';
+import '../dominio/clave_busqueda.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
@@ -110,60 +126,81 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
 
   final _focoPantalla = FocusNode(debugLabel: 'pantalla');
 
-  Map<ShortcutActivator, VoidCallback> _atajos() => {
-    SingleActivator(LogicalKeyboardKey.keyN, control: true): _crearNota,
-    SingleActivator(LogicalKeyboardKey.keyN, meta: true): _crearNota,
-    SingleActivator(LogicalKeyboardKey.keyD, control: true): _abrirNotaDiaria,
-    SingleActivator(LogicalKeyboardKey.keyD, meta: true): _abrirNotaDiaria,
-    SingleActivator(LogicalKeyboardKey.keyP, control: true): _aperturaRapida,
-    SingleActivator(LogicalKeyboardKey.keyP, meta: true): _aperturaRapida,
-    SingleActivator(LogicalKeyboardKey.keyP, control: true, shift: true): () =>
-        _aperturaRapida(comandos: true),
-    SingleActivator(LogicalKeyboardKey.keyP, meta: true, shift: true): () =>
-        _aperturaRapida(comandos: true),
-    if (_modulo == 'notas') ...{
-      if (!c.mapaVisible && c.notaSeleccionada != null) ...{
-        SingleActivator(LogicalKeyboardKey.keyW, control: true): _cerrarPestana,
-        SingleActivator(LogicalKeyboardKey.keyW, meta: true): _cerrarPestana,
+  /// En macOS, Control mueve el cursor dentro de cualquier texto: allí los
+  /// atajos van con Cmd; en los demás sistemas, con Control.
+  Map<ShortcutActivator, VoidCallback> _atajos() {
+    final apple = Theme.of(context).platform == TargetPlatform.macOS;
+    SingleActivator con(LogicalKeyboardKey tecla, {bool mayus = false}) =>
+        SingleActivator(tecla, control: !apple, meta: apple, shift: mayus);
+    final hayNota =
+        _modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null;
+    return {
+      con(LogicalKeyboardKey.keyN): _crearNota,
+      con(LogicalKeyboardKey.keyD): _abrirNotaDiaria,
+      con(LogicalKeyboardKey.keyP): _aperturaRapida,
+      con(LogicalKeyboardKey.keyP, mayus: true): () =>
+          _aperturaRapida(comandos: true),
+      if (_modulo == 'notas') ...{
+        if (hayNota) con(LogicalKeyboardKey.keyW): _cerrarPestana,
+        con(LogicalKeyboardKey.keyT, mayus: true): _reabrirPestana,
+        // Como en los navegadores, también en macOS va con Control.
+        const SingleActivator(LogicalKeyboardKey.tab, control: true):
+            c.recorrerPestanas,
+        const SingleActivator(
+          LogicalKeyboardKey.tab,
+          control: true,
+          shift: true,
+        ): () =>
+            c.recorrerPestanas(atras: true),
+        apple
+                ? const SingleActivator(
+                    LogicalKeyboardKey.arrowRight,
+                    meta: true,
+                    alt: true,
+                  )
+                : const SingleActivator(
+                    LogicalKeyboardKey.pageDown,
+                    control: true,
+                  ):
+            c.recorrerPestanas,
+        apple
+            ? const SingleActivator(
+                LogicalKeyboardKey.arrowLeft,
+                meta: true,
+                alt: true,
+              )
+            : const SingleActivator(
+                LogicalKeyboardKey.pageUp,
+                control: true,
+              ): () =>
+            c.recorrerPestanas(atras: true),
       },
-      SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true):
-          _reabrirPestana,
-      SingleActivator(LogicalKeyboardKey.keyT, meta: true, shift: true):
-          _reabrirPestana,
-    },
-    if (_modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null) ...{
-      SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true):
-          _alternarConcentracion,
-      SingleActivator(LogicalKeyboardKey.keyF, meta: true, shift: true):
-          _alternarConcentracion,
-      if (_concentracionActiva)
-        SingleActivator(LogicalKeyboardKey.escape): _alternarConcentracion,
-      SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-          _editor.currentState?.abrirBusqueda(),
-      SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
-          _editor.currentState?.abrirBusqueda(),
-      SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
-          _editor.currentState?.abrirBusqueda(reemplazar: true),
-      SingleActivator(LogicalKeyboardKey.keyF, meta: true, alt: true): () =>
-          _editor.currentState?.abrirBusqueda(reemplazar: true),
-      SingleActivator(LogicalKeyboardKey.f3): () =>
-          _editor.currentState?.siguienteCoincidencia(),
-      SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
-          _editor.currentState?.siguienteCoincidencia(anterior: true),
-    },
-    SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
-        unawaited(c.guardarPendientes()),
-    SingleActivator(LogicalKeyboardKey.keyS, meta: true): () =>
-        unawaited(c.guardarPendientes()),
-    SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-        _editor.currentState?.format('**', '**', 'texto'),
-    SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
-        _editor.currentState?.format('**', '**', 'texto'),
-    SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
-        _editor.currentState?.format('*', '*', 'texto'),
-    SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
-        _editor.currentState?.format('*', '*', 'texto'),
-  };
+      if (hayNota) ...{
+        con(LogicalKeyboardKey.keyF, mayus: true): _alternarConcentracion,
+        if (_concentracionActiva)
+          const SingleActivator(LogicalKeyboardKey.escape):
+              _alternarConcentracion,
+        con(LogicalKeyboardKey.keyF): () =>
+            _editor.currentState?.abrirBusqueda(),
+        apple
+            ? const SingleActivator(
+                LogicalKeyboardKey.keyF,
+                meta: true,
+                alt: true,
+              )
+            : const SingleActivator(
+                LogicalKeyboardKey.keyH,
+                control: true,
+              ): () =>
+            _editor.currentState?.abrirBusqueda(reemplazar: true),
+        const SingleActivator(LogicalKeyboardKey.f3): () =>
+            _editor.currentState?.siguienteCoincidencia(),
+        const SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
+            _editor.currentState?.siguienteCoincidencia(anterior: true),
+      },
+      con(LogicalKeyboardKey.keyS): () => unawaited(c.guardarPendientes()),
+    };
+  }
 
   /// Los atajos viven en el árbol del foco. Si nada lo tiene —en el
   /// escritorio basta pulsar fuera de un texto—, las teclas no les llegan:
@@ -197,12 +234,67 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _sincronizacion.prepararCuenta();
     _calendario.prepararCuenta();
     _sincronizacion.alAvisar = (mensaje) {
-      if (mounted) mostrarAviso(context, mensaje);
+      if (mounted) {
+        mostrarAviso(
+          context,
+          mensaje,
+          accion: accionRevisarConflictos(context, c),
+        );
+      }
     };
     if (c.cargada) unawaited(_sincronizacion.iniciar());
+    if (c.archivosIgnorados.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _avisarIgnorados();
+      });
+    }
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_teclaSinFoco);
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
+  }
+
+  /// Lo que no se pudo leer al abrir sigue en el disco: se dice dónde, para
+  /// que se pueda revisar o restaurar desde una copia.
+  void _avisarIgnorados() {
+    final rutas = c.archivosIgnorados;
+    mostrarAviso(
+      context,
+      t('No se han podido leer {cantidad} archivos de la bóveda.', {
+        'cantidad': rutas.length,
+      }),
+      accion: SnackBarAction(
+        label: t('Ver'),
+        onPressed: () => showDialog<void>(
+          context: context,
+          builder: (contexto) => AlertDialog(
+            scrollable: true,
+            title: Text(t('Archivos sin leer')),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t(
+                      'Notekat no los ha cambiado ni borrado. El resto de la bóveda se ha abierto con normalidad.',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(rutas.join('\n')),
+                ],
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(contexto),
+                child: Text(t('Cerrar')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -278,7 +370,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 Text(t('No se ha podido leer tu bóveda.')),
                 SizedBox(height: 12),
                 SelectableText(
-                  c.errorLectura ?? 'Abriendo notas…',
+                  c.errorLectura ?? t('Abriendo notas…'),
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: 18),
@@ -307,10 +399,20 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             final amplio = constraints.maxWidth >= 900;
             final mostrarBoveda =
                 amplio && _modulo == 'notas' && _bovedaVisible;
+            final anchoPestanas =
+                amplio &&
+                    _modulo == 'notas' &&
+                    !c.mapaVisible &&
+                    !_concentracionActiva &&
+                    c.pestanasVerticales &&
+                    c.notasAbiertas.isNotEmpty
+                ? (constraints.maxWidth - 50 - (mostrarBoveda ? 246 : 1) - 440)
+                      .clamp(0.0, 184.0)
+                : 0.0;
             final inspectorAcoplable =
                 amplio &&
                 constraints.maxWidth >=
-                    50 + (mostrarBoveda ? 246 : 0) + 243 + 440;
+                    50 + anchoPestanas + (mostrarBoveda ? 246 : 0) + 243 + 440;
             final mostrarInspector =
                 _modulo == 'notas' &&
                 _inspector &&
@@ -321,6 +423,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             final maximoBoveda =
                 (constraints.maxWidth -
                         50 -
+                        anchoPestanas -
                         6 -
                         440 -
                         (mostrarInspector ? 243 : 0))
@@ -342,9 +445,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               alImportar: _importarMarkdown,
               alSoltar: _importarSoltados,
               alSeleccionar: (nota) {
+                _estructura.currentState?.closeDrawer();
+                // Con una búsqueda escrita, la nota se abre donde aparece.
+                final coincidencia = _primeraCoincidencia(nota, c.busqueda);
+                if (coincidencia != null) {
+                  _abrirEnPosicion(nota.id, coincidencia);
+                  return;
+                }
                 setState(() => _modulo = 'notas');
                 c.seleccionarNota(nota.id);
-                _estructura.currentState?.closeDrawer();
               },
             );
             return Scaffold(
@@ -367,7 +476,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                     Divider(),
                     if (_operacionArchivo)
                       LinearProgressIndicator(minHeight: 2),
-                    if (c.estadoGuardado == EstadoGuardado.error)
+                    AvisoSoloLectura(controlador: c),
+                    if (c.estadoGuardado == EstadoGuardado.error &&
+                        !AmbitoControlEscritura.soloLectura(context))
                       MaterialBanner(
                         content: Text(
                           '${t('No se han guardado los últimos cambios.')} ${c.errorGuardado ?? ''}',
@@ -412,12 +523,21 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                                     ),
                                   ] else
                                     VerticalDivider(width: 1),
+                                  if (anchoPestanas > 0)
+                                    SizedBox(
+                                      width: anchoPestanas,
+                                      child: _columnaPestanas(),
+                                    ),
                                 ],
                               ),
                             ),
                           Expanded(
                             child: Column(
                               children: [
+                                if (_modulo == 'notas' &&
+                                    !c.mapaVisible &&
+                                    _soloEjemplos)
+                                  _primerosPasos(context),
                                 Expanded(
                                   child: _modulo != 'notas'
                                       ? _panelModulo()
@@ -466,6 +586,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                                       alEncabezado: (offset) => _editor
                                           .currentState
                                           ?.irAEncabezado(offset),
+                                      alMencion: _abrirEnPosicion,
                                     ),
                                   ),
                                 ],
@@ -516,6 +637,13 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                     t('Abrir nota (Ctrl/Cmd+P)'),
                     false,
                     _aperturaRapida,
+                  ),
+                  SizedBox(height: 12),
+                  _botonLateral(
+                    Icons.tab_outlined,
+                    'Pestañas',
+                    _modulo == 'pestanas',
+                    () => _cambiarModulo('pestanas'),
                   ),
                   SizedBox(height: 12),
                   _botonLateral(
@@ -738,6 +866,87 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     c.configurar('mostrar_detalles', _inspector);
   }
 
+  Widget _listaPestanas({
+    bool vertical = false,
+    ValueChanged<String>? alSeleccionar,
+  }) => PestanasNotas(
+    notas: c.notasAbiertas,
+    seleccionada: c.notaSeleccionada?.id,
+    alSeleccionar: alSeleccionar ?? c.seleccionarNota,
+    alCerrar: c.cerrarPestana,
+    alColocar: (nota, detrasDe, grupo) =>
+        c.colocarPestana(nota, detrasDe: detrasDe, grupo: grupo),
+    alCerrarOtras: c.cerrarOtrasPestanas,
+    alCerrarDerecha: c.cerrarPestanasALaDerecha,
+    vertical: vertical,
+    grupoDe: c.grupoDePestana,
+    fijada: c.pestanaFijada,
+    alFijar: (nota, fijada) => c.fijarPestana(nota, fijada: fijada),
+    destinos: (nota) => destinosGrupo(context, c, nota),
+    alPlegarGrupo: (grupo) => c.plegarGrupoPestanas(grupo),
+    accionesGrupo: (grupo) =>
+        accionesGrupo(context, c, grupo, vertical: vertical),
+  );
+
+  Widget _columnaPestanas() => DecoratedBox(
+    decoration: BoxDecoration(
+      color: TemaAplicacion.sidebar(context),
+      border: Border(right: BorderSide(color: Theme.of(context).dividerColor)),
+    ),
+    child: Column(
+      children: [
+        ListTile(
+          dense: true,
+          title: Text(t('Pestañas')),
+          trailing: IconButton(
+            tooltip: t('Organizar pestañas'),
+            icon: const Icon(Icons.tune, size: 18),
+            onPressed: () => _cambiarModulo('pestanas'),
+          ),
+        ),
+        Expanded(child: _listaPestanas(vertical: true)),
+      ],
+    ),
+  );
+
+  Future<void> _mostrarPestanasVerticales() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (hoja) => FractionallySizedBox(
+      heightFactor: .68,
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: c,
+          builder: (_, _) => Column(
+            children: [
+              ListTile(
+                title: Text(t('Pestañas')),
+                trailing: IconButton(
+                  tooltip: t('Organizar pestañas'),
+                  icon: const Icon(Icons.tune),
+                  onPressed: () {
+                    Navigator.pop(hoja);
+                    _cambiarModulo('pestanas');
+                  },
+                ),
+              ),
+              Expanded(
+                child: _listaPestanas(
+                  vertical: true,
+                  alSeleccionar: (id) {
+                    c.seleccionarNota(id);
+                    Navigator.pop(hoja);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _barraSuperior(
     BuildContext context,
     bool amplio, {
@@ -793,15 +1002,26 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               ),
             ),
           Expanded(
-            child: conPestanas
-                ? PestanasNotas(
-                    notas: c.notasAbiertas,
-                    seleccionada: c.notaSeleccionada?.id,
-                    alSeleccionar: c.seleccionarNota,
-                    alCerrar: c.cerrarPestana,
-                    alMover: c.moverPestana,
-                    alCerrarOtras: c.cerrarOtrasPestanas,
-                    alCerrarDerecha: c.cerrarPestanasALaDerecha,
+            child: conPestanas && !c.pestanasVerticales
+                ? _listaPestanas()
+                : conPestanas && !amplio
+                ? Tooltip(
+                    message: t('Ver pestañas'),
+                    child: InkWell(
+                      onTap: _mostrarPestanasVerticales,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.expand_more, size: 18),
+                          Expanded(
+                            child: Text(
+                              c.notaSeleccionada?.titulo ?? t('Pestañas'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   )
                 : ZonaArrastreVentana(
                     child: Padding(
@@ -809,13 +1029,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          t(
-                            _modulo == 'notas'
-                                ? c.mapaVisible
-                                      ? 'Mapa de ideas'
-                                      : 'Notas'
-                                : _modulosDisponibles[_modulo] ?? 'Notas',
-                          ),
+                          conPestanas && c.pestanasVerticales
+                              ? c.notaSeleccionada?.titulo ?? t('Pestañas')
+                              : t(
+                                  _modulo == 'notas'
+                                      ? c.mapaVisible
+                                            ? 'Mapa de ideas'
+                                            : 'Notas'
+                                      : _modulosDisponibles[_modulo] ?? 'Notas',
+                                ),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
@@ -875,11 +1097,44 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
+  Widget _botonRotulado({
+    required Key clave,
+    required IconData icono,
+    required String texto,
+    required String descripcion,
+    required VoidCallback alPulsar,
+  }) => Tooltip(
+    message: descripcion,
+    child: InkWell(
+      key: clave,
+      onTap: alPulsar,
+      borderRadius: BorderRadius.circular(12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icono, size: 22),
+              const SizedBox(height: 2),
+              Text(
+                texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _navegacionMovil(BuildContext context) {
     final primario = Theme.of(context).colorScheme.primary;
     final enMapa = _modulo == 'notas' && c.mapaVisible;
-    final conNota =
-        _modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null;
     return ColoredBox(
       color: TemaAplicacion.sidebar(context),
       child: Column(
@@ -889,52 +1144,118 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           SizedBox(
             height: 56,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              // Cuatro huecos iguales: en 320 px y en alemán los nombres se
+              // recortan en vez de desbordar la barra.
               children: [
-                IconButton(
-                  tooltip: t('Nueva nota'),
-                  onPressed: _crearNota,
-                  icon: Icon(Icons.note_add_outlined, size: 22),
+                // Las dos acciones de siempre, con su nombre: buscar aquí es
+                // buscar entre las notas, no dentro de la abierta.
+                Expanded(
+                  child: Center(
+                    child: _botonRotulado(
+                      clave: const Key('movil-nueva'),
+                      icono: Icons.note_add_outlined,
+                      texto: t('Nueva'),
+                      descripcion: t('Nueva nota'),
+                      alPulsar: _crearNota,
+                    ),
+                  ),
                 ),
-                IconButton(
-                  tooltip: t('Buscar nota'),
-                  onPressed: _aperturaRapida,
-                  icon: Icon(Icons.search_rounded, size: 22),
+                Expanded(
+                  child: Center(
+                    child: _botonRotulado(
+                      clave: const Key('movil-buscar'),
+                      icono: Icons.search_rounded,
+                      texto: t('Buscar notas'),
+                      descripcion: t('Buscar notas'),
+                      alPulsar: _aperturaRapida,
+                    ),
+                  ),
                 ),
-                IconButton(
-                  tooltip: t('Mapa de ideas'),
-                  isSelected: enMapa,
-                  onPressed: () {
-                    _cambiarModulo('notas');
-                    c.mostrarMapa(!c.mapaVisible);
-                  },
-                  icon: Icon(Icons.hub_outlined, size: 22),
-                  selectedIcon: Icon(Icons.hub, size: 22, color: primario),
+                Expanded(
+                  child: Center(
+                    child: IconButton(
+                      tooltip: t('Mapa de ideas'),
+                      isSelected: enMapa,
+                      onPressed: () {
+                        _cambiarModulo('notas');
+                        c.mostrarMapa(!c.mapaVisible);
+                      },
+                      icon: Icon(Icons.hub_outlined, size: 22),
+                      selectedIcon: Icon(Icons.hub, size: 22, color: primario),
+                    ),
+                  ),
                 ),
-                IconButton(
-                  tooltip: t('Detalles de la nota'),
-                  // Sin una nota abierta no hay detalles que mostrar.
-                  onPressed: conNota ? _mostrarDetalles : null,
-                  icon: Icon(Icons.subject_rounded, size: 22),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: t('Módulos'),
-                  icon: Icon(Icons.apps_rounded, size: 22),
-                  initialValue: _modulosDisponibles.containsKey(_modulo)
-                      ? _modulo
-                      : 'notas',
-                  onSelected: _cambiarModulo,
-                  itemBuilder: (_) => _modulosDisponibles.entries
-                      .map(
-                        (entrada) => PopupMenuItem(
-                          value: entrada.key,
-                          child: Text(t(entrada.value)),
-                        ),
-                      )
-                      .toList(),
+                Expanded(
+                  child: Center(
+                    child: PopupMenuButton<String>(
+                      tooltip: t('Módulos'),
+                      icon: Icon(Icons.apps_rounded, size: 22),
+                      initialValue: _modulosDisponibles.containsKey(_modulo)
+                          ? _modulo
+                          : 'notas',
+                      onSelected: _cambiarModulo,
+                      itemBuilder: (_) => _modulosDisponibles.entries
+                          .map(
+                            (entrada) => PopupMenuItem(
+                              value: entrada.key,
+                              child: Text(t(entrada.value)),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static final _idsEjemplo = {
+    for (final nota in bovedaBienvenida().notas) nota.id,
+  };
+
+  /// La bóveda recién estrenada: solo están las notas de ejemplo.
+  bool get _soloEjemplos =>
+      c.notaSeleccionada?.id == 'welcome' &&
+      c.todasLasNotas.every((nota) => _idsEjemplo.contains(nota.id));
+
+  /// Lo primero que se ve en una bóveda nueva, antes del texto de
+  /// bienvenida: empezar a escribir o curiosear los ejemplos.
+  Widget _primerosPasos(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      key: const Key('primeros-pasos'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      decoration: BoxDecoration(
+        color: tema.colorScheme.primary.withValues(alpha: .06),
+        border: Border(bottom: BorderSide(color: tema.dividerColor)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          FilledButton.icon(
+            onPressed: _crearNota,
+            icon: const Icon(Icons.edit_note, size: 20),
+            label: Text(t('Crear mi primera nota')),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              c.cambiarFiltro(
+                FiltroNotas.todas,
+                enCarpeta: c.notaSeleccionada?.carpeta,
+              );
+              if (MediaQuery.sizeOf(context).width < 900) {
+                _estructura.currentState?.openDrawer();
+              }
+            },
+            icon: const Icon(Icons.auto_stories_outlined, size: 20),
+            label: Text(t('Ver ejemplos')),
           ),
         ],
       ),
@@ -992,7 +1313,19 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _cambiarModulo('notas');
     _estructura.currentState?.closeDrawer();
     if (enCarpeta != null) c.desplegarCarpeta(enCarpeta);
-    c.crearNota(titulo: titulo, contenido: contenido, enCarpeta: enCarpeta);
+    final nota = c.crearNota(
+      titulo: titulo,
+      contenido: contenido,
+      enCarpeta: enCarpeta,
+    );
+    // Se crea para escribir: lo primero que se teclee va al cuerpo.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && c.notaSeleccionada?.id == nota.id) {
+          _editor.currentState?.escribirAlFinal();
+        }
+      })
+      ..ensureVisualUpdate();
   }
 
   void _abrirNotaDiaria() {
@@ -1012,6 +1345,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   /// traen en el idioma de la aplicación.
   Map<String, String> get _modulosDisponibles => {
     'notas': 'Notas',
+    'pestanas': 'Pestañas',
     'tareas': 'Tareas',
     if (c.casillasHabilitadas) 'casillas': 'Casillas',
     if (c.calendarioHabilitado) 'calendario': 'Calendario',
@@ -1037,10 +1371,31 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         return null;
       });
 
+  void _verAlrededor(Nota nota) {
+    _cambiarModulo('notas');
+    c.mostrarMapaAlrededor(nota.id);
+  }
+
+  /// Dónde aparece por primera vez en el cuerpo alguna palabra de la
+  /// búsqueda, sin distinguir tildes ni mayúsculas.
+  static int? _primeraCoincidencia(Nota nota, String busqueda) {
+    final palabras = claveBusqueda(busqueda)
+        .split(RegExp(r'\s+'))
+        .where((palabra) => palabra.isNotEmpty);
+    if (palabras.isEmpty) return null;
+    final cuerpo = claveBusqueda(nota.contenido);
+    final posiciones = [
+      for (final palabra in palabras)
+        if (cuerpo.indexOf(palabra) case final lugar when lugar >= 0) lugar,
+    ];
+    return posiciones.isEmpty ? null : posiciones.reduce(min);
+  }
+
   void _abrirEnPosicion(String notaId, int offset) {
     _cambiarModulo('notas');
     c.seleccionarNota(notaId);
-    c.cambiarModoEditor(ModoEditor.editar);
+    // Una línea concreta solo se señala en el texto; Dividir lo conserva.
+    if (c.modoEditor == ModoEditor.leer) c.cambiarModoEditor(ModoEditor.editar);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _editor.currentState?.irAEncabezado(offset);
     });
@@ -1132,6 +1487,14 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       onPressed: _importarMarkdown,
       child: Text(t('Importar Markdown')),
     ),
+    MenuItemButton(
+      key: const Key('importar-carpeta'),
+      leadingIcon: const Icon(Icons.drive_folder_upload_outlined, size: 18),
+      onPressed: _importarCarpeta,
+      child: Text(
+        t(puedeImportarCarpeta ? 'Importar carpeta' : 'Importar carpeta (ZIP)'),
+      ),
+    ),
   ];
 
   /// Plantillas de los plugins importados.
@@ -1180,6 +1543,13 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   ];
 
   Widget _panelModulo() => switch (_modulo) {
+    'pestanas' => PanelPestanas(
+      controlador: c,
+      alAbrir: (id) {
+        c.seleccionarNota(id);
+        _cambiarModulo('notas');
+      },
+    ),
     'tareas' when c.planificacionHabilitada => PanelPlanificacion(
       key: ValueKey('plan-${c.espacioActivo}'),
       controlador: c,
@@ -1241,12 +1611,14 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     String titulo, {
     required String raiz,
     bool Function(String carpeta)? admite,
+    List<String>? carpetas,
+    Map<String, Object> valores = const {},
   }) => showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
-      title: Text(t(titulo)),
+      title: Text(t(titulo, valores)),
       children: [
-        for (final carpeta in ['', ...c.carpetas])
+        for (final carpeta in ['', ...(carpetas ?? c.carpetas)])
           if (admite == null || admite(carpeta))
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, carpeta),
@@ -1426,8 +1798,23 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     child: Text(t('Mover a otro espacio')),
   );
 
-  void _moverAEspacio(List<String> ids, Espacio destino) {
-    c.moverNotasAEspacio(ids, destino.id);
+  /// Carpeta de otro espacio, vacía para su raíz, o nula si se cancela. Si
+  /// allí no hay carpetas, no hace falta preguntar.
+  Future<String?> _carpetaEnEspacio(Espacio destino, {required String raiz}) {
+    final carpetas = c.carpetasDe(destino.id);
+    if (carpetas.isEmpty) return Future.value('');
+    return _elegirCarpeta(
+      'Mover a «{espacio}»',
+      raiz: raiz,
+      carpetas: carpetas,
+      valores: {'espacio': nombreEspacio(destino)},
+    );
+  }
+
+  Future<void> _moverAEspacio(List<String> ids, Espacio destino) async {
+    final carpeta = await _carpetaEnEspacio(destino, raiz: 'Sin carpeta');
+    if (carpeta == null || !mounted) return;
+    c.moverNotasAEspacio(ids, destino.id, carpeta: carpeta);
     mostrarAviso(
       context,
       t('Movido a «{espacio}».', {'espacio': nombreEspacio(destino)}),
@@ -1438,8 +1825,14 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
-  void _moverCarpetaAEspacio(String carpeta, Espacio destino) {
-    final error = c.moverCarpetaAEspacio(carpeta, destino.id);
+  Future<void> _moverCarpetaAEspacio(String carpeta, Espacio destino) async {
+    final dentroDe = await _carpetaEnEspacio(destino, raiz: 'Raíz');
+    if (dentroDe == null || !mounted) return;
+    final error = c.moverCarpetaAEspacio(
+      carpeta,
+      destino.id,
+      dentroDe: dentroDe,
+    );
     if (error != null) return _mensaje(t(error));
     mostrarAviso(
       context,
@@ -1449,6 +1842,20 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         onPressed: () => c.cambiarEspacio(destino.id),
       ),
     );
+  }
+
+  /// Enseña el archivo Markdown de la nota en el gestor de archivos. Antes
+  /// se guarda, para que exista y tenga lo último.
+  Future<void> _abrirUbicacion(Nota nota) async {
+    final ruta = rutaArchivoNota(c.repositorio, nota);
+    if (ruta == null) return;
+    await c.guardarPendientes();
+    final abierta = await mostrarEnCarpeta(ruta);
+    if (!abierta && mounted) {
+      _mensaje(
+        '${t('No se ha podido abrir la carpeta. El archivo está en:')}\n$ruta',
+      );
+    }
   }
 
   /// `[[Título]]` es lo que enlaza una nota desde otra: el aviso lo enseña,
@@ -1673,6 +2080,23 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           },
           child: Text(t('Abrir nota')),
         ),
+        // Lo que en una pantalla estrecha no cabe junto al título.
+        if (notas.single.id == c.notaSeleccionada?.id &&
+            _modulo == 'notas') ...[
+          MenuItemButton(
+            key: const Key('buscar-en-nota-menu'),
+            leadingIcon: const Icon(Icons.search, size: 18),
+            onPressed: () => _editor.currentState?.abrirBusqueda(),
+            child: Text(t('Buscar en esta nota')),
+          ),
+          if (MediaQuery.sizeOf(context).width < 900)
+            MenuItemButton(
+              key: const Key('detalles-menu'),
+              leadingIcon: const Icon(Icons.subject_rounded, size: 18),
+              onPressed: _mostrarDetalles,
+              child: Text(t('Detalles de la nota')),
+            ),
+        ],
         if (!enPapelera)
           MenuItemButton(
             leadingIcon: const Icon(Icons.edit_outlined, size: 18),
@@ -1703,6 +2127,20 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             leadingIcon: const Icon(Icons.link, size: 18),
             onPressed: () => _copiarEnlace(notas.single),
             child: Text(t('Copiar enlace interno')),
+          ),
+        if (notas.length == 1 && !notas.single.eliminada)
+          MenuItemButton(
+            key: const Key('mapa-alrededor'),
+            leadingIcon: const Icon(Icons.hub_outlined, size: 18),
+            onPressed: () => _verAlrededor(notas.single),
+            child: Text(t('Ver alrededor en el mapa')),
+          ),
+        if (notas.length == 1 && puedeMostrarArchivo)
+          MenuItemButton(
+            key: const Key('abrir-ubicacion'),
+            leadingIcon: const Icon(Icons.folder_open_outlined, size: 18),
+            onPressed: () => _abrirUbicacion(notas.single),
+            child: Text(t('Abrir ubicación del archivo')),
           ),
         if (notas.length == 1 && c.planificacionHabilitada)
           MenuItemButton(
@@ -1758,9 +2196,11 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
               ? null
               : () => _exportarNotas(ids, formato),
           child: Text(
-            formato == FormatoExportacion.markdown && ids.length > 1
-                ? 'Markdown (ZIP)'
-                : _nombreFormato(formato),
+            RegistroPlugins.exportacion.etiquetaFormato(
+              formato,
+              ids.map(c.notaPorId).whereType<Nota>().toList(),
+              adjuntos: c.adjuntos,
+            ),
           ),
         ),
     ],
@@ -1910,32 +2350,104 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     }
   }
 
+  /// Lee todo antes de tocar la bóveda y lo importa de una vez: un archivo
+  /// que falla se omite y se avisa, sin perder el resto.
   Future<void> _importar(List<ArchivoSoltado> archivos) async {
-    // Leer todos los archivos antes de modificar la bóveda evita importaciones parciales.
-    final importadas = <({String titulo, String carpeta, String contenido})>[];
-    for (final archivo in archivos) {
-      final contenido = utf8
-          .decode(await archivo.leer())
-          .replaceFirst(RegExp('^\uFEFF'), '');
-      importadas.add((
-        titulo: p.basenameWithoutExtension(archivo.nombre),
-        carpeta: archivo.carpeta,
-        contenido: contenido,
-      ));
-    }
+    final lote = await leerLote([
+      for (final archivo in archivos)
+        (
+          ruta: RutaCarpeta.unir(archivo.carpeta, archivo.nombre),
+          tamano: null,
+          leer: archivo.leer,
+        ),
+    ]);
     if (!mounted) return;
-    for (final nota in importadas) {
-      c.crearNota(
-        titulo: nota.titulo,
-        contenido: nota.contenido,
-        enCarpeta: nota.carpeta.isEmpty ? null : nota.carpeta,
-      );
+    _avisarImportacion(c.importarNotasEnLote(lote));
+  }
+
+  // --- Importar una carpeta ---
+
+  /// Una carpeta en escritorio y móvil; en la web, que no deja elegirlas, un
+  /// ZIP con ella. Antes de importar se enseña lo que va a entrar.
+  Future<void> _importarCarpeta() async {
+    if (_operacionArchivo) return;
+    setState(() => _operacionArchivo = true);
+    LoteImportacion? lote;
+    try {
+      final List<ArchivoOrigen> archivos;
+      if (puedeImportarCarpeta) {
+        final ruta = await FilePicker.getDirectoryPath(
+          dialogTitle: t('Importar carpeta'),
+        );
+        if (ruta == null) return;
+        archivos = await archivosDeCarpeta(ruta);
+      } else {
+        final elegidos = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['zip'],
+          dialogTitle: t('Importar carpeta (ZIP)'),
+        );
+        final zip = elegidos.firstOrNull;
+        if (zip == null) return;
+        archivos = archivosDeZip(await zip.readAsBytes(), zip.name);
+      }
+      lote = await leerLote(archivos);
+    } on CarpetaDemasiadoGrande {
+      _mensaje(t('La carpeta tiene demasiados archivos.'));
+    } catch (error) {
+      _mensaje('${t('No se han podido importar las notas.')} $error');
+    } finally {
+      if (mounted) setState(() => _operacionArchivo = false);
     }
-    if (importadas.isNotEmpty) {
-      _mensaje(
-        t('{cantidad} notas importadas.', {'cantidad': importadas.length}),
-      );
+    if (lote == null || !mounted) return;
+    if (lote.textos.isEmpty) {
+      _mensaje(t('No hay notas Markdown en la carpeta.'));
+      return;
     }
+    final plan = c.planificarImportacion(lote);
+    final confirmada = await mostrarVistaPreviaImportacion(context, plan);
+    if (confirmada != true || !mounted) return;
+    try {
+      // El destino es el que se ha enseñado, aunque cambie el filtro.
+      _avisarImportacion(c.importarNotasEnLote(lote, dentroDe: plan.destino));
+    } catch (error) {
+      _mensaje('${t('No se han podido importar las notas.')} $error');
+    }
+  }
+
+  /// Cuántas han entrado y qué se ha quedado fuera o se ha convertido.
+  void _avisarImportacion(PlanImportacion plan) {
+    if (!mounted) return;
+    final partes = [
+      if (plan.nuevas.isNotEmpty)
+        t('{cantidad} notas importadas.', {'cantidad': plan.nuevas.length}),
+      if (plan.repetidas.isNotEmpty)
+        t('{cantidad} ya estaban importadas.', {
+          'cantidad': plan.repetidas.length,
+        }),
+      if (plan.convertidos.isNotEmpty)
+        t('{cantidad} convertidas a UTF-8.', {
+          'cantidad': plan.convertidos.length,
+        }),
+      if (plan.omitidos.isNotEmpty)
+        t('{cantidad} archivos omitidos.', {'cantidad': plan.omitidos.length}),
+    ];
+    if (partes.isEmpty) return;
+    final detalles =
+        plan.omitidos.isNotEmpty ||
+        plan.convertidos.isNotEmpty ||
+        plan.renombradas.isNotEmpty;
+    mostrarAviso(
+      context,
+      partes.join(' '),
+      accion: detalles
+          ? SnackBarAction(
+              label: t('Ver'),
+              onPressed: () =>
+                  mostrarVistaPreviaImportacion(context, plan, informe: true),
+            )
+          : null,
+    );
   }
 
   Future<void> _aperturaRapida({bool comandos = false}) async {
@@ -1976,8 +2488,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       return;
     }
     await _sincronizacion.sincronizar();
-    final mensaje = _sincronizacion.mensaje;
-    if (mensaje != null) _mensaje(mensaje);
+    if (mounted) avisarSincronizacion(context, _sincronizacion);
   }
 
   void _cerrarPestana() {
@@ -2025,6 +2536,11 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         'Importar Markdown',
         _importarMarkdown,
       ),
+      comando(
+        Icons.drive_folder_upload_outlined,
+        puedeImportarCarpeta ? 'Importar carpeta' : 'Importar carpeta (ZIP)',
+        _importarCarpeta,
+      ),
       if (editable) ...[
         for (final (icono, titulo, modo) in const [
           (Icons.edit_outlined, 'Editar', ModoEditor.editar),
@@ -2058,6 +2574,17 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           ),
         comando(Icons.link, 'Copiar enlace interno', () => _copiarEnlace(nota)),
         comando(
+          Icons.hub_outlined,
+          'Ver alrededor en el mapa',
+          () => _verAlrededor(nota),
+        ),
+        if (puedeMostrarArchivo)
+          comando(
+            Icons.folder_open_outlined,
+            'Abrir ubicación del archivo',
+            () => _abrirUbicacion(nota),
+          ),
+        comando(
           Icons.attach_file,
           'Adjuntos',
           () => _editor.currentState?.abrirAdjuntos(),
@@ -2088,11 +2615,22 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           for (final formato in FormatoExportacion.values)
             ComandoPaleta(
               Icons.file_download_outlined,
-              t('Exportar a {formato}', {'formato': _nombreFormato(formato)}),
+              t('Exportar a {formato}', {
+                'formato': RegistroPlugins.exportacion.etiquetaFormato(
+                  formato,
+                  [nota],
+                  adjuntos: c.adjuntos,
+                ),
+              }),
               () => _exportarNotas([nota.id], formato),
             ),
       ],
       // En la web, estos atajos son del navegador.
+      comando(
+        Icons.tab_outlined,
+        'Organizar pestañas',
+        () => _cambiarModulo('pestanas'),
+      ),
       if (nota != null)
         comando(
           Icons.tab_unselected_outlined,
@@ -2222,7 +2760,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           nota: nota,
           alEncabezado: (offset) {
             Navigator.pop(context);
-            _editor.currentState?.irAEncabezado(offset);
+            // Desde la hoja, sin abrir el teclado.
+            _editor.currentState?.irAEncabezado(offset, enfocar: false);
+          },
+          alMencion: (origen, offset) {
+            Navigator.pop(context);
+            _abrirEnPosicion(origen, offset);
           },
         ),
       ),

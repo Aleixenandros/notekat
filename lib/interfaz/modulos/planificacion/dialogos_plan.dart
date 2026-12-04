@@ -546,6 +546,37 @@ class _EstadoDialogoTarea extends State<DialogoTarea> {
                     widget.alAbrirNota!(id);
                   },
           ),
+          // Una nota vinculada en la papelera no se pierde de vista: se dice
+          // dónde está y se puede recuperar desde aquí.
+          for (final id in _notas)
+            if (c.notaPorId(id) case final n? when n.eliminada)
+              Padding(
+                key: ValueKey('vinculada-en-papelera-$id'),
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        t(
+                          '«{titulo}» está en la papelera. Restáurala para volver a abrirla.',
+                          {'titulo': n.titulo},
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => c.restaurarNota(id)),
+                      child: Text(t('Restaurar')),
+                    ),
+                  ],
+                ),
+              ),
         ],
       ),
     );

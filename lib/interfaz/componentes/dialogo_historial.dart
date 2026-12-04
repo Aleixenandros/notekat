@@ -8,6 +8,7 @@ import '../../dominio/version_nota.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../tema_aplicacion.dart';
 import 'elementos_comunes.dart';
+import 'visor_diferencias.dart';
 
 /// Versiones anteriores de una nota, comparadas con su contenido actual.
 /// Devuelve `true` si se ha restaurado alguna.
@@ -34,13 +35,6 @@ class _EstadoDialogoHistorial extends State<DialogoHistorial> {
   ];
   int _elegida = 0;
   bool _completa = false;
-
-  String _fecha(BuildContext context, DateTime fecha) {
-    final formato = MaterialLocalizations.of(context);
-    final local = fecha.toLocal();
-    return '${formato.formatMediumDate(local)} · '
-        '${formato.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: true)}';
-  }
 
   int _contar(int indice, TipoLinea tipo) =>
       _diferencias[indice].where((linea) => linea.tipo == tipo).length;
@@ -84,7 +78,7 @@ class _EstadoDialogoHistorial extends State<DialogoHistorial> {
                         DropdownMenuItem(
                           value: i,
                           child: Text(
-                            '${_fecha(context, _versiones[i].fecha)}  ${_resumen(i)}',
+                            '${fechaVersion(context, _versiones[i].fecha)}  ${_resumen(i)}',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -108,7 +102,9 @@ class _EstadoDialogoHistorial extends State<DialogoHistorial> {
                           key: ValueKey('version-$i'),
                           dense: true,
                           selected: i == _elegida,
-                          title: Text(_fecha(context, _versiones[i].fecha)),
+                          title: Text(
+                            fechaVersion(context, _versiones[i].fecha),
+                          ),
                           subtitle: Text(_resumen(i)),
                           onTap: () => setState(() => _elegida = i),
                         ),
@@ -138,13 +134,6 @@ class _EstadoDialogoHistorial extends State<DialogoHistorial> {
 
   Widget _detalle(BuildContext context) {
     final version = _versiones[_elegida];
-    final color = Theme.of(context).colorScheme;
-    final filas = _completa
-        ? [
-            for (final linea in version.contenido.split('\n'))
-              LineaDiferencia(TipoLinea.igual, linea),
-          ]
-        : _resumir(_diferencias[_elegida]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -173,72 +162,17 @@ class _EstadoDialogoHistorial extends State<DialogoHistorial> {
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).dividerColor),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: SelectionArea(
-              child: ListView.builder(
-                key: ValueKey((_elegida, _completa)),
-                itemCount: filas.length,
-                itemBuilder: (context, i) {
-                  final fila = filas[i];
-                  final (signo, tono) = switch (fila?.tipo) {
-                    TipoLinea.anadida => ('+', TemaAplicacion.exito(context)),
-                    TipoLinea.eliminada => ('−', color.error),
-                    _ => (' ', null),
-                  };
-                  return Container(
-                    color: tono?.withValues(alpha: .12),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
-                    ),
-                    child: Text(
-                      fila == null
-                          ? '⋯'
-                          : _completa
-                          ? fila.texto
-                          : '$signo ${fila.texto}',
-                      style: TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 12,
-                        height: 1.5,
-                        color: fila == null
-                            ? TemaAplicacion.tenue(context)
-                            : color.onSurface,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
+          child: _completa
+              ? VisorDiferencias.texto(
+                  version.contenido,
+                  key: ValueKey((_elegida, _completa)),
+                )
+              : VisorDiferencias(
+                  key: ValueKey((_elegida, _completa)),
+                  filas: resumirDiferencias(_diferencias[_elegida]),
+                ),
         ),
       ],
     );
-  }
-
-  /// Deja tres líneas de contexto; `null` marca un tramo sin cambios omitido.
-  List<LineaDiferencia?> _resumir(List<LineaDiferencia> lineas) {
-    final visibles = <int>{};
-    for (var i = 0; i < lineas.length; i++) {
-      if (lineas[i].tipo == TipoLinea.igual) continue;
-      for (var j = i - 3; j <= i + 3; j++) {
-        visibles.add(j);
-      }
-    }
-    final resultado = <LineaDiferencia?>[];
-    for (var i = 0; i < lineas.length; i++) {
-      if (visibles.contains(i)) {
-        resultado.add(lineas[i]);
-      } else if (resultado.isEmpty || resultado.last != null) {
-        resultado.add(null);
-      }
-    }
-    return resultado;
   }
 }

@@ -7,6 +7,7 @@ import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/dominio/boveda.dart';
 import 'package:notekat/dominio/espacio.dart';
+import 'package:notekat/dominio/grupo_pestanas.dart';
 import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
 import 'package:notekat/interfaz/componentes/pestanas_notas.dart';
@@ -149,6 +150,147 @@ void main() {
     c.cambiarEspacio(trabajo);
     expect(orden(c), [plan, acta]);
   });
+
+  test(
+    'Los grupos conservan su color, sus miembros y la orientación por espacio',
+    () async {
+      final c = await abrir();
+      addTearDown(c.dispose);
+      final principal = c.espacioActivo;
+      expect(
+        c.guardarGrupoPestanas(' Diseño ', ColorGrupo.coral, incluirNota: 'a'),
+        isNull,
+      );
+      final grupo = c.gruposPestanas.single.id;
+      expect(c.guardarGrupoPestanas('diseño', ColorGrupo.ambar), isNotNull);
+      c.asignarGruposPestanas({'c': grupo, 'desconocida': grupo});
+      expect(orden(c), ['b', 'a', 'c']);
+      c.cerrarPestana('a');
+      c.reabrirPestana();
+      expect(c.grupoDePestana('a')?.id, grupo);
+      expect(
+        c.guardarGrupoPestanas('Bocetos', ColorGrupo.amatista, id: grupo),
+        isNull,
+      );
+      c.orientarPestanas(vertical: true);
+      c.crearEspacio('Personal');
+      expect(c.gruposPestanas, isEmpty);
+      expect(c.pestanasVerticales, isFalse);
+      c.guardarGrupoPestanas('Vacío', ColorGrupo.ambar);
+      await c.guardarPendientes();
+      final otra = ControladorBoveda(c.repositorio);
+      addTearDown(otra.dispose);
+      await otra.inicializar();
+      expect(otra.notaSeleccionada, isNull);
+      expect(otra.gruposPestanas.single.nombre, 'Vacío');
+      final personal = otra.espacioActivo;
+      otra.cambiarEspacio(principal);
+      expect(otra.pestanasVerticales, isTrue);
+      expect(otra.gruposPestanas.single.nombre, 'Bocetos');
+      expect(otra.gruposPestanas.single.color, ColorGrupo.amatista);
+      expect(otra.grupoDePestana('a')?.id, grupo);
+      expect(otra.notaSeleccionada?.id, 'a');
+      otra.moverPestana(0, 1);
+      expect(otra.grupoDePestana('b')?.id, grupo);
+      otra.moverNotasAEspacio(['c'], personal);
+      expect(otra.grupoDePestana('c'), isNull);
+      final antes = orden(otra).toSet();
+      otra.disolverGrupoPestanas(grupo);
+      expect(orden(otra).toSet(), antes);
+      expect(otra.grupoDePestana('a'), isNull);
+    },
+  );
+
+  test('La sesión admite grupos dañados y asignaciones obsoletas', () async {
+    final c = ControladorBoveda(
+      RepositorioMemoria()
+        ..guardada = Boveda(
+          notas: notas(),
+          idSeleccionada: 'a',
+          preferencias: {
+            'pestanas': {
+              '': {
+                'abiertas': ['a', 'b'],
+                'grupos': [
+                  null,
+                  {'id': 'g', 'nombre': 'Grupo', 'color': 22},
+                  {'id': 42},
+                ],
+                'asignaciones': {'a': 'g', 'b': 'inexistente', 'otra': 'g'},
+              },
+            },
+          },
+        ),
+    );
+    addTearDown(c.dispose);
+    await c.inicializar();
+    expect(c.errorLectura, isNull);
+    expect(c.pestanasVerticales, isFalse);
+    expect(c.grupoDePestana('a')!.color, ColorGrupo.zafiro);
+    expect(c.grupoDePestana('b'), isNull);
+    expect(c.grupoDePestana('otra'), isNull);
+    expect(orden(c), ['b', 'a']);
+  });
+
+  testWidgets(
+    'Organizar grupos desde el módulo y navegar en vertical en escritorio y móvil',
+    (p) async {
+      final c = await preparar(p);
+      await p.tap(find.byTooltip('Pestañas'));
+      await p.pumpAndSettle();
+      await p.tap(find.text('Nuevo grupo'));
+      await p.pumpAndSettle();
+      await p.enterText(find.byType(TextField), 'Reuniones');
+      await p.tap(find.byTooltip('Coral'));
+      await p.tap(find.text('Guardar'));
+      await p.pumpAndSettle();
+      expect(c.gruposPestanas.single.color, ColorGrupo.coral);
+      await p.ensureVisible(find.text('Elegir pestañas'));
+      await p.tap(find.text('Elegir pestañas'));
+      await p.pumpAndSettle();
+      await p.tap(find.widgetWithText(CheckboxListTile, 'Alfa'));
+      await p.tap(find.widgetWithText(CheckboxListTile, 'Beta'));
+      await p.tap(find.text('Aplicar'));
+      await p.pumpAndSettle();
+      expect(c.grupoDePestana('b')!.nombre, 'Reuniones');
+      await p.tap(find.text('Vertical'));
+      await p.pumpAndSettle();
+      await p.tap(find.widgetWithText(ListTile, 'Alfa'));
+      await p.pumpAndSettle();
+      expect(
+        p.widget<PestanasNotas>(find.byType(PestanasNotas)).vertical,
+        isTrue,
+      );
+      expect(
+        p.getCenter(pestana('a')).dy,
+        lessThan(p.getCenter(pestana('b')).dy),
+      );
+      await p.tap(pestana('b'));
+      await p.pumpAndSettle();
+      expect(c.notaSeleccionada?.id, 'b');
+      p.view.physicalSize = const Size(390, 844);
+      await p.pumpAndSettle();
+      await p.tap(find.byTooltip('Ver pestañas'));
+      await p.pumpAndSettle();
+      await p.tap(pestana('c'));
+      await p.pumpAndSettle();
+      expect(c.notaSeleccionada?.id, 'c');
+      expect(find.byType(BottomSheet), findsNothing);
+      await p.tap(find.byTooltip('Módulos'));
+      await p.pumpAndSettle();
+      await p.tap(find.text('Pestañas'));
+      await p.pumpAndSettle();
+      await p.tap(find.text('Horizontal'));
+      await p.pumpAndSettle();
+      await p.tap(find.widgetWithText(ListTile, 'Gamma'));
+      await p.pumpAndSettle();
+      expect(
+        p.widget<PestanasNotas>(find.byType(PestanasNotas)).vertical,
+        isFalse,
+      );
+      expect(p.takeException(), isNull);
+    },
+  );
 
   testWidgets('Con el ratón, una pestaña se arrastra a otro sitio', (p) async {
     const canal = MethodChannel('window_manager');

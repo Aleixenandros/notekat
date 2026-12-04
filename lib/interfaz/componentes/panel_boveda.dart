@@ -319,7 +319,10 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                                   ),
                                   compacto: true,
                                   sangria: _sangria(RutaCarpeta.nivel(carpeta)),
+                                  // Oculto a la vista, no al lector de
+                                  // pantalla ni al teclado.
                                   adicional: Opacity(
+                                    alwaysIncludeSemantics: true,
                                     opacity: visible || c.carpeta == carpeta
                                         ? 1
                                         : 0,
@@ -894,7 +897,11 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                                   ),
                                 ),
                               ),
-                              Opacity(opacity: visible ? 1 : 0, child: boton),
+                              Opacity(
+                                alwaysIncludeSemantics: true,
+                                opacity: visible ? 1 : 0,
+                                child: boton,
+                              ),
                             ],
                           ),
                         ],
@@ -1039,6 +1046,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                           ),
                         ),
                       Opacity(
+                        alwaysIncludeSemantics: true,
                         opacity: visible || selected || marcada ? 1 : 0,
                         child: boton,
                       ),

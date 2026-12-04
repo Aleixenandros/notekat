@@ -12,6 +12,18 @@ class ConflictoEventoGoogle implements Exception {
   const ConflictoEventoGoogle();
 }
 
+/// Google rechaza la operación sobre un evento concreto (403 sin permiso,
+/// 404 o 410 si ya no existe). Se salta ese evento y se sigue con los demás.
+class EventoInaccesible implements Exception {
+  const EventoInaccesible(this.codigo);
+  final int codigo;
+  @override
+  String toString() => 'EventoInaccesible(HTTP $codigo)';
+}
+
+/// Alias que Google Calendar admite para el calendario principal.
+const aliasCalendarioPrincipal = 'primary';
+
 class CalendarioRemoto {
   const CalendarioRemoto({
     required this.id,
@@ -37,6 +49,7 @@ class EventoGoogle {
     required this.todoElDia,
     required this.modificadoEl,
     this.cancelado = false,
+    this.recurrente = false,
   });
 
   final String googleId;
@@ -48,6 +61,11 @@ class EventoGoogle {
   final bool todoElDia;
   final DateTime modificadoEl;
   final bool cancelado;
+
+  /// Evento maestro de una serie (`recurrence`). Con `singleEvents=false`
+  /// Google lo devuelve una vez; las instancias modificadas llegan aparte, con
+  /// su propio id y `recurringEventId`, y se tratan como eventos sueltos.
+  final bool recurrente;
 }
 
 class PaginaEventosGoogle {
@@ -58,6 +76,10 @@ class PaginaEventosGoogle {
 
 abstract interface class TransporteGoogleCalendar {
   Future<List<CalendarioRemoto>> listarCalendarios();
+
+  /// Datos de un calendario de la lista del usuario, con su id real aunque se
+  /// pida por [aliasCalendarioPrincipal], o `null` si no está en la lista.
+  Future<CalendarioRemoto?> calendario(String calendarioId);
   Future<PaginaEventosGoogle> listarEventos(
     String calendarioId, {
     String? syncToken,
@@ -122,20 +144,77 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
       );
       final datos = respuesta.data ?? const <String, dynamic>{};
       for (final item in datos['items'] as List? ?? const []) {
-        final mapa = Map<String, dynamic>.from(item as Map);
-        final rol = mapa['accessRole'] as String? ?? 'reader';
-        resultado.add(
-          CalendarioRemoto(
-            id: mapa['id'] as String,
-            nombre: (mapa['summary'] as String? ?? mapa['id'] as String).trim(),
-            principal: mapa['primary'] as bool? ?? false,
-            soloLectura: rol != 'owner' && rol != 'writer',
-          ),
-        );
+        resultado.add(_calendarioDesdeGoogle(Map.from(item as Map)));
       }
       pagina = datos['nextPageToken'] as String?;
     } while (pagina != null && pagina.isNotEmpty);
     return resultado;
+  }
+
+  /// Solo `owner` y `writer` pueden crear o modificar eventos; `reader` y
+  /// `freeBusyReader` son de solo lectura.
+  static CalendarioRemoto _calendarioDesdeGoogle(Map<String, dynamic> mapa) {
+    final rol = mapa['accessRole'] as String? ?? 'reader';
+    return CalendarioRemoto(
+      id: mapa['id'] as String,
+      nombre: (mapa['summary'] as String? ?? mapa['id'] as String).trim(),
+      principal: mapa['primary'] as bool? ?? false,
+      soloLectura: rol != 'owner' && rol != 'writer',
+    );
+  }
+
+  @override
+  Future<CalendarioRemoto?> calendario(String calendarioId) async {
+    final codificado = Uri.encodeComponent(calendarioId);
+    // Con 403 (un permiso antiguo sin acceso a la lista) o 404 no se sabe más
+    // del calendario: se sincroniza como hasta ahora con el id guardado.
+    final respuesta = await _peticion<dynamic>(
+      (cabeceras) => _cliente.get(
+        '$servidor/calendar/v3/users/me/calendarList/$codificado',
+        options: Options(
+          headers: cabeceras,
+          validateStatus: (estado) => const {200, 403, 404}.contains(estado),
+        ),
+      ),
+    );
+    final datos = respuesta.data;
+    if (respuesta.statusCode != 200 ||
+        datos is! Map ||
+        datos['id'] is! String) {
+      return null;
+    }
+    return _calendarioDesdeGoogle(Map.from(datos));
+  }
+
+  /// Los límites de uso también llegan como 403, pero afectan a todo: no
+  /// basta con saltarse el evento.
+  static bool _limiteDeUso(DioException error) {
+    final datos = error.response?.data;
+    if (datos is! Map) return false;
+    final detalle = datos['error'];
+    if (detalle is! Map) return false;
+    final errores = detalle['errors'];
+    final motivo = errores is List && errores.isNotEmpty && errores.first is Map
+        ? (errores.first as Map)['reason']
+        : null;
+    return const {
+      'rateLimitExceeded',
+      'userRateLimitExceeded',
+      'quotaExceeded',
+      'dailyLimitExceeded',
+    }.contains(motivo);
+  }
+
+  /// Convierte los rechazos de un evento concreto en [EventoInaccesible].
+  static Object _deEvento(DioException error) {
+    final codigo = error.response?.statusCode;
+    if (codigo == 412) return const ConflictoEventoGoogle();
+    if ((codigo == 403 && !_limiteDeUso(error)) ||
+        codigo == 404 ||
+        codigo == 410) {
+      return EventoInaccesible(codigo!);
+    }
+    return error;
   }
 
   @override
@@ -155,6 +234,9 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
             '$servidor/calendar/v3/calendars/$codificado/events',
             queryParameters: {
               'maxResults': 250,
+              // Las series llegan una vez, sin expandir: con instancias, una
+              // serie sin fin no acabaría nunca y cada cambio en Notekat
+              // afectaría a una sola fecha con otro id.
               'singleEvents': false,
               'showDeleted': true,
               'syncToken': ?syncToken,
@@ -187,17 +269,21 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
     EventoCalendario evento,
   ) async {
     final codificado = Uri.encodeComponent(calendarioId);
-    final respuesta = await _peticion<Map<String, dynamic>>(
-      (cabeceras) => _cliente.post(
-        '$servidor/calendar/v3/calendars/$codificado/events',
-        data: _aGoogle(evento),
-        options: Options(
-          headers: cabeceras,
-          contentType: 'application/json; charset=utf-8',
+    try {
+      final respuesta = await _peticion<Map<String, dynamic>>(
+        (cabeceras) => _cliente.post(
+          '$servidor/calendar/v3/calendars/$codificado/events',
+          data: _aGoogle(evento),
+          options: Options(
+            headers: cabeceras,
+            contentType: 'application/json; charset=utf-8',
+          ),
         ),
-      ),
-    );
-    return _desdeGoogle(respuesta.data!)!;
+      );
+      return _desdeGoogle(respuesta.data!)!;
+    } on DioException catch (error) {
+      throw _deEvento(error);
+    }
   }
 
   @override
@@ -224,10 +310,7 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
       );
       return _desdeGoogle(respuesta.data!)!;
     } on DioException catch (error) {
-      if (error.response?.statusCode == 412) {
-        throw const ConflictoEventoGoogle();
-      }
-      rethrow;
+      throw _deEvento(error);
     }
   }
 
@@ -235,16 +318,20 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
   Future<void> eliminarEvento(String calendarioId, String googleId) async {
     final codificado = Uri.encodeComponent(calendarioId);
     final idRemoto = Uri.encodeComponent(googleId);
-    await _peticion<void>(
-      (cabeceras) => _cliente.delete(
-        '$servidor/calendar/v3/calendars/$codificado/events/$idRemoto',
-        options: Options(
-          headers: cabeceras,
-          validateStatus: (estado) =>
-              estado == 204 || estado == 404 || estado == 410,
+    try {
+      await _peticion<void>(
+        (cabeceras) => _cliente.delete(
+          '$servidor/calendar/v3/calendars/$codificado/events/$idRemoto',
+          options: Options(
+            headers: cabeceras,
+            validateStatus: (estado) =>
+                estado == 204 || estado == 404 || estado == 410,
+          ),
         ),
-      ),
-    );
+      );
+    } on DioException catch (error) {
+      throw _deEvento(error);
+    }
   }
 
   static Map<String, Object?> _aGoogle(EventoCalendario evento) {
@@ -344,6 +431,9 @@ class TransporteGoogleCalendarHttp implements TransporteGoogleCalendar {
       fin: fin,
       todoElDia: todoElDia,
       modificadoEl: modificado,
+      recurrente:
+          datos['recurrence'] is List &&
+          (datos['recurrence'] as List).isNotEmpty,
     );
   }
 

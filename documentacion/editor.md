@@ -6,7 +6,9 @@
 
 **Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover (a una carpeta o a otro espacio), enlazar, compartir o exportar la nota abierta, ir a otro módulo o a otro espacio, abrir los plugins, cambiar la apariencia o el tamaño del texto, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
 
-Estos atajos, y los de nueva nota, búsqueda y formato, responden aunque el cursor no esté en ningún texto.
+Estos atajos, y los de nueva nota y búsqueda, responden aunque el cursor no esté en ningún texto. Los de formato, como **Ctrl/Cmd+B**, solo actúan en el editor: en Leer no cambian la nota.
+
+La apertura rápida y la búsqueda de la columna de notas no distinguen tildes ni mayúsculas: «guia» encuentra «Guía». Al abrir una nota desde la búsqueda de la columna, se abre en la primera coincidencia de su texto.
 
 ## Nota de hoy
 
@@ -54,10 +56,17 @@ Puedes seguir usando los atajos de formato, búsqueda, guardado y apertura rápi
 
 ## Pestañas
 
-Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden al final. Para cambiar una de sitio, arrástrala con el ratón. Con el dedo, mantenla pulsada hasta que se levante y llévala a su lugar; un gesto rápido solo desplaza la fila. Cada espacio conserva sus pestañas y su orden, y al volver a abrir la aplicación están como las dejaste. Se guardan en el dispositivo: no se sincronizan.
+Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden al final. Al volver a una pestaña, la nota está donde la dejaste: el cursor, el desplazamiento y lo que se puede deshacer se conservan mientras la aplicación está abierta. Para cambiar una de sitio, arrástrala con el ratón. Con el dedo, mantenla pulsada hasta que se levante y llévala a su lugar; un gesto rápido solo desplaza la fila. Cada espacio conserva sus pestañas y su orden, y al volver a abrir la aplicación están como las dejaste. Se guardan en el dispositivo: no se sincronizan.
 
 Una pestaña se cierra con su aspa, con el botón central del ratón o con **Ctrl/Cmd+W**. El botón derecho abre un menú con **Cerrar**, **Cerrar las demás** y **Cerrar las de la derecha**. **Ctrl/Cmd+Mayús+T** vuelve a abrir la última pestaña cerrada del espacio, y repitiéndolo, las anteriores; las cerradas se recuerdan mientras la aplicación está abierta. Los dos atajos están también en la paleta de comandos, porque en la web el navegador se los queda.
 
+**Ctrl+Tab** y **Ctrl+Mayús+Tab** pasan a la pestaña siguiente o a la anterior, también en macOS. Además sirven **Ctrl+AvPág** y **Ctrl+RePág**; en macOS, **Cmd+Alt+→** y **Cmd+Alt+←**.
+
+**Fijar pestaña**, en su menú, la deja delante de todas en forma compacta, sin aspa. **Cerrar las demás** y **Cerrar las de la derecha** no cierran las fijadas.
+
+**Grupos**: el menú de una pestaña ofrece **Mover a grupo**, con los grupos existentes y **Nuevo grupo**. Cada grupo tiene nombre y uno de ocho colores, y se ve como una etiqueta delante de sus pestañas, que llevan una franja de ese color. Pulsar la etiqueta pliega el grupo: solo queda la etiqueta, salvo la pestaña a la vista. Con el botón derecho o una pulsación larga, la etiqueta ofrece **Editar**, **Plegar** o **Desplegar**, **Adelantar** y **Atrasar** el grupo, **Desagrupar** y **Cerrar grupo**. Arrastrar una pestaña la lleva al grupo en el que se suelta. Una pestaña que se reabre recupera su grupo o su fijación.
+
+El módulo **Pestañas** reúne todo esto en una página: las pestañas de cada grupo, las fijadas y las sueltas, y la elección de la fila **horizontal**, en la cabecera, o **vertical**, en una columna lateral. Los grupos, las fijadas y la disposición se guardan en cada dispositivo y por espacio. Si una sincronización elimina una nota, la lleva a la papelera o a otro espacio, su pestaña se cierra.
 ## Vista dividida
 
 **Dividir** muestra el texto a la izquierda y su lectura a la derecha en pantallas amplias. Las dos mitades se desplazan a la vez: al moverte por una, la otra va a la misma altura del documento. Como un título o una tabla no ocupan lo mismo escritos que leídos, se iguala la parte recorrida, de modo que el principio y el final siempre coinciden y el resto queda cerca.
@@ -76,12 +85,18 @@ Las carpetas son lógicas: no se corresponden con carpetas del disco. Una versi�
 
 ## Buscar y reemplazar
 
-- **Ctrl/Cmd+F** o la lupa del editor: buscar dentro de la nota y resaltar las coincidencias.
+- **Ctrl/Cmd+F** o la lupa del editor: buscar dentro de la nota y resaltar las coincidencias. En pantallas estrechas, la lupa está en el menú de la nota, como **Buscar en esta nota**. Buscar no cambia el modo: en Leer se pasa a Editar, pero la vista dividida se mantiene.
 - **Ctrl+H** (en macOS, **Cmd+Alt+F**): abrir también el reemplazo.
 - **F3 / Mayús+F3**, o las flechas del buscador: coincidencia siguiente/anterior.
 - **Escape** o el botón de cierre: cerrar la búsqueda.
 
 La búsqueda es literal: puntos, corchetes y otros símbolos no se interpretan como expresiones regulares. Puedes activar **Distinguir mayúsculas**. El reemplazo también es literal, y admite texto vacío para eliminar una coincidencia. **Reemplazar todas** cambia las coincidencias de esa nota en un solo paso que puede deshacerse. En la papelera se permite buscar y leer, pero no reemplazar.
+
+## Conexiones y mapa
+
+Los **enlaces entrantes** del panel de detalles muestran la frase de cada nota que enlaza a la abierta, con la mención resaltada; hasta tres por nota. Pulsar una abre esa nota justo en la mención.
+
+**Ver alrededor en el mapa**, en el menú de la nota y en la paleta, muestra solo esa nota con las que enlaza y las que la enlazan. Con el botón derecho o una pulsación larga sobre otra nota del mapa, se centra en ella; **Ver el mapa completo** vuelve al espacio entero.
 
 ## Formato y deshacer
 
@@ -109,11 +124,27 @@ En la papelera, **Eliminar definitivamente** borra una nota o una selección con
 
 ## Espacios
 
-Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tareas, enlaces `[[ ]]` y papelera no se mezclan con los demás. El selector está sobre la búsqueda y en Tareas. El espacio principal no se puede eliminar; al eliminar otro se elige entre pasar su contenido al principal o llevar las notas a su papelera y borrar las tareas. **Mover a otro espacio**, en el menú de cada nota y de cada carpeta, lleva algo de un proyecto a otro. Una nota llega sin carpeta. Una carpeta llega a la raíz con sus subcarpetas y sus notas; si allí ya hay una con ese nombre, se reúnen en ella. Si un título ya existe en el destino, la nota que llega recibe un número. Las notas de esa carpeta que estén en la papelera se quedan en la papelera del espacio de origen. Los enlaces `[[ ]]` hacia lo que se ha ido dejan de resolverse, porque cada espacio enlaza solo sus notas.
+Cada espacio es un proyecto independiente: sus notas, carpetas, etiquetas, tareas, enlaces `[[ ]]` y papelera no se mezclan con los demás. El selector está sobre la búsqueda y en Tareas. El espacio principal no se puede eliminar; al eliminar otro se elige entre pasar su contenido al principal o llevar las notas a su papelera y borrar las tareas. **Mover a otro espacio**, en el menú de cada nota y de cada carpeta, lleva algo de un proyecto a otro. Al elegir el espacio se despliega su árbol de carpetas para elegir dónde dejarlo; si no eliges ninguna, va a la raíz. Una carpeta llega con sus subcarpetas y sus notas; si en el destino ya hay una con ese nombre, se reúnen en ella. Si un título ya existe en el destino, la nota que llega recibe un número, y los enlaces `[[ ]]` de las notas que viajan juntas se actualizan a ese título nuevo. Las notas de esa carpeta que estén en la papelera se quedan en la papelera del espacio de origen. Los enlaces `[[ ]]` hacia lo que se ha ido dejan de resolverse, porque cada espacio enlaza solo sus notas.
 
 El icono se cambia desde el selector de espacios y se sincroniza.
 
 En Linux y en Windows instalado, **Opciones → Almacenamiento → Carpeta de cada espacio** permite guardar las notas, los adjuntos y el historial de un espacio en su propia carpeta; las tareas, las preferencias y los nombres siguen en la bóveda. Es un ajuste de cada equipo. Al elegir una carpeta las notas se mueven a ella; al volver con los demás, su copia se conserva. Una carpeta con otra bóveda no se abre como espacio: sus archivos se apartan en una subcarpeta. Si la carpeta no está disponible, el espacio y la sincronización se bloquean hasta que vuelva.
+
+## Abrir la ubicación del archivo
+
+**Abrir ubicación del archivo**, en el menú de cada nota y en la paleta de comandos, abre en el gestor de archivos la carpeta que contiene su `.md`, con el archivo seleccionado cuando el sistema lo permite. Está en Linux, Windows y macOS. Si el gestor de archivos o el aislamiento de la aplicación no permiten seleccionarlo, se abre la carpeta. No está en la web ni en el móvil.
+
+## Importar una carpeta
+
+**Importar carpeta**, en el menú de la columna de notas y en la paleta de comandos, trae una colección de notas Markdown, por ejemplo de Obsidian. En la web se elige un ZIP con la carpeta. Antes de importar, una vista previa enseña el destino, las notas, imágenes y carpetas nuevas, las notas que ya estaban, los títulos que se cambian (repetidos, o con `[`, `]` o `|`, que rompen los enlaces), los archivos convertidos a UTF-8 y los que se omiten y por qué. Las subcarpetas se conservan, las imágenes que usan las notas pasan a ser adjuntos y los enlaces relativos `[texto](otra.md)` se convierten en `[[Otra]]`. Los archivos originales no se modifican.
+
+Si importas otra vez la misma carpeta en el mismo destino, solo entran las notas que han cambiado. Una nota que ya editaste en Notekat no se pisa: la nueva versión entra como copia. Todo entra en un solo paso: si los adjuntos no caben, no se importa nada.
+
+## Copia de seguridad
+
+**Opciones → Almacenamiento → Copia de seguridad** guarda la bóveda entera en un ZIP: notas, papelera, carpetas, espacios, tareas, proyectos, hitos, eventos, historial y adjuntos, con un manifiesto y sumas de comprobación. Las contraseñas, tokens y demás credenciales no se incluyen.
+
+**Restaurar** comprueba antes el archivo y enseña lo que contiene. Una copia dañada o de una versión más reciente se rechaza sin tocar la bóveda. Restaurar **fusiona**: añade lo que solo está en la copia y, si algo está en las dos, recupera la versión de la copia; lo que solo existe en la bóveda actual no se borra. El texto que se sustituye queda en el historial de cada nota, así que se puede volver a él. Las preferencias siguen siendo las de este dispositivo.
 
 ## Tamaño y ancho del texto
 
@@ -137,6 +168,8 @@ El botón **#** de la barra del editor, o **Opciones → Apariencia**, muestra e
 
 Abre el botón **Adjuntos** (clip) del editor y pulsa **Añadir archivos**. Puedes seleccionar varios archivos: se copian a la bóveda y se insertan en la posición del cursor. Las imágenes aparecen dentro de la nota; los demás archivos, como enlaces. No se modifica el original ni se depende de su ubicación después de importarlo.
 
+También puedes **pegar una captura** con **Ctrl/Cmd+V**: si el portapapeles no tiene texto pero sí una imagen, se guarda como adjunto con el nombre «Captura» y la fecha, y se inserta en el cursor. Si hay texto, se pega el texto como siempre, aunque la aplicación de origen haya copiado también una imagen. Pegar otra vez la misma imagen reutiliza su copia. Sin texto en el portapapeles, el menú contextual ofrece **Pegar imagen**. En el escritorio puedes **soltar archivos** sobre la nota para adjuntarlos; soltados en la columna de notas, los Markdown se siguen importando como notas nuevas.
+
 Pulsa una imagen, un enlace de archivo o una fila de la lista de adjuntos para abrirlo:
 
 - **Imágenes:** vista previa con zoom. Si el formato no se puede visualizar, puedes guardar el archivo original.
@@ -152,6 +185,8 @@ Los enlaces tienen la forma `[nombre](adjunto:identificador)`; las imágenes uti
 
 **Quitar de la nota** elimina sus referencias en el texto. Puede deshacerse con **Ctrl/Cmd+Z**. La copia binaria se conserva en la bóveda para que Deshacer, las notas duplicadas y los conflictos sigan funcionando; quitar un enlace no libera espacio en disco ni borra el archivo de otros dispositivos. Las notas en la papelera también conservan sus adjuntos.
 
+**Opciones → Almacenamiento → Adjuntos** muestra cuánto ocupan, contando una vez cada archivo aunque lo usen varias notas, y cuánto se puede recuperar. **Liberar adjuntos sin usar** enseña antes cuántos archivos y cuánto espacio son, y borra solo los que no menciona ninguna nota, tampoco de la papelera, ni ninguna versión de su historial. Se borran de este dispositivo: la copia sincronizada los conserva para los demás, y la sincronización no los vuelve a traer salvo que una nota los use de nuevo. Mientras la carpeta de algún espacio no esté disponible no se libera nada.
+
 El límite es de **100 MB por archivo** y **512 MB de adjuntos por bóveda**, incluidos los archivos conservados sin referencias. Los archivos se leen por bloques y un lote que exceda los límites se rechaza antes de insertar enlaces. Si falla el guardado, permanece el aviso de cambios pendientes y se puede reintentar.
 
 ### Almacenamiento y sincronización
@@ -164,7 +199,9 @@ Las bóvedas con adjuntos utilizan el formato 2. Los clientes anteriores rechaza
 
 ### Exportación
 
-Si una nota contiene adjuntos, la exportación crea un **ZIP** con el documento Markdown, HTML, PDF u ODS y una carpeta `adjuntos/` con los archivos originales. Markdown y HTML utilizan enlaces relativos; extrae el ZIP completo para mantenerlos. El HTML incluye las imágenes locales. Los archivos de audio, vídeo y documentos se entregan por separado, sin incrustarlos en el PDF u ODS generado.
+Si una nota contiene adjuntos, la exportación crea un **ZIP** con el documento Markdown, HTML u ODS y una carpeta `adjuntos/` con los archivos originales. El menú **Exportar a…** dice de antemano qué saldrá, por ejemplo «HTML (ZIP con adjuntos)» o «PDF». Markdown y HTML utilizan enlaces relativos; extrae el ZIP completo para mantenerlos. El HTML incluye las imágenes locales y convierte los `[[enlaces]]` entre notas del mismo archivo en enlaces que llevan a ellas.
+
+El **PDF** incrusta las imágenes PNG y JPEG y conserva negrita, cursiva, código, enlaces (los `[[ ]]` llevan a la nota dentro del mismo PDF), listas anidadas, casillas, citas y tablas; los títulos sirven de marcadores. Si todos los adjuntos van dentro como imagen, sale un PDF solo. Si hay alguno que no se puede imprimir (audio, vídeo, otro PDF…), aparece por su nombre y sale un ZIP con el PDF y los originales. Cancelar o fallar una exportación conserva la selección.
 
 Solo se incluyen los archivos referenciados por las notas seleccionadas. La importación de notas Markdown sigue siendo de texto: un ZIP exportado no se importa automáticamente como bóveda. Para trasladar las notas con sus adjuntos entre instalaciones de Notekat, utiliza la sincronización.
 

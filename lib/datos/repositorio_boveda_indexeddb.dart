@@ -1,0 +1,396 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:idb_shim/idb.dart';
+import 'package:uuid/uuid.dart';
+
+import '../dominio/adjunto.dart';
+import '../dominio/boveda.dart';
+import '../dominio/nota.dart';
+import '../dominio/version_nota.dart';
+import '../idiomas/gestor_idiomas.dart';
+import 'control_escritura.dart';
+import 'repositorio_boveda.dart';
+
+const _almacenes = ['workspace', 'attachments', 'history'];
+
+/// Sube con cada escritura: quien no tiene la última no puede escribir.
+const _claveRevision = 'revision';
+
+/// Notas que una pestaña sin permiso no pudo guardar, por identificador de la
+/// copia. Se suman al cargar y salen al guardarse dentro de la bóveda.
+const _claveApartadas = 'conflicts';
+
+Future<Database> abrirBaseDatosBoveda(
+  IdbFactory fabrica, {
+  String nombre = 'notekat',
+}) => fabrica.open(
+  nombre,
+  version: 3,
+  onUpgradeNeeded: (event) {
+    if (event.oldVersion < 1) event.database.createObjectStore('workspace');
+    if (event.oldVersion < 2) event.database.createObjectStore('attachments');
+    if (event.oldVersion < 3) event.database.createObjectStore('history');
+  },
+);
+
+/// La bóveda en IndexedDB. Varias pestañas comparten la base: cada escritura
+/// comprueba, dentro de su transacción, que nadie ha escrito desde que esta
+/// pestaña leyó; si no, no toca la bóveda, aparta lo suyo y queda en solo
+/// lectura.
+class RepositorioBovedaWeb extends ChangeNotifier
+    implements RepositorioBoveda, ControlEscritura {
+  RepositorioBovedaWeb(this.baseDatos, {CanalPestanas? canal})
+    : _canal = canal {
+    _suscripcion = canal?.avisos.listen((_) => unawaited(comprobar()));
+  }
+
+  final Database baseDatos;
+  final CanalPestanas? _canal;
+  StreamSubscription<void>? _suscripcion;
+  final Set<String> _adjuntosGuardados = {};
+  final Map<String, List<VersionNota>> _historialGuardado = {};
+
+  /// Notas tal como se leyeron o guardaron por última vez: lo distinto es lo
+  /// que esta pestaña ha cambiado.
+  Map<String, Nota> _notasGuardadas = {};
+
+  /// Identificador de la copia de cada nota apartada, para no repetirla.
+  final Map<String, String> _idsCopias = {};
+  int _revisionCargada = 0;
+  bool _soloLectura = false;
+
+  /// Las operaciones van de una en una: una comprobación no debe ver la
+  /// revisión que acaba de escribir esta misma pestaña antes de anotarla.
+  Future<void> _cola = Future.value();
+
+  @override
+  String get location => 'IndexedDB · almacenamiento de este navegador';
+
+  @override
+  bool get soloLectura => _soloLectura;
+
+  Future<T> _enCola<T>(Future<T> Function() operacion) {
+    final resultado = _cola.then((_) => operacion());
+    _cola = resultado.then((_) {}, onError: (_) {});
+    return resultado;
+  }
+
+  @override
+  Future<Boveda?> cargar() => _enCola(_cargar);
+
+  Future<Boveda?> _cargar() async {
+    final transaccion = baseDatos.transactionList(_almacenes, idbModeReadOnly);
+    final espacio = transaccion.objectStore('workspace');
+    final revision = _comoRevision(await espacio.getObject(_claveRevision));
+    final fuente = await espacio.getObject('vault');
+    final apartadas = _comoMapa(await espacio.getObject(_claveApartadas));
+    if (fuente == null && apartadas.isEmpty) {
+      await transaccion.completed;
+      _alCargar(revision, null);
+      return null;
+    }
+    final json = fuente == null
+        ? <String, dynamic>{'version': 1}
+        : Map<String, dynamic>.from(jsonDecode(fuente as String) as Map);
+    _sumarApartadas(json, apartadas);
+    final adjuntos = <Adjunto>[];
+    final ignorados = <String>[];
+    for (final valor in json['attachments'] as List? ?? []) {
+      final metadatos = Map<String, dynamic>.from(valor as Map);
+      final bytes = await transaccion
+          .objectStore('attachments')
+          .getObject(metadatos['id']);
+      // Sin sus datos, la nota lo enseña como no disponible.
+      if (bytes is! List<int>) {
+        ignorados.add('attachments/${metadatos['id']}');
+        continue;
+      }
+      adjuntos.add(
+        Adjunto.desdeJson(metadatos, bytes: Uint8List.fromList(bytes)),
+      );
+    }
+    final historial = <String, List<VersionNota>>{};
+    for (final valor in json['notes'] as List? ?? []) {
+      final id = (valor as Map)['id'] as String;
+      final versiones = await transaccion.objectStore('history').getObject(id);
+      if (versiones is! String) continue;
+      try {
+        historial[id] = VersionNota.lista(jsonDecode(versiones) as List);
+      } catch (_) {
+        continue; // Un historial ilegible no debe impedir abrir las notas.
+      }
+    }
+    await transaccion.completed;
+    final boveda = Boveda.desdeJson(
+      json,
+      adjuntosCargados: adjuntos,
+      historialCargado: historial,
+      archivosIgnorados: ignorados,
+    );
+    _historialGuardado
+      ..clear()
+      ..addAll(historial);
+    _adjuntosGuardados
+      ..clear()
+      ..addAll(adjuntos.map((a) => a.id));
+    _alCargar(revision, boveda);
+    return boveda;
+  }
+
+  /// Lo leído es lo último: esta pestaña vuelve a poder escribir.
+  void _alCargar(int revision, Boveda? boveda) {
+    _revisionCargada = revision;
+    _notasGuardadas = {for (final nota in boveda?.notas ?? []) nota.id: nota};
+    if (!_soloLectura) return;
+    _soloLectura = false;
+    notifyListeners();
+  }
+
+  /// Añade a la bóveda leída las notas apartadas que aún no están en ella.
+  static void _sumarApartadas(
+    Map<String, dynamic> json,
+    Map<String, dynamic> apartadas,
+  ) {
+    if (apartadas.isEmpty) return;
+    final notas = [...json['notes'] as List? ?? []];
+    final metadatos = [...json['attachments'] as List? ?? []];
+    final ids = {for (final nota in notas) (nota as Map)['id']};
+    final idsAdjuntos = {for (final a in metadatos) (a as Map)['id']};
+    for (final entrada in apartadas.values) {
+      if (entrada is! Map || entrada['note'] is! Map) continue;
+      final nota = entrada['note'] as Map;
+      if (!ids.add(nota['id'])) continue;
+      notas.add(nota);
+      for (final adjunto in entrada['attachments'] as List? ?? []) {
+        if (idsAdjuntos.add((adjunto as Map)['id'])) metadatos.add(adjunto);
+      }
+    }
+    json['notes'] = notas;
+    if (metadatos.isNotEmpty) json['attachments'] = metadatos;
+  }
+
+  @override
+  Future<void> guardar(Boveda boveda) => _enCola(() => _guardar(boveda));
+
+  Future<void> _guardar(Boveda boveda) async {
+    final transaccion = baseDatos.transactionList(_almacenes, idbModeReadWrite);
+    // Atender también el error de la transacción cuando se agota la cuota.
+    final completada = transaccion.completed..ignore();
+    final espacio = transaccion.objectStore('workspace');
+    // La comprobación va dentro de la transacción: nadie escribe entre medias.
+    final vigente = _comoRevision(await espacio.getObject(_claveRevision));
+    if (vigente != _revisionCargada) {
+      final apartados = await _apartar(transaccion, boveda);
+      await completada;
+      _adjuntosGuardados.addAll(apartados);
+      _perderControl();
+      throw const ControlPerdido();
+    }
+    final apartadas = _comoMapa(await espacio.getObject(_claveApartadas));
+    final nuevos = boveda.adjuntos
+        .where((a) => !_adjuntosGuardados.contains(a.id))
+        .toList();
+    // Los que ya no están en la bóveda, como los liberados en Almacenamiento,
+    // se borran en la misma transacción que deja de mencionarlos. Los de una
+    // copia apartada esperan a que la copia entre en la bóveda.
+    final sobrantes = _adjuntosGuardados.difference({
+      for (final adjunto in boveda.adjuntos) adjunto.id,
+      for (final copia in apartadas.values)
+        if (copia is Map)
+          for (final adjunto in copia['attachments'] as List? ?? [])
+            if (adjunto is Map) adjunto['id'],
+    });
+    final escrituras = <Future<dynamic>>[completada];
+    for (final adjunto in nuevos) {
+      escrituras.add(
+        transaccion.objectStore('attachments').put(adjunto.bytes, adjunto.id),
+      );
+    }
+    for (final id in sobrantes) {
+      escrituras.add(transaccion.objectStore('attachments').delete(id));
+    }
+    final historial = boveda.historial.entries
+        .where((e) => !identical(_historialGuardado[e.key], e.value))
+        .toList();
+    for (final entrada in historial) {
+      escrituras.add(
+        transaccion
+            .objectStore('history')
+            .put(
+              jsonEncode(entrada.value.map((v) => v.aJson()).toList()),
+              entrada.key,
+            ),
+      );
+    }
+    final purgadas = boveda.purgadas.keys
+        .where(_historialGuardado.containsKey)
+        .toList();
+    for (final id in purgadas) {
+      escrituras.add(transaccion.objectStore('history').delete(id));
+    }
+    escrituras.add(
+      espacio.put(
+        jsonEncode(
+          boveda.aJson(incluirDatosAdjuntos: false, incluirHistorial: false),
+        ),
+        'vault',
+      ),
+    );
+    escrituras.add(espacio.put(vigente + 1, _claveRevision));
+    // Las apartadas que ya van en la bóveda, o que se han borrado, sobran.
+    final ids = {for (final nota in boveda.notas) nota.id};
+    final cantidad = apartadas.length;
+    apartadas.removeWhere(
+      (id, _) => ids.contains(id) || boveda.purgadas.containsKey(id),
+    );
+    if (apartadas.length != cantidad) {
+      escrituras.add(
+        apartadas.isEmpty
+            ? espacio.delete(_claveApartadas)
+            : espacio.put(jsonEncode(apartadas), _claveApartadas),
+      );
+    }
+    await Future.wait(escrituras);
+    _revisionCargada = vigente + 1;
+    _notasGuardadas = {for (final nota in boveda.notas) nota.id: nota};
+    _adjuntosGuardados
+      ..addAll(nuevos.map((a) => a.id))
+      ..removeAll(sobrantes);
+    _historialGuardado
+      ..addEntries(historial)
+      ..removeWhere((id, _) => purgadas.contains(id));
+    _canal?.avisar();
+  }
+
+  /// Guarda aparte las notas que esta pestaña ha cambiado y que no están así
+  /// en la bóveda vigente. Una nota que solo existe aquí conserva su
+  /// identificador; si otra pestaña también la tiene, va como copia. Devuelve
+  /// los adjuntos que ha escrito.
+  Future<List<String>> _apartar(Transaction transaccion, Boveda boveda) async {
+    final cambiadas = boveda.notas.where((nota) {
+      if (nota.eliminada) return false;
+      final previa = _notasGuardadas[nota.id];
+      return previa == null ||
+          previa.titulo != nota.titulo ||
+          previa.contenido != nota.contenido;
+    }).toList();
+    if (cambiadas.isEmpty) return const [];
+    final espacio = transaccion.objectStore('workspace');
+    final fuente = await espacio.getObject('vault');
+    final vigente = fuente is String
+        ? Map<String, dynamic>.from(jsonDecode(fuente) as Map)
+        : const <String, dynamic>{};
+    final vigentes = {
+      for (final nota in vigente['notes'] as List? ?? [])
+        (nota as Map)['id']: nota,
+    };
+    final purgadas = vigente['purged'] as Map? ?? const {};
+    final apartadas = _comoMapa(await espacio.getObject(_claveApartadas));
+    final adjuntos = {for (final a in boveda.adjuntos) a.id: a};
+    final escritos = <String>{};
+    final escrituras = <Future<dynamic>>[];
+    var cambios = false;
+    for (final nota in cambiadas) {
+      final otra = vigentes[nota.id];
+      if (otra != null &&
+          otra['title'] == nota.titulo &&
+          otra['content'] == nota.contenido) {
+        continue;
+      }
+      final propia = otra == null && !purgadas.containsKey(nota.id);
+      final copia = propia
+          ? nota
+          : Nota(
+              id: _idsCopias.putIfAbsent(nota.id, () => const Uuid().v4()),
+              titulo: t('{titulo} (copia de otra pestaña)', {
+                'titulo': nota.titulo,
+              }),
+              contenido: nota.contenido,
+              creadaEl: nota.creadaEl,
+              modificadaEl: nota.modificadaEl,
+              carpeta: nota.carpeta,
+              favorita: nota.favorita,
+              espacio: nota.espacio,
+            );
+      final suyos = [for (final id in copia.idsAdjuntos) ?adjuntos[id]];
+      for (final adjunto in suyos) {
+        if (_adjuntosGuardados.contains(adjunto.id) ||
+            !escritos.add(adjunto.id)) {
+          continue;
+        }
+        escrituras.add(
+          transaccion.objectStore('attachments').put(adjunto.bytes, adjunto.id),
+        );
+      }
+      final entrada = {
+        'note': copia.aJson(),
+        if (suyos.isNotEmpty)
+          'attachments': [
+            for (final adjunto in suyos) adjunto.aJson(incluirDatos: false),
+          ],
+      };
+      if (jsonEncode(apartadas[copia.id]) == jsonEncode(entrada)) continue;
+      apartadas[copia.id] = entrada;
+      cambios = true;
+    }
+    if (cambios) {
+      escrituras.add(espacio.put(jsonEncode(apartadas), _claveApartadas));
+    }
+    await Future.wait(escrituras);
+    return escritos.toList();
+  }
+
+  @override
+  Future<void> comprobar() => _enCola(() async {
+    if (_soloLectura) return;
+    final transaccion = baseDatos.transaction('workspace', idbModeReadOnly);
+    final vigente = _comoRevision(
+      await transaccion.objectStore('workspace').getObject(_claveRevision),
+    );
+    await transaccion.completed;
+    if (vigente != _revisionCargada) _perderControl();
+  });
+
+  @override
+  Future<void> tomarControl([Boveda? pendiente]) => _enCola(() async {
+    final transaccion = baseDatos.transactionList(_almacenes, idbModeReadWrite);
+    final completada = transaccion.completed..ignore();
+    final espacio = transaccion.objectStore('workspace');
+    final apartados = pendiente == null
+        ? const <String>[]
+        : await _apartar(transaccion, pendiente);
+    final vigente = _comoRevision(await espacio.getObject(_claveRevision));
+    await espacio.put(vigente + 1, _claveRevision);
+    await completada;
+    _adjuntosGuardados.addAll(apartados);
+    // Sin cargar de nuevo no se escribe: lo que hay en memoria es anterior.
+    _perderControl();
+    _canal?.avisar();
+  });
+
+  void _perderControl() {
+    if (_soloLectura) return;
+    _soloLectura = true;
+    notifyListeners();
+  }
+
+  static int _comoRevision(Object? valor) => valor is int ? valor : 0;
+
+  static Map<String, dynamic> _comoMapa(Object? valor) {
+    if (valor is! String) return {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(valor) as Map);
+    } catch (_) {
+      return {}; // Unas copias ilegibles no deben impedir abrir las notas.
+    }
+  }
+
+  @override
+  Future<void> cerrar() async {
+    await _suscripcion?.cancel();
+    _canal?.cerrar();
+    baseDatos.close();
+  }
+}

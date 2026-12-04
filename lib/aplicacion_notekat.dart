@@ -13,6 +13,7 @@ import 'datos/ubicacion_boveda.dart';
 import 'interfaz/tema_aplicacion.dart';
 import 'interfaz/pantalla_espacio.dart';
 import 'interfaz/ventana_escritorio.dart';
+import 'interfaz/componentes/aviso_solo_lectura.dart';
 import 'interfaz/componentes/controles_ventana.dart';
 import 'idiomas/gestor_idiomas.dart';
 
@@ -62,13 +63,7 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
     final controller = ControladorBoveda(repositorio);
     await controller.inicializar();
     if (controller.cargada) {
-      for (final codigo in GestorIdiomas.disponibles.keys) {
-        final fuente = controller.preferencias['idioma_xml_$codigo'];
-        if (fuente is String) {
-          final gestor = GestorIdiomas.instancia;
-          gestor.aplicar(codigo, gestor.completarCatalogo(codigo, fuente));
-        }
-      }
+      GestorIdiomas.instancia.usarPersonales(controller.preferencias);
       final idioma = controller.preferencias['idioma'] as String? ?? 'es';
       GestorIdiomas.instancia.actual =
           GestorIdiomas.disponibles.containsKey(idioma) ? idioma : 'es';
@@ -192,35 +187,40 @@ class AplicacionNotekat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
-    builder: (context, _) => MaterialApp(
-      title: 'Notekat',
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => BordeVentana(child: child!),
-      locale: Locale(GestorIdiomas.instancia.actual),
-      supportedLocales: GestorIdiomas.disponibles.keys.map(Locale.new).toList(),
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: TemaAplicacion.build(
-        Brightness.light,
-        tema:
-            controller.preferencias['tema'] as String? ??
-            TemaAplicacion.predeterminado,
-      ),
-      darkTheme: TemaAplicacion.build(
-        Brightness.dark,
-        tema:
-            controller.preferencias['tema'] as String? ??
-            TemaAplicacion.predeterminado,
-      ),
-      themeMode: switch (controller.preferencias['apariencia']) {
-        'sistema' => ThemeMode.system,
-        'claro' => ThemeMode.light,
-        'oscuro' => ThemeMode.dark,
-        _ => controller.modoOscuro ? ThemeMode.dark : ThemeMode.light,
-      },
-      home: PantallaEspacio(
-        controller: controller,
-        ubicacion: ubicacion,
-        alAbrirBoveda: alAbrirBoveda,
+    builder: (context, _) => AmbitoControlEscritura(
+      controlador: controller,
+      child: MaterialApp(
+        title: 'Notekat',
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => BordeVentana(child: child!),
+        locale: Locale(GestorIdiomas.instancia.actual),
+        supportedLocales: GestorIdiomas.disponibles.keys
+            .map(Locale.new)
+            .toList(),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: TemaAplicacion.build(
+          Brightness.light,
+          tema:
+              controller.preferencias['tema'] as String? ??
+              TemaAplicacion.predeterminado,
+        ),
+        darkTheme: TemaAplicacion.build(
+          Brightness.dark,
+          tema:
+              controller.preferencias['tema'] as String? ??
+              TemaAplicacion.predeterminado,
+        ),
+        themeMode: switch (controller.preferencias['apariencia']) {
+          'sistema' => ThemeMode.system,
+          'claro' => ThemeMode.light,
+          'oscuro' => ThemeMode.dark,
+          _ => controller.modoOscuro ? ThemeMode.dark : ThemeMode.light,
+        },
+        home: PantallaEspacio(
+          controller: controller,
+          ubicacion: ubicacion,
+          alAbrirBoveda: alAbrirBoveda,
+        ),
       ),
     ),
   );

@@ -28,7 +28,11 @@ El acceso recordado se guarda en el almacén seguro del sistema (Secret Service 
 2. Abre **Opciones → Sincronización → WebDAV** e introduce la URL de esa carpeta, el usuario y una contraseña de aplicación.
 3. Pulsa **Sincronizar ahora** en cada dispositivo. Después se sincroniza sola.
 
-Notekat lee y escribe `notekat-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña se guarda solo en el [almacén seguro](#sincronización-automática), si lo permites; la URL y el usuario se guardan localmente. Usa HTTPS cuando envíes credenciales.
+Notekat lee y escribe `notekat-boveda.json`. No modifica archivos ajenos de la carpeta. La contraseña se guarda solo en el [almacén seguro](#sincronización-automática), si lo permites; la URL y el usuario se guardan localmente.
+
+Con usuario y contraseña, Notekat exige **HTTPS** y no envía nada a una dirección `http://`. Para un NAS de tu red local puedes activar **Permitir HTTP sin cifrar para este servidor**: la contraseña viajará en claro, así que úsalo solo en una red de confianza. El permiso vale para esa dirección; si la cambias, hay que darlo otra vez. El propio equipo (`localhost`) no lo necesita.
+
+**Probar conexión** comprueba la carpeta sin escribir nada y dice si ya contiene una copia de Notekat. Los fallos se explican por separado: usuario o contraseña rechazados (en Nextcloud, usa una contraseña de aplicación), falta de permiso, carpeta inexistente, una dirección que no es WebDAV o un servidor sin ETag fuerte. Ninguno de esos mensajes muestra la dirección ni las credenciales.
 
 El documento incluye notas, tareas, proyectos, hitos, carpetas, espacios y adjuntos, incluidas las copias conservadas para Deshacer y las notas de la papelera. Los binarios se transmiten en base64; los vídeos grandes aumentan el tamaño y el tiempo de cada sincronización. Las bóvedas con adjuntos requieren una versión actualizada de Notekat en ambos dispositivos. [Detalles de almacenamiento y límites](editor.md#adjuntos).
 
@@ -40,7 +44,7 @@ Desde web, el servidor debe permitir CORS desde el origen de Notekat: métodos G
 
 Disponible en Linux, Windows, macOS, Android, iOS y web si la compilación incluye credenciales. En **Opciones → Sincronización → Google Drive**, **Sincronizar ahora** abre Google para elegir la cuenta. El permiso (`drive.appdata`) solo alcanza la carpeta privada de Notekat: no aparece entre tus archivos y Notekat no puede ver los demás. Si eliminas los datos ocultos de la aplicación desde los ajustes de Drive, se borra esa copia.
 
-En escritorio el permiso se recuerda en el [almacén seguro](#sincronización-automática); en Android e iOS lo gestiona el sistema, y en web se pide de nuevo al recargar la página. El correo de la cuenta se guarda en las preferencias locales.
+En escritorio el permiso se recuerda en el [almacén seguro](#sincronización-automática); en Android e iOS lo gestiona el sistema, y en web se pide de nuevo al recargar la página. El correo de la cuenta se guarda en las preferencias locales. Mientras se espera el permiso en el navegador, **Cancelar** corta la espera. **Desconectar** olvida el acceso en el dispositivo aunque no haya red; si no se puede retirar también en Google, Notekat lo avisa para hacerlo en myaccount.google.com/permissions.
 
 Cada sincronización crea un archivo con un identificador reservado por la versión anterior. Si dos dispositivos escriben a la vez, Drive acepta uno y el otro recibe un error recuperable; vuelve a sincronizar. Se conserva también la versión inmediatamente anterior.
 
@@ -79,9 +83,11 @@ En Linux, Windows o macOS, monta el recurso SMB/NFS mediante el sistema operativ
 
 ## Conflictos
 
-Cada dispositivo conserva la huella de la última versión compartida. Si solo cambia una copia se propaga el cambio. Si cambian ambas se conservan la nota local y una copia remota con un identificador de conflicto. Puedes compararlas, reunir el contenido y mover la copia sobrante a la papelera. La primera conexión a un destino con versiones distintas también conserva ambas copias.
+Cada dispositivo conserva la huella de la última versión compartida. Si solo cambia una copia se propaga el cambio. Si cambian ambas se conservan la nota local y una copia remota con un identificador de conflicto. Si las dos versiones tienen el mismo texto no se crea ninguna copia.
 
-Mover una nota a la papelera se propaga como estado recuperable. Eliminarla definitivamente también se propaga: el documento conserva su identificador y la fecha de su última versión para que no reaparezca. Si otro dispositivo la había modificado sin sincronizar, prevalece esa versión. Los adjuntos no se eliminan.
+El aviso de la sincronización y el pie de la columna ofrecen **Revisar conflictos**. Para cada pareja se ven las dos versiones y sus diferencias, y se elige **Conservar la local**, **Conservar la remota**, **Conservar ambas** o **Combinar**: un editor que parte de una de ellas o de una mezcla con marcas. La versión descartada queda en el historial de la nota, y cancelar deja las dos copias como estaban. La primera conexión a un destino con versiones distintas también conserva ambas copias.
+
+Mover una nota a la papelera se propaga como estado recuperable. Eliminarla definitivamente también se propaga: el documento conserva su identificador y la fecha de su última versión para que no reaparezca. Si otro dispositivo la había modificado sin sincronizar, prevalece esa versión. Los adjuntos no se eliminan. Los que liberas en **Opciones → Almacenamiento** se borran solo de ese dispositivo: el documento remoto los conserva y no se vuelven a descargar mientras ninguna nota los mencione.
 
 Los espacios siguen las mismas reglas que las carpetas. Cuando existe más de uno, la bóveda usa el formato 3, que las versiones hasta la 0.2.4 rechazan: actualiza Notekat en todos los dispositivos antes de crear espacios. Si otro dispositivo elimina un espacio, las tareas que otro le hubiera añadido pasan al principal.
 

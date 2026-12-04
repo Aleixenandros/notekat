@@ -114,15 +114,16 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
   }
 
   /// Las coincidencias en el título preceden a las del contenido.
+  /// Con o sin tildes: «guia» encuentra «Guía».
   List<Nota> _buscar() {
-    final consulta = _busqueda.trim().toLowerCase();
+    final consulta = Autocompletado.clave(_busqueda.trim());
     if (consulta.isEmpty) return widget.notas.take(_maximo).toList();
     final porTitulo = <Nota>[];
     final porContenido = <Nota>[];
     for (final nota in widget.notas) {
-      if (nota.titulo.toLowerCase().contains(consulta)) {
+      if (Autocompletado.clave(nota.titulo).contains(consulta)) {
         porTitulo.add(nota);
-      } else if (nota.contenido.toLowerCase().contains(consulta)) {
+      } else if (Autocompletado.clave(nota.contenido).contains(consulta)) {
         porContenido.add(nota);
       }
     }
@@ -130,12 +131,14 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
   }
 
   String? _fragmento(Nota nota) {
-    final consulta = _busqueda.trim().toLowerCase();
-    if (consulta.isEmpty || nota.titulo.toLowerCase().contains(consulta)) {
+    final consulta = Autocompletado.clave(_busqueda.trim());
+    if (consulta.isEmpty ||
+        Autocompletado.clave(nota.titulo).contains(consulta)) {
       return null;
     }
     final texto = nota.contenido.replaceAll(RegExp(r'\s+'), ' ');
-    final posicion = texto.toLowerCase().indexOf(consulta);
+    // La clave tiene la misma longitud: el fragmento sale del original.
+    final posicion = Autocompletado.clave(texto).indexOf(consulta);
     if (posicion < 0) return null;
     final inicio = math.max(0, posicion - 28);
     final fin = math.min(texto.length, posicion + consulta.length + 80);

@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'almacen_secreto.dart';
@@ -31,7 +32,7 @@ CuentaGoogle crearCuentaEscritorio(
 /// código a un servidor efímero en 127.0.0.1, protegido con PKCE y `state`.
 /// El permiso se conserva, si se pide, en el almacén seguro del sistema; el token
 /// de acceso solo vive en memoria.
-class CuentaGoogleEscritorio implements CuentaGoogle {
+class CuentaGoogleEscritorio implements CuentaGoogle, CuentaGoogleCancelable {
   CuentaGoogleEscritorio({
     required this.idCliente,
     this.secreto = '',
@@ -74,6 +75,18 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
   final Dio _cliente;
   final Future<bool> Function(Uri) _abrir;
   final _azar = Random.secure();
+  final _esperando = ValueNotifier(false);
+  void Function()? _cancelar;
+
+  /// Tiempo máximo para retirar el permiso al desconectar; lo local ya se ha
+  /// olvidado antes.
+  static const limiteRevocacion = Duration(seconds: 10);
+
+  @override
+  ValueListenable<bool> get esperandoPermiso => _esperando;
+
+  @override
+  void cancelarPermiso() => _cancelar?.call();
   String? _acceso;
   String? _renovacion;
   DateTime _caducidad = DateTime.fromMillisecondsSinceEpoch(0);
@@ -174,6 +187,12 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
           'access_type': 'offline',
         },
       );
+      _cancelar = () {
+        if (!respuesta.isCompleted) {
+          respuesta.completeError(const PermisoGoogleCancelado());
+        }
+      };
+      _esperando.value = true;
       if (!await _abrir(direccion)) {
         throw StateError('No se pudo abrir el navegador para conectar Google.');
       }
@@ -183,6 +202,8 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
       } on TimeoutException {
         throw StateError('No se ha completado el permiso de Google a tiempo.');
       }
+      _cancelar = null;
+      _esperando.value = false;
       if (parametros['state'] != estado) {
         throw StateError('Respuesta de Google no válida. Vuelve a intentarlo.');
       }
@@ -201,6 +222,8 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
         'redirect_uri': retorno,
       });
     } finally {
+      _cancelar = null;
+      _esperando.value = false;
       await servidor.close(force: true);
     }
   }
@@ -231,22 +254,39 @@ class CuentaGoogleEscritorio implements CuentaGoogle {
 
   @override
   Future<void> desconectar() async {
-    final token = _renovacion ?? await almacen?.leer(claveAlmacen) ?? _acceso;
+    cancelarPermiso();
+    String? guardado;
+    try {
+      guardado = await almacen?.leer(claveAlmacen);
+    } catch (_) {
+      // Lo guardado se borra igualmente a continuación.
+    }
+    final token = _renovacion ?? guardado ?? _acceso;
     _acceso = null;
     _renovacion = null;
     await almacen?.guardar(claveAlmacen, null);
     if (token == null || !revocar) return;
+    // El acceso local ya está retirado; sin red solo queda pendiente la
+    // revocación en Google, que el usuario puede hacer desde su cuenta.
+    final int? estado;
     try {
-      await _cliente.post<void>(
-        revocacion,
-        data: {'token': token},
-        options: Options(
-          contentType: Headers.formUrlEncodedContentType,
-          validateStatus: (_) => true,
-        ),
-      );
-    } on DioException {
-      // Aunque no haya red, el acceso local ya queda retirado.
+      final respuesta = await _cliente
+          .post<void>(
+            revocacion,
+            data: {'token': token},
+            options: Options(
+              contentType: Headers.formUrlEncodedContentType,
+              validateStatus: (_) => true,
+            ),
+          )
+          .timeout(limiteRevocacion);
+      estado = respuesta.statusCode;
+    } catch (_) {
+      throw const RevocacionGooglePendiente();
+    }
+    // 400: el token ya no era válido, así que no queda nada que retirar.
+    if (estado != 200 && estado != 400) {
+      throw const RevocacionGooglePendiente();
     }
   }
 }

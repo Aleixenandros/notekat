@@ -23,10 +23,15 @@ class Boveda {
     this.espacios = const [],
     this.purgadas = const {},
     this.espaciosNoDisponibles = const {},
+    this.archivosIgnorados = const [],
   });
 
   /// Espacios guardados en una carpeta que ahora no se puede leer.
   final Set<String> espaciosNoDisponibles;
+
+  /// Rutas de las notas y adjuntos que no se pudieron leer al abrir. Se
+  /// quedan en el disco sin tocar; no se guardan ni se sincronizan.
+  final List<String> archivosIgnorados;
 
   final List<Nota> notas;
 
@@ -104,6 +109,7 @@ class Boveda {
     Map<String, dynamic> json, {
     List<Adjunto>? adjuntosCargados,
     Map<String, List<VersionNota>>? historialCargado,
+    List<String> archivosIgnorados = const [],
   }) {
     if (!const [1, 2, 3].contains(json['version'])) {
       throw const FormatException('Versión de bóveda no compatible.');
@@ -196,6 +202,7 @@ class Boveda {
       preferencias: Map<String, dynamic>.from(
         json['preferencias'] as Map? ?? {},
       ),
+      archivosIgnorados: archivosIgnorados,
     );
   }
 }
