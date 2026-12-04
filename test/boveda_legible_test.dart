@@ -244,19 +244,20 @@ void main() {
       final original = archivoNota(carpeta.path, 'n')!;
       // Quedó escrita en el sitio nuevo sin borrar el anterior.
       original.copySync('${carpeta.path}/notes/n.md');
-      // Y alguien copió otra a mano y la cambió.
-      File('${carpeta.path}/notes/Principal/Copia.md').writeAsStringSync(
+      // Y alguien copió otra a mano y la cambió. Su ruta va delante, con la
+      // misma fecha: gana igualmente la que tiene una copia idéntica.
+      File('${carpeta.path}/notes/Principal/A copia.md').writeAsStringSync(
         original.readAsStringSync().replaceFirst('\nX', '\nOtro texto'),
       );
 
       final otro = RepositorioBovedaNativo(carpeta);
       final cargada = (await otro.cargar())!;
       expect(cargada.notas, hasLength(1));
-      expect(cargada.archivosIgnorados.single, endsWith('Copia.md'));
+      expect(cargada.archivosIgnorados.single, endsWith('A copia.md'));
       await otro.guardar(cargada);
       expect(File('${carpeta.path}/notes/n.md').existsSync(), isFalse);
       expect(
-        File('${carpeta.path}/notes/Principal/Copia.md').existsSync(),
+        File('${carpeta.path}/notes/Principal/A copia.md').existsSync(),
         isTrue,
       );
     },

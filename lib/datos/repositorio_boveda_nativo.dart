@@ -152,6 +152,8 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     _sobrantes.clear();
     _carpetasConocidas.clear();
     final leidas = <String, Nota>{};
+    final candidatas =
+        <String, List<({String ruta, String fuente, Nota nota})>>{};
     if (await carpetaNotas.exists()) {
       await for (final entry in carpetaNotas.list(
         recursive: true,
@@ -176,32 +178,38 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
           _ignorados.add(ruta);
           continue;
         }
-        final previa = leidas[nota.id];
-        if (previa != null) {
-          // Un traslado interrumpido deja la nota en dos sitios: vale la más
-          // reciente. Una copia distinta (hecha a mano, por ejemplo) se
-          // avisa y no se toca.
-          final masNueva = nota.modificadaEl.isAfter(previa.modificadaEl);
-          final descartada = masNueva ? _rutas[nota.id]! : ruta;
-          final textoDescartado = masNueva
-              ? _archivosGuardados[nota.id]!
-              : fuente;
-          if (masNueva) {
-            leidas[nota.id] = nota;
-            _rutas[nota.id] = ruta;
-            _archivosGuardados[nota.id] = fuente;
-          }
-          if (textoDescartado == _archivosGuardados[nota.id] ||
-              _soloCambiaLaFecha(textoDescartado, leidas[nota.id]!)) {
-            _sobrantes.add(descartada);
-          } else {
-            _ignorados.add(descartada);
-          }
-          continue;
+        (candidatas[nota.id] ??= []).add((
+          ruta: ruta,
+          fuente: fuente,
+          nota: nota,
+        ));
+      }
+    }
+    // Un traslado interrumpido deja la nota en dos sitios: vale la más
+    // reciente y, si empatan, la que tiene una copia idéntica (la del
+    // traslado) antes que una retocada; después, la ruta. Así no depende del
+    // orden en que el sistema lista los archivos. Una copia distinta (hecha a
+    // mano, por ejemplo) se avisa y no se toca.
+    for (final MapEntry(key: id, value: lista) in candidatas.entries) {
+      int copias(({String ruta, String fuente, Nota nota}) candidata) =>
+          lista.where((otra) => otra.fuente == candidata.fuente).length;
+      lista.sort((a, b) {
+        final fecha = b.nota.modificadaEl.compareTo(a.nota.modificadaEl);
+        if (fecha != 0) return fecha;
+        final iguales = copias(b).compareTo(copias(a));
+        return iguales != 0 ? iguales : a.ruta.compareTo(b.ruta);
+      });
+      final elegida = lista.first;
+      leidas[id] = elegida.nota;
+      _rutas[id] = elegida.ruta;
+      _archivosGuardados[id] = elegida.fuente;
+      for (final otra in lista.skip(1)) {
+        if (otra.fuente == elegida.fuente ||
+            _soloCambiaLaFecha(otra.fuente, elegida.nota)) {
+          _sobrantes.add(otra.ruta);
+        } else {
+          _ignorados.add(otra.ruta);
         }
-        leidas[nota.id] = nota;
-        _rutas[nota.id] = ruta;
-        _archivosGuardados[nota.id] = fuente;
       }
     }
     // Quedó a medias el borrado: se completa al guardar.

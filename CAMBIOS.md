@@ -1,6 +1,6 @@
 # Historial de cambios
 
-## [0.9.1] — 2026-12-04
+## [0.9.1] — 2026-12-05
 
 ### Pestañas
 - Los grupos, las pestañas fijadas, la fila vertical y el módulo **Pestañas** pasan a ser el plugin **Pestañas avanzadas** (**Opciones → Plugins**). Sin él, la fila es la sencilla. Al desactivarlo no se pierde la organización: vuelve al activarlo. Quien ya usaba grupos, fijadas o la fila vertical lo encuentra activado.
@@ -20,7 +20,8 @@
 - Tras ordenarla, una versión anterior de Notekat avisa de que no puede abrir la bóveda en lugar de mostrarla vacía. Conviene hacer antes una **Copia de seguridad completa**.
 
 ### Rendimiento
-- Escribir ya no reconstruye la pantalla entera: solo el editor sigue cada pulsación, y la lista de notas y los detalles se ponen al día al dejar de escribir. Con 1.000 notas, cada pulsación reconstruye unos 1.000 elementos en lugar de 3.900 y el fotograma baja de 25–40 ms a unos 10 ms (en modo depuración).
+- Escribir ya no reconstruye la pantalla: solo siguen cada pulsación la lectura de la vista dividida y el recuento de palabras; la lista de notas y los detalles se ponen al día al dejar de escribir. Con 1.000 notas, cada pulsación reconstruye 79 elementos en lugar de unos 3.900 y el fotograma baja de 25–40 ms a unos 5 ms (en modo depuración).
+- Una nota que aparece en dos archivos con la misma fecha (un traslado interrumpido y una copia hecha a mano) se resuelve igual en cualquier sistema: se queda la que tiene una copia idéntica y la otra se avisa sin tocarla.
 - Web: cada nota se guarda por separado. Con 1.000 notas, un guardado pasa de escribir unos 2 MB a unos 13 KB. Las bóvedas existentes se convierten al guardar por primera vez; después, una versión anterior de Notekat no puede abrirlas en ese navegador.
 - Escritorio: si nada fuera del texto ha cambiado, `workspace.json` ya no se reescribe en cada guardado, y las notas sin cambios no se vuelven a componer.
 

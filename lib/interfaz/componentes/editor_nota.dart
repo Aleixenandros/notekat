@@ -123,6 +123,7 @@ class EstadoEditorNota extends State<EditorNota> {
   void initState() {
     super.initState();
     _prepararTexto();
+    widget.controller.addListener(_alCambiarBoveda);
     // Al volver de otro módulo, la nota sigue donde se dejó.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _volverAlSitio();
@@ -236,9 +237,28 @@ class EstadoEditorNota extends State<EditorNota> {
     if (_buscarVisible && mounted) setState(() => _coincidencia = 0);
   }
 
+  /// La nota tal como está ahora en la bóveda. Escribir no reconstruye el
+  /// editor entero (AUD-25): lo que muestra el texto la lee de aquí.
+  Nota get _viva => widget.controller.notaPorId(widget.nota.id) ?? widget.nota;
+
+  /// Un cambio de texto que no viene de este editor (una casilla marcada en
+  /// la lectura o desde otro sitio) llega sin reconstruirlo.
+  void _alCambiarBoveda() {
+    if (!mounted) return;
+    final viva = widget.controller.notaPorId(widget.nota.id);
+    if (viva != null && viva.contenido != _texto.text) {
+      _aplicarExterno(viva.contenido);
+      if (_buscarVisible) setState(() {});
+    }
+  }
+
   @override
   void didUpdateWidget(covariant EditorNota oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_alCambiarBoveda);
+      widget.controller.addListener(_alCambiarBoveda);
+    }
     if (oldWidget.nota.id != widget.nota.id) {
       final anterior = _texto;
       _recordar(oldWidget.nota.id);
@@ -253,30 +273,35 @@ class EstadoEditorNota extends State<EditorNota> {
         if (mounted) _volverAlSitio();
       });
     } else if (_texto.text != widget.nota.contenido) {
-      // Los cambios externos reinician la base del historial de esta nota.
-      _historial.separarGrupo();
-      _ultimoContenido = widget.nota.contenido;
-      final offset = _texto.selection.baseOffset.clamp(
-        0,
-        _ultimoContenido.length,
-      );
-      _restaurandoHistorial = true;
-      _texto.value = TextEditingValue(
-        text: _ultimoContenido,
-        selection: TextSelection.collapsed(offset: offset),
-      );
-      _restaurandoHistorial = false;
-      final historialAnterior = _historial;
-      _historial = HistorialEdicion(_texto.value);
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => historialAnterior.dispose(),
-      );
-      _coincidencia = 0;
+      _aplicarExterno(widget.nota.contenido);
     }
+  }
+
+  void _aplicarExterno(String contenido) {
+    // Los cambios externos reinician la base del historial de esta nota.
+    _historial.separarGrupo();
+    _ultimoContenido = contenido;
+    final offset = _texto.selection.baseOffset.clamp(
+      0,
+      _ultimoContenido.length,
+    );
+    _restaurandoHistorial = true;
+    _texto.value = TextEditingValue(
+      text: _ultimoContenido,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+    _restaurandoHistorial = false;
+    final historialAnterior = _historial;
+    _historial = HistorialEdicion(_texto.value);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => historialAnterior.dispose(),
+    );
+    _coincidencia = 0;
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_alCambiarBoveda);
     _dejarDeEscucharPegado();
     _recordar(widget.nota.id);
     _texto.removeListener(_alEditarTexto);
@@ -1428,10 +1453,16 @@ class EstadoEditorNota extends State<EditorNota> {
                         IconButton(
                           tooltip: t('Adjuntos'),
                           onPressed: abrirAdjuntos,
-                          icon: Badge(
-                            isLabelVisible: nota.idsAdjuntos.isNotEmpty,
-                            label: Text('${nota.idsAdjuntos.length}'),
-                            child: const Icon(Icons.attach_file, size: 18),
+                          icon: ListenableBuilder(
+                            listenable: c,
+                            builder: (_, _) {
+                              final adjuntos = _viva.idsAdjuntos;
+                              return Badge(
+                                isLabelVisible: adjuntos.isNotEmpty,
+                                label: Text('${adjuntos.length}'),
+                                child: const Icon(Icons.attach_file, size: 18),
+                              );
+                            },
                           ),
                         ),
                         ?widget.compartir,
@@ -1493,21 +1524,32 @@ class EstadoEditorNota extends State<EditorNota> {
                       children: [
                         Text(t('Markdown'), style: _estiloPie(context)),
                         Spacer(),
-                        Text(
-                          t('{cantidad} palabras', {
-                            'cantidad': nota.numeroPalabras,
-                          }),
-                          style: _estiloPie(context),
+                        ListenableBuilder(
+                          listenable: c,
+                          builder: (context, _) {
+                            final viva = _viva;
+                            return Row(
+                              children: [
+                                Text(
+                                  t('{cantidad} palabras', {
+                                    'cantidad': viva.numeroPalabras,
+                                  }),
+                                  style: _estiloPie(context),
+                                ),
+                                if (!compacto) ...[
+                                  SizedBox(width: 18),
+                                  Text(
+                                    t('{cantidad} caracteres', {
+                                      'cantidad':
+                                          viva.contenido.characters.length,
+                                    }),
+                                    style: _estiloPie(context),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
                         ),
-                        if (!compacto) ...[
-                          SizedBox(width: 18),
-                          Text(
-                            t('{cantidad} caracteres', {
-                              'cantidad': nota.contenido.characters.length,
-                            }),
-                            style: _estiloPie(context),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -2312,7 +2354,12 @@ class EstadoEditorNota extends State<EditorNota> {
     BuildContext context,
     bool compacto, {
     bool dividida = false,
-  }) => _conTamano(context, _lectura(context, compacto, dividida: dividida));
+  }) => ListenableBuilder(
+    // La lectura sigue cada pulsación; el resto del editor, no.
+    listenable: widget.controller,
+    builder: (context, _) =>
+        _conTamano(context, _lectura(context, compacto, dividida: dividida)),
+  );
 
   Widget _lectura(
     BuildContext context,
@@ -2343,14 +2390,14 @@ class EstadoEditorNota extends State<EditorNota> {
               if (conDatos) SizedBox(height: 8),
               if (conDatos)
                 Text(
-                  '${_fecha(widget.nota.modificadaEl)}  ·  ${t('{cantidad} palabras', {'cantidad': widget.nota.numeroPalabras})}',
+                  '${_fecha(_viva.modificadaEl)}  ·  ${t('{cantidad} palabras', {'cantidad': _viva.numeroPalabras})}',
                   style: TextStyle(
                     fontSize: 12,
                     color: TemaAplicacion.tenue(context),
                   ),
                 ),
               SizedBox(height: dividida ? 20 : 28),
-              if (widget.nota.contenido.trim().isEmpty)
+              if (_viva.contenido.trim().isEmpty)
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 50),
                   child: Text(
@@ -2392,7 +2439,7 @@ class EstadoEditorNota extends State<EditorNota> {
                       alCopiar: _copiarCodigo,
                     );
                     return CuerpoLectura(
-                      texto: widget.nota.contenido,
+                      texto: _viva.contenido,
                       constructores: {
                         'mark': marcado,
                         'u': marcado,
