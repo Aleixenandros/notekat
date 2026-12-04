@@ -100,6 +100,45 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     }
   }
 
+  bool get _catalogoPersonal =>
+      widget.controlador.preferencias['idioma_xml_$_catalogo'] is String;
+
+  /// Vuelve a la traducción que trae Notekat para este idioma, tras
+  /// confirmarlo: se pierde lo cambiado, guardado o no.
+  Future<void> _restablecer() async {
+    final nombre = GestorIdiomas.disponibles[_catalogo] ?? _catalogo;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: Text(t('¿Restablecer {idioma}?', {'idioma': nombre})),
+        content: Text(
+          t(
+            'Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexto, false),
+            child: Text(t('Cancelar')),
+          ),
+          FilledButton(
+            key: const Key('confirmar-restablecer-idioma'),
+            onPressed: () => Navigator.pop(contexto, true),
+            child: Text(t('Restablecer')),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    final gestor = GestorIdiomas.instancia;
+    gestor.aplicar(_catalogo, gestor.original(_catalogo));
+    widget.controlador.olvidarPreferencia('idioma_xml_$_catalogo');
+    setState(() {
+      _cargarCatalogo();
+      _mensaje = t('Traducción original restablecida.');
+    });
+  }
+
   Future<void> _cambiarCatalogo(String codigo) async {
     if (_modificado) {
       final descartar = await showDialog<bool>(
@@ -869,7 +908,9 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           height: 1.6,
           letterSpacing: 0,
         ),
-        onChanged: (_) => _modificado = true,
+        onChanged: (_) {
+          if (!_modificado) setState(() => _modificado = true);
+        },
       ),
       const SizedBox(height: 16),
       Wrap(
@@ -887,6 +928,14 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           OutlinedButton(
             onPressed: _ocupado ? null : () => _archivo(false),
             child: Text(t('Exportar XML')),
+          ),
+          TextButton.icon(
+            key: const Key('restablecer-idioma'),
+            icon: const Icon(Icons.restart_alt, size: 18),
+            onPressed: _ocupado || !(_catalogoPersonal || _modificado)
+                ? null
+                : _restablecer,
+            label: Text(t('Restablecer el original')),
           ),
         ],
       ),

@@ -21,6 +21,7 @@ import '../aplicacion/importacion.dart'
         PlanImportacion,
         archivosDeZip,
         leerLote;
+import 'componentes/escucha_diferida.dart';
 import 'componentes/dialogo_importacion.dart';
 import '../compartir/compartir.dart';
 import '../datos/ubicacion_boveda.dart';
@@ -429,32 +430,36 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                         (mostrarInspector ? 243 : 0))
                     .clamp(240.0, 480.0);
             final anchoBoveda = _anchoBoveda.clamp(240.0, maximoBoveda);
-            final sidebar = PanelBoveda(
-              controller: c,
-              mostrarCabecera: !amplio,
-              alCrear: _crearNota,
-              alAbrirDiaria: _abrirNotaDiaria,
-              accionesNotas: _accionesNotas,
-              accionesCarpeta: _accionesCarpeta,
-              accionesColumna: _accionesColumna(),
-              alMoverCarpeta: _moverCarpeta,
-              alVaciarPapelera: _vaciarPapelera,
-              sincronizacion: _sincronizacion,
-              alAbrirOpciones: _abrirOpciones,
-              alCrearCarpeta: _crearCarpeta,
-              alImportar: _importarMarkdown,
-              alSoltar: _importarSoltados,
-              alSeleccionar: (nota) {
-                _estructura.currentState?.closeDrawer();
-                // Con una búsqueda escrita, la nota se abre donde aparece.
-                final coincidencia = _primeraCoincidencia(nota, c.busqueda);
-                if (coincidencia != null) {
-                  _abrirEnPosicion(nota.id, coincidencia);
-                  return;
-                }
-                setState(() => _modulo = 'notas');
-                c.seleccionarNota(nota.id);
-              },
+            // Extractos, orden y etiquetas se ponen al día al dejar de escribir.
+            final sidebar = EscuchaDiferida(
+              controlador: c,
+              construir: (_) => PanelBoveda(
+                controller: c,
+                mostrarCabecera: !amplio,
+                alCrear: _crearNota,
+                alAbrirDiaria: _abrirNotaDiaria,
+                accionesNotas: _accionesNotas,
+                accionesCarpeta: _accionesCarpeta,
+                accionesColumna: _accionesColumna(),
+                alMoverCarpeta: _moverCarpeta,
+                alVaciarPapelera: _vaciarPapelera,
+                sincronizacion: _sincronizacion,
+                alAbrirOpciones: _abrirOpciones,
+                alCrearCarpeta: _crearCarpeta,
+                alImportar: _importarMarkdown,
+                alSoltar: _importarSoltados,
+                alSeleccionar: (nota) {
+                  _estructura.currentState?.closeDrawer();
+                  // Con una búsqueda escrita, la nota se abre donde aparece.
+                  final coincidencia = _primeraCoincidencia(nota, c.busqueda);
+                  if (coincidencia != null) {
+                    _abrirEnPosicion(nota.id, coincidencia);
+                    return;
+                  }
+                  setState(() => _modulo = 'notas');
+                  c.seleccionarNota(nota.id);
+                },
+              ),
             );
             return Scaffold(
               key: _estructura,
@@ -532,40 +537,45 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                               ),
                             ),
                           Expanded(
-                            child: Column(
-                              children: [
-                                if (_modulo == 'notas' &&
-                                    !c.mapaVisible &&
-                                    _soloEjemplos)
-                                  _primerosPasos(context),
-                                Expanded(
-                                  child: _modulo != 'notas'
-                                      ? _panelModulo()
-                                      : c.mapaVisible
-                                      ? VistaMapa(controller: c)
-                                      : c.notaSeleccionada == null
-                                      ? _estadoVacio(context)
-                                      : EditorNota(
-                                          key: _editor,
-                                          sinDistracciones:
-                                              _concentracionActiva,
-                                          nota: c.notaSeleccionada!,
-                                          controller: c,
-                                          alRenombrar: () => _renombrarNota(
-                                            c.notaSeleccionada!,
-                                          ),
-                                          acciones: _accionesNotas([
-                                            c.notaSeleccionada!,
-                                          ]),
-                                          compartir: BotonCompartir(
-                                            key: _botonCompartir,
-                                            formas: _formasCompartir(
+                            // El editor, la lectura y los módulos muestran
+                            // el texto: se reconstruyen en cada pulsación.
+                            child: ListenableBuilder(
+                              listenable: c,
+                              builder: (context, _) => Column(
+                                children: [
+                                  if (_modulo == 'notas' &&
+                                      !c.mapaVisible &&
+                                      _soloEjemplos)
+                                    _primerosPasos(context),
+                                  Expanded(
+                                    child: _modulo != 'notas'
+                                        ? _panelModulo()
+                                        : c.mapaVisible
+                                        ? VistaMapa(controller: c)
+                                        : c.notaSeleccionada == null
+                                        ? _estadoVacio(context)
+                                        : EditorNota(
+                                            key: _editor,
+                                            sinDistracciones:
+                                                _concentracionActiva,
+                                            nota: c.notaSeleccionada!,
+                                            controller: c,
+                                            alRenombrar: () => _renombrarNota(
                                               c.notaSeleccionada!,
                                             ),
+                                            acciones: _accionesNotas([
+                                              c.notaSeleccionada!,
+                                            ]),
+                                            compartir: BotonCompartir(
+                                              key: _botonCompartir,
+                                              formas: _formasCompartir(
+                                                c.notaSeleccionada!,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                ),
-                              ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           if (mostrarInspector)
@@ -579,14 +589,17 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                                   SizedBox(
                                     key: const Key('columna-detalles'),
                                     width: 242,
-                                    child: InspectorNota(
-                                      alOcultar: _alternarInspector,
-                                      controller: c,
-                                      nota: c.notaSeleccionada!,
-                                      alEncabezado: (offset) => _editor
-                                          .currentState
-                                          ?.irAEncabezado(offset),
-                                      alMencion: _abrirEnPosicion,
+                                    child: EscuchaDiferida(
+                                      controlador: c,
+                                      construir: (_) => InspectorNota(
+                                        alOcultar: _alternarInspector,
+                                        controller: c,
+                                        nota: c.notaSeleccionada!,
+                                        alEncabezado: (offset) => _editor
+                                            .currentState
+                                            ?.irAEncabezado(offset),
+                                        alMencion: _abrirEnPosicion,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -638,13 +651,15 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                     false,
                     _aperturaRapida,
                   ),
-                  SizedBox(height: 12),
-                  _botonLateral(
-                    Icons.tab_outlined,
-                    'Pestañas',
-                    _modulo == 'pestanas',
-                    () => _cambiarModulo('pestanas'),
-                  ),
+                  if (c.pestanasAvanzadas) ...[
+                    SizedBox(height: 12),
+                    _botonLateral(
+                      Icons.tab_outlined,
+                      t('Pestañas'),
+                      _modulo == 'pestanas',
+                      () => _cambiarModulo('pestanas'),
+                    ),
+                  ],
                   SizedBox(height: 12),
                   _botonLateral(
                     Icons.hub_outlined,
@@ -745,7 +760,18 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   );
 
   /// El guardado correcto es discreto; un fallo se nombra junto al icono.
-  Widget _indicadorGuardado(BuildContext context, String estado) {
+  /// Escucha solo el estado del guardado, que cambia en cada pulsación.
+  Widget _indicadorGuardado() => ValueListenableBuilder(
+    valueListenable: c.avisosGuardado,
+    builder: (context, _, _) => _iconoGuardado(context),
+  );
+
+  Widget _iconoGuardado(BuildContext context) {
+    final estado = t(switch (c.estadoGuardado) {
+      EstadoGuardado.guardado => 'Guardado',
+      EstadoGuardado.guardando => 'Guardando…',
+      EstadoGuardado.error => 'Sin guardar',
+    });
     final error = c.estadoGuardado == EstadoGuardado.error;
     final color = error
         ? Theme.of(context).colorScheme.error
@@ -797,7 +823,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     });
   }
 
-  Widget _barraConcentracion(BuildContext context, String estado) => SizedBox(
+  Widget _barraConcentracion(BuildContext context) => SizedBox(
     key: const Key('cabecera-concentracion'),
     height: TemaAplicacion.altoCabecera,
     child: Row(
@@ -821,7 +847,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             ),
           ),
         ),
-        _indicadorGuardado(context, estado),
+        _indicadorGuardado(),
         if (!c.notaSeleccionada!.eliminada)
           IconButton(
             tooltip: t(c.modoEditor == ModoEditor.leer ? 'Editar' : 'Leer'),
@@ -869,24 +895,31 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   Widget _listaPestanas({
     bool vertical = false,
     ValueChanged<String>? alSeleccionar,
-  }) => PestanasNotas(
-    notas: c.notasAbiertas,
-    seleccionada: c.notaSeleccionada?.id,
-    alSeleccionar: alSeleccionar ?? c.seleccionarNota,
-    alCerrar: c.cerrarPestana,
-    alColocar: (nota, detrasDe, grupo) =>
-        c.colocarPestana(nota, detrasDe: detrasDe, grupo: grupo),
-    alCerrarOtras: c.cerrarOtrasPestanas,
-    alCerrarDerecha: c.cerrarPestanasALaDerecha,
-    vertical: vertical,
-    grupoDe: c.grupoDePestana,
-    fijada: c.pestanaFijada,
-    alFijar: (nota, fijada) => c.fijarPestana(nota, fijada: fijada),
-    destinos: (nota) => destinosGrupo(context, c, nota),
-    alPlegarGrupo: (grupo) => c.plegarGrupoPestanas(grupo),
-    accionesGrupo: (grupo) =>
-        accionesGrupo(context, c, grupo, vertical: vertical),
-  );
+  }) {
+    // Fijar, agrupar y plegar son del plugin de pestañas avanzadas.
+    final avanzadas = c.pestanasAvanzadas;
+    return PestanasNotas(
+      notas: c.notasAbiertas,
+      seleccionada: c.notaSeleccionada?.id,
+      alSeleccionar: alSeleccionar ?? c.seleccionarNota,
+      alCerrar: c.cerrarPestana,
+      alColocar: (nota, detrasDe, grupo) =>
+          c.colocarPestana(nota, detrasDe: detrasDe, grupo: grupo),
+      alCerrarOtras: c.cerrarOtrasPestanas,
+      alCerrarDerecha: c.cerrarPestanasALaDerecha,
+      vertical: vertical,
+      grupoDe: avanzadas ? c.grupoDePestana : null,
+      fijada: avanzadas ? c.pestanaFijada : null,
+      alFijar: avanzadas
+          ? (nota, fijada) => c.fijarPestana(nota, fijada: fijada)
+          : null,
+      destinos: avanzadas ? (nota) => destinosGrupo(context, c, nota) : null,
+      alPlegarGrupo: avanzadas ? (grupo) => c.plegarGrupoPestanas(grupo) : null,
+      accionesGrupo: avanzadas
+          ? (grupo) => accionesGrupo(context, c, grupo, vertical: vertical)
+          : null,
+    );
+  }
 
   Widget _columnaPestanas() => DecoratedBox(
     decoration: BoxDecoration(
@@ -958,12 +991,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     final conPestanas =
         _modulo == 'notas' && !c.mapaVisible && c.notasAbiertas.isNotEmpty;
     final escritorio = VentanaEscritorio.instancia.activa;
-    final estado = t(switch (c.estadoGuardado) {
-      EstadoGuardado.guardado => 'Guardado',
-      EstadoGuardado.guardando => 'Guardando…',
-      EstadoGuardado.error => 'Sin guardar',
-    });
-    if (_concentracionActiva) return _barraConcentracion(context, estado);
+    if (_concentracionActiva) return _barraConcentracion(context);
     return SizedBox(
       key: const Key('cabecera-espacio'),
       height: amplio ? TemaAplicacion.altoCabecera : 44,
@@ -1063,7 +1091,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 height: double.infinity,
               ),
             ),
-          _indicadorGuardado(context, estado),
+          _indicadorGuardado(),
           if (_modulo == 'notas' &&
               !c.mapaVisible &&
               c.notaSeleccionada != null)
@@ -1305,11 +1333,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     ),
   );
 
-  void _crearNota({
-    String? enCarpeta,
-    String titulo = 'Sin título',
-    String contenido = '',
-  }) {
+  void _crearNota({String? enCarpeta, String? titulo, String contenido = ''}) {
     _cambiarModulo('notas');
     _estructura.currentState?.closeDrawer();
     if (enCarpeta != null) c.desplegarCarpeta(enCarpeta);
@@ -1345,7 +1369,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   /// traen en el idioma de la aplicación.
   Map<String, String> get _modulosDisponibles => {
     'notas': 'Notas',
-    'pestanas': 'Pestañas',
+    if (c.pestanasAvanzadas) 'pestanas': 'Pestañas',
     'tareas': 'Tareas',
     if (c.casillasHabilitadas) 'casillas': 'Casillas',
     if (c.calendarioHabilitado) 'calendario': 'Calendario',
@@ -1543,7 +1567,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   ];
 
   Widget _panelModulo() => switch (_modulo) {
-    'pestanas' => PanelPestanas(
+    'pestanas' when c.pestanasAvanzadas => PanelPestanas(
       controlador: c,
       alAbrir: (id) {
         c.seleccionarNota(id);
@@ -1734,7 +1758,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       'Mover a carpeta',
       raiz: 'Sin carpeta',
     );
-    if (destino != null) c.moverNotas(notas.map((nota) => nota.id), destino);
+    if (destino == null) return;
+    c.moverNotas(notas.map((nota) => nota.id), destino);
+    // Que no desaparezcan dentro de una carpeta plegada.
+    if (destino.isNotEmpty) c.desplegarCarpeta(destino);
   }
 
   Future<void> _eliminarDefinitivamente(List<String> ids) async {
@@ -1908,19 +1935,21 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
           FormaCompartir(
             formato.name,
             Icons.insert_drive_file_outlined,
-            t('Archivo {formato}', {'formato': _nombreFormato(formato)}),
+            // Si saldrá un ZIP (por los adjuntos), lo dice antes.
+            t('Archivo {formato}', {
+              'formato': RegistroPlugins.exportacion.etiquetaFormato(formato, [
+                nota,
+              ], adjuntos: c.adjuntos),
+            }),
             t('Compartir la nota como archivo {formato}', {
-              'formato': _nombreFormato(formato),
+              'formato': RegistroPlugins.exportacion.etiquetaFormato(formato, [
+                nota,
+              ], adjuntos: c.adjuntos),
             }),
             () => _compartirArchivo(id, formato),
           ),
     ];
   }
-
-  String _nombreFormato(FormatoExportacion formato) =>
-      formato == FormatoExportacion.markdown
-      ? 'Markdown'
-      : formato.name.toUpperCase();
 
   /// En iPad y en Mac la hoja sale del botón de compartir; si no está a la
   /// vista, del centro de la ventana.
@@ -2319,7 +2348,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['md', 'markdown', 'txt'],
-        dialogTitle: 'Importar notas Markdown',
+        dialogTitle: t('Importar notas Markdown'),
       );
       await _importar([
         for (final file in files)
@@ -2626,11 +2655,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
             ),
       ],
       // En la web, estos atajos son del navegador.
-      comando(
-        Icons.tab_outlined,
-        'Organizar pestañas',
-        () => _cambiarModulo('pestanas'),
-      ),
+      if (c.pestanasAvanzadas)
+        comando(
+          Icons.tab_outlined,
+          'Organizar pestañas',
+          () => _cambiarModulo('pestanas'),
+        ),
       if (nota != null)
         comando(
           Icons.tab_unselected_outlined,

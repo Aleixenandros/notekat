@@ -186,7 +186,6 @@ Choisissez Modifier pour écrire la vôtre.</texto>
   <texto clave="Envía los cambios pendientes, durante 10 segundos como máximo.">Envoie les modifications en attente, pendant 10 secondes au maximum.</texto>
   <texto clave="Recordar el acceso en este dispositivo">Mémoriser l’accès sur cet appareil</texto>
   <texto clave="Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.">Enregistre le mot de passe ou l’autorisation dans le stockage sécurisé du système. Le désactiver les supprime.</texto>
-  <texto clave="Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.">Avec plus de 20 Mo de pièces jointes, l’attente après une modification est d’au moins 5 minutes.</texto>
   <texto clave="Restablecer valores">Rétablir les valeurs</texto>
   <texto clave="1 minuto">1 minute</texto>
   <texto clave="{cantidad} minutos">{cantidad} minutes</texto>
@@ -1030,4 +1029,14 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="La dirección no responde como una carpeta WebDAV. Revisa la URL.">L'adresse ne répond pas comme un dossier WebDAV. Vérifiez l'URL.</texto>
   <texto clave="El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.">Le serveur ne fournit pas d'ETag fort, nécessaire pour ne pas écraser les modifications d'un autre appareil.</texto>
   <texto clave="No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.">Connexion impossible. Vérifiez le réseau et l'URL ; sur le web, le serveur n'autorise peut-être pas CORS depuis cette adresse.</texto>
+  <texto clave="Más">Plus</texto>
+  <texto clave="Pestañas avanzadas">Onglets avancés</texto>
+  <texto clave="Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.">Groupes d'onglets nommés et colorés, onglets épinglés, barre verticale et un module pour les organiser.</texto>
+  <texto clave="Al activarlo aparece el módulo Pestañas en la barra lateral y el menú de cada pestaña permite fijarla o moverla a un grupo. Si lo desactivas, la fila vuelve a ser sencilla y tus grupos se guardan para cuando lo actives.">Une fois activé, le module Onglets apparaît dans la barre latérale et le menu de chaque onglet permet de l'épingler ou de le déplacer dans un groupe. Si vous le désactivez, la barre redevient simple et vos groupes sont conservés pour la prochaine activation.</texto>
+  <texto clave="Sin título">Sans titre</texto>
+  <texto clave="Importar notas Markdown">Importer des notes Markdown</texto>
+  <texto clave="¿Restablecer {idioma}?">Réinitialiser {idioma} ?</texto>
+  <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Vos modifications de cette langue sont perdues et la traduction fournie avec Notekat revient. Exportez d'abord le XML pour les conserver.</texto>
+  <texto clave="Traducción original restablecida.">Traduction d'origine rétablie.</texto>
+  <texto clave="Restablecer el original">Rétablir l'original</texto>
 </idioma>

@@ -1604,16 +1604,21 @@ class EstadoEditorNota extends State<EditorNota> {
   }
 
   /// En pantallas anchas ocupa las líneas que necesite, para que todo quede a
-  /// la vista; en las estrechas se desplaza con el dedo.
+  /// la vista; en las estrechas caben las acciones más usadas y el resto
+  /// espera en «Más».
   Widget _barraFormato(BuildContext context, bool compacto) {
     final c = widget.controller;
-    final densidad = compacto ? VisualDensity.compact : null;
-    Widget boton(_AccionFormato accion, {String? atajo}) => IconButton(
-      tooltip: atajo == null ? t(accion.$2) : '${t(accion.$2)} ($atajo)',
-      icon: Icon(accion.$1, size: 18),
-      onPressed: accion.$3,
-      visualDensity: densidad,
-    );
+    Widget boton(_AccionFormato accion, {String? atajo, String? ayuda}) =>
+        IconButton(
+          key: ValueKey('formato-${accion.$2}'),
+          tooltip: ayuda != null
+              ? t(ayuda)
+              : atajo == null
+              ? t(accion.$2)
+              : '${t(accion.$2)} ($atajo)',
+          icon: Icon(accion.$1, size: 18),
+          onPressed: accion.$3,
+        );
     const separador = SizedBox(height: 18, child: VerticalDivider(width: 11));
     final mayus = t('Mayús');
     final atajos = {
@@ -1622,100 +1627,271 @@ class EstadoEditorNota extends State<EditorNota> {
       'Resaltado': 'Ctrl/Cmd+$mayus+H',
       'Código': 'Ctrl/Cmd+E',
     };
-    final botones = <Widget>[
-      ValueListenableBuilder<UndoHistoryValue>(
-        valueListenable: _historial,
-        builder: (context, valor, _) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: t('Deshacer'),
-              icon: const Icon(Icons.undo, size: 18),
-              visualDensity: densidad,
-              onPressed: valor.canUndo ? _restaurarEdicion : null,
-            ),
-            IconButton(
-              tooltip: t('Rehacer'),
-              icon: const Icon(Icons.redo, size: 18),
-              visualDensity: densidad,
-              onPressed: valor.canRedo
-                  ? () => _restaurarEdicion(rehacer: true)
-                  : null,
-            ),
+    Widget botonTexto(_AccionFormato accion) => switch (accion.$2) {
+      // Sus nombres ya llevan el atajo.
+      'Negrita' => boton(accion, ayuda: 'Negrita (Ctrl/Cmd+B)'),
+      'Cursiva' => boton(accion, ayuda: 'Cursiva (Ctrl/Cmd+I)'),
+      _ => boton(accion, atajo: atajos[accion.$2]),
+    };
+    final historial = ValueListenableBuilder<UndoHistoryValue>(
+      valueListenable: _historial,
+      builder: (context, valor, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: t('Deshacer'),
+            icon: const Icon(Icons.undo, size: 18),
+            onPressed: valor.canUndo ? _restaurarEdicion : null,
+          ),
+          IconButton(
+            tooltip: t('Rehacer'),
+            icon: const Icon(Icons.redo, size: 18),
+            onPressed: valor.canRedo
+                ? () => _restaurarEdicion(rehacer: true)
+                : null,
+          ),
+        ],
+      ),
+    );
+    final quitarFormato = (
+      Icons.format_clear,
+      'Quitar formato',
+      () => _aplicar(OperacionesMarkdown.quitarFormato(_texto.value)),
+    );
+    final emoticono = (
+      Icons.emoji_emotions_outlined,
+      'Insertar emoticono',
+      _insertarEmoticono,
+    );
+    final numeros = IconButton(
+      key: const Key('alternar-numeros'),
+      tooltip: t('Números de línea'),
+      isSelected: c.numerosLinea,
+      icon: Icon(
+        Icons.tag,
+        size: 18,
+        color: c.numerosLinea ? Theme.of(context).colorScheme.primary : null,
+      ),
+      onPressed: () => c.configurar('numeros_linea', !c.numerosLinea),
+    );
+    Widget conTema(double lado, Widget hijo) => IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: Size(lado, lado),
+          maximumSize: Size(lado, lado),
+          visualDensity: VisualDensity.standard,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ).merge(IconButtonTheme.of(context).style),
+      ),
+      child: hijo,
+    );
+    if (compacto) {
+      return conTema(
+        _ladoCompacto,
+        _barraCompacta(
+          context,
+          historial: historial,
+          numeros: numeros,
+          separador: separador,
+          grupos: [
+            [
+              for (final accion in [..._formatosTexto, quitarFormato])
+                (accion.$2, botonTexto(accion), [_entradaMas(accion)]),
+            ],
+            [
+              for (final accion in _formatosLinea)
+                (accion.$2, boton(accion), [_entradaMas(accion)]),
+            ],
+            [
+              for (final accion in [..._inserciones.take(2), emoticono])
+                (accion.$2, boton(accion), [_entradaMas(accion)]),
+              ('Insertar', _menuInsertar(), _entradasInsertar()),
+            ],
+            [
+              (
+                'Números de línea',
+                numeros,
+                [
+                  // CheckboxMenuButton repite su clave en el botón de dentro.
+                  KeyedSubtree(
+                    key: const ValueKey('mas-Números de línea'),
+                    child: CheckboxMenuButton(
+                      value: c.numerosLinea,
+                      onChanged: (_) =>
+                          c.configurar('numeros_linea', !c.numerosLinea),
+                      child: Text(t('Números de línea')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
-      ),
+      );
+    }
+    final botones = <Widget>[
+      historial,
       separador,
       _menuEncabezados(context),
-      for (final accion in _formatosTexto)
-        switch (accion.$2) {
-          // Sus nombres ya llevan el atajo.
-          'Negrita' => boton((accion.$1, 'Negrita (Ctrl/Cmd+B)', accion.$3)),
-          'Cursiva' => boton((accion.$1, 'Cursiva (Ctrl/Cmd+I)', accion.$3)),
-          _ => boton(accion, atajo: atajos[accion.$2]),
-        },
-      boton((
-        Icons.format_clear,
-        'Quitar formato',
-        () => _aplicar(OperacionesMarkdown.quitarFormato(_texto.value)),
-      )),
+      for (final accion in _formatosTexto) botonTexto(accion),
+      boton(quitarFormato),
       separador,
       for (final accion in _formatosLinea) boton(accion),
       separador,
       boton(_inserciones.first),
       boton(_inserciones[1], atajo: 'Ctrl/Cmd+K'),
-      IconButton(
-        tooltip: t('Insertar emoticono'),
-        icon: const Icon(Icons.emoji_emotions_outlined, size: 18),
-        onPressed: _insertarEmoticono,
-        visualDensity: densidad,
-      ),
-      _menuInsertar(densidad),
+      boton(emoticono),
+      _menuInsertar(),
       separador,
-      IconButton(
-        key: const Key('alternar-numeros'),
-        tooltip: t('Números de línea'),
-        isSelected: c.numerosLinea,
-        icon: Icon(
-          Icons.tag,
-          size: 18,
-          color: c.numerosLinea ? Theme.of(context).colorScheme.primary : null,
-        ),
-        onPressed: () => c.configurar('numeros_linea', !c.numerosLinea),
-        visualDensity: densidad,
-      ),
+      numeros,
     ];
-    if (!compacto) {
-      return IconButtonTheme(
-        data: IconButtonThemeData(
-          style: IconButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(36, 36),
-            maximumSize: const Size(36, 36),
-            visualDensity: VisualDensity.standard,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ).merge(IconButtonTheme.of(context).style),
+    return conTema(
+      36,
+      Padding(
+        key: const Key('barra-formato'),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: botones,
         ),
-        child: Padding(
-          key: const Key('barra-formato'),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: botones,
-          ),
-        ),
-      );
-    }
-    return SizedBox(
-      key: const Key('barra-formato'),
-      height: 43,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Row(children: botones),
       ),
     );
   }
+
+  /// Lado de cada botón de la barra estrecha: cómodo para el dedo.
+  static const _ladoCompacto = 40.0;
+  static const _anchoSeparador = 11.0;
+  static const _anchoEncabezados = 60.0;
+
+  /// Lo que se ve primero cuando no cabe todo; lo que no está aquí va al
+  /// final.
+  static const _prioridadCompacta = [
+    'Lista',
+    'Enlace web',
+    'Negrita',
+    'Cursiva',
+    'Tarea',
+    'Enlazar una nota',
+    'Insertar',
+    'Código',
+    'Tachado',
+    'Resaltado',
+    'Lista numerada',
+    'Cita',
+    'Subrayado',
+    'Insertar emoticono',
+    'Reducir sangría',
+    'Aumentar sangría',
+    'Quitar formato',
+    'Números de línea',
+  ];
+
+  Widget _entradaMas(_AccionFormato accion) => MenuItemButton(
+    key: ValueKey('mas-${accion.$2}'),
+    leadingIcon: Icon(accion.$1, size: 18),
+    onPressed: accion.$3,
+    child: Text(t(accion.$2)),
+  );
+
+  /// Una sola línea sin desplazamiento: deshacer, rehacer y el encabezado
+  /// siempre; después, por [_prioridadCompacta], lo que quepa. Cada grupo
+  /// guarda su sitio y su separador, y lo demás se ofrece en «Más», en el
+  /// mismo orden que en la barra ancha.
+  Widget _barraCompacta(
+    BuildContext context, {
+    required Widget historial,
+    required Widget numeros,
+    required Widget separador,
+    required List<List<(String, Widget, List<Widget>)>> grupos,
+  }) => LayoutBuilder(
+    builder: (context, limites) {
+      const margen = 8.0;
+      final fijo =
+          2 * _ladoCompacto + _anchoSeparador + _anchoEncabezados + 2 * margen;
+      final todos = [for (final grupo in grupos) ...grupo];
+      final completo =
+          fijo +
+          todos.length * _ladoCompacto +
+          (grupos.length - 1) * _anchoSeparador;
+      final visibles = <String>{};
+      if (completo <= limites.maxWidth) {
+        visibles.addAll(todos.map((elemento) => elemento.$1));
+      } else {
+        var libre = limites.maxWidth - fijo - _ladoCompacto;
+        int orden(String nombre) {
+          final lugar = _prioridadCompacta.indexOf(nombre);
+          return lugar < 0 ? _prioridadCompacta.length : lugar;
+        }
+
+        final candidatos = [...todos]
+          ..sort((a, b) => orden(a.$1).compareTo(orden(b.$1)));
+        for (final (nombre, _, _) in candidatos) {
+          final grupo = grupos.indexWhere(
+            (g) => g.any((elemento) => elemento.$1 == nombre),
+          );
+          // El primer grupo va tras el encabezado, sin separador propio.
+          final abreGrupo =
+              grupo > 0 &&
+              !grupos[grupo].any((elemento) => visibles.contains(elemento.$1));
+          final coste = _ladoCompacto + (abreGrupo ? _anchoSeparador : 0);
+          if (coste > libre) continue;
+          libre -= coste;
+          visibles.add(nombre);
+        }
+      }
+      final ocultos = [
+        for (final grupo in grupos)
+          [
+            for (final (nombre, _, menu) in grupo)
+              if (!visibles.contains(nombre)) ...menu,
+          ],
+      ].where((menu) => menu.isNotEmpty).toList();
+      return SizedBox(
+        key: const Key('barra-formato'),
+        height: 43,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: margen),
+          child: Row(
+            children: [
+              historial,
+              separador,
+              SizedBox(
+                width: _anchoEncabezados,
+                child: Center(child: _menuEncabezados(context)),
+              ),
+              for (final (indice, grupo) in grupos.indexed)
+                if (grupo.any(
+                  (elemento) => visibles.contains(elemento.$1),
+                )) ...[
+                  if (indice > 0) separador,
+                  for (final (nombre, boton, _) in grupo)
+                    if (visibles.contains(nombre)) boton,
+                ],
+              if (ocultos.isNotEmpty) ...[
+                const Spacer(),
+                MenuAnchor(
+                  consumeOutsideTap: true,
+                  menuChildren: [
+                    for (final (indice, menu) in ocultos.indexed) ...[
+                      if (indice > 0) const Divider(height: 8),
+                      ...menu,
+                    ],
+                  ],
+                  builder: (context, menu, _) => IconButton(
+                    key: const Key('formato-mas'),
+                    tooltip: t('Más'),
+                    icon: const Icon(Icons.more_horiz, size: 20),
+                    onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   /// Muestra el nivel de la línea del cursor.
   Widget _menuEncabezados(BuildContext context) => MenuAnchor(
@@ -1817,45 +1993,46 @@ class EstadoEditorNota extends State<EditorNota> {
     );
   }
 
-  Widget _menuInsertar(VisualDensity? densidad) => MenuAnchor(
+  Widget _menuInsertar() => MenuAnchor(
     consumeOutsideTap: true,
-    menuChildren: [
-      for (final (icono, etiqueta, accion) in [
-        ..._inserciones.skip(2),
-        (Icons.today_outlined, 'Fecha de hoy', () => _insertarFecha()),
-        (
-          Icons.schedule_outlined,
-          'Hora actual',
-          () => _insertarFecha(hora: true),
-        ),
-      ])
-        MenuItemButton(
-          key: ValueKey('insertar-$etiqueta'),
-          leadingIcon: Icon(icono, size: 18),
-          onPressed: accion,
-          child: Text(t(etiqueta)),
-        ),
-      if (_fragmentos case final fragmentos when fragmentos.isNotEmpty)
-        SubmenuButton(
-          leadingIcon: const Icon(Icons.extension_outlined, size: 18),
-          menuChildren: [
-            for (final (aporte, texto) in fragmentos)
-              MenuItemButton(
-                onPressed: () => _insertarFragmento(texto),
-                child: Text(aporte.titulo),
-              ),
-          ],
-          child: Text(t('Fragmentos')),
-        ),
-    ],
+    menuChildren: _entradasInsertar(),
     builder: (context, menu, _) => IconButton(
       key: const Key('menu-insertar'),
       tooltip: t('Insertar'),
       icon: const Icon(Icons.add_box_outlined, size: 18),
-      visualDensity: densidad,
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
     ),
   );
+
+  List<Widget> _entradasInsertar() => [
+    for (final (icono, etiqueta, accion) in [
+      ..._inserciones.skip(2),
+      (Icons.today_outlined, 'Fecha de hoy', () => _insertarFecha()),
+      (
+        Icons.schedule_outlined,
+        'Hora actual',
+        () => _insertarFecha(hora: true),
+      ),
+    ])
+      MenuItemButton(
+        key: ValueKey('insertar-$etiqueta'),
+        leadingIcon: Icon(icono, size: 18),
+        onPressed: accion,
+        child: Text(t(etiqueta)),
+      ),
+    if (_fragmentos case final fragmentos when fragmentos.isNotEmpty)
+      SubmenuButton(
+        leadingIcon: const Icon(Icons.extension_outlined, size: 18),
+        menuChildren: [
+          for (final (aporte, texto) in fragmentos)
+            MenuItemButton(
+              onPressed: () => _insertarFragmento(texto),
+              child: Text(aporte.titulo),
+            ),
+        ],
+        child: Text(t('Fragmentos')),
+      ),
+  ];
 
   Widget _titulo(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,

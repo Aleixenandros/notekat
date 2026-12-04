@@ -212,6 +212,55 @@ void main() {
     expect(probador.takeException(), isNull);
   });
 
+  testWidgets('Una traducción personal se restablece al original', (
+    probador,
+  ) async {
+    final c = await preparar(probador, const Size(1280, 900));
+    await probador.tap(find.byTooltip('Opciones'));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('opciones-idiomas')));
+    await probador.pumpAndSettle();
+    final restablecer = find.byKey(const Key('restablecer-idioma'));
+    bool activo() =>
+        probador.widget<ButtonStyleButton>(restablecer).onPressed != null;
+    expect(activo(), isFalse);
+    final xml = find.byKey(const Key('editor-xml'));
+    final original = probador.widget<TextField>(xml).controller!.text;
+    const linea = '<texto clave="Restablecer">Restablecer</texto>';
+    expect(original, contains(linea));
+    await probador.enterText(
+      xml,
+      original.replaceFirst(
+        linea,
+        '<texto clave="Restablecer">Volver a empezar</texto>',
+      ),
+    );
+    await probador.pumpAndSettle();
+    expect(activo(), isTrue);
+    await probador.tap(find.text('Guardar traducción'));
+    await probador.pumpAndSettle();
+    expect(t('Restablecer'), 'Volver a empezar');
+    expect(c.preferencias['idioma_xml_es'], isA<String>());
+
+    await probador.ensureVisible(restablecer);
+    await probador.tap(restablecer);
+    await probador.pumpAndSettle();
+    // Se puede cancelar sin perder nada.
+    await probador.tap(find.text('Cancelar'));
+    await probador.pumpAndSettle();
+    expect(t('Restablecer'), 'Volver a empezar');
+    await probador.tap(restablecer);
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('confirmar-restablecer-idioma')));
+    await probador.pumpAndSettle();
+    expect(t('Restablecer'), 'Restablecer');
+    expect(c.preferencias.containsKey('idioma_xml_es'), isFalse);
+    expect(probador.widget<TextField>(xml).controller!.text, original);
+    expect(find.text('Traducción original restablecida.'), findsOneWidget);
+    expect(activo(), isFalse);
+    expect(probador.takeException(), isNull);
+  });
+
   testWidgets(
     'El ancho y la visibilidad de las columnas se conservan al reabrir',
     (probador) async {

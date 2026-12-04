@@ -8,6 +8,7 @@ import '../dominio/boveda.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'copia_por_objetos.dart';
 import 'plan_compartido.dart';
 import 'transporte.dart';
 
@@ -281,16 +282,36 @@ class ServicioSincronizacion {
       final recibido = documento.contenido == null
           ? null
           : Map<String, dynamic>.from(jsonDecode(documento.contenido!) as Map);
-      final remoto = recibido == null
-          ? const Boveda(notas: [])
-          // Las tareas se comparten aparte, en «plan».
-          : Boveda.desdeJson(recibido..['tareas'] = const []);
-      final planRemoto = PlanCompartido.desdeJson(recibido?['plan']);
-      final planAnterior = PlanCompartido.de(controlador.instantanea);
-      final clavePlan = 'plan_$clave';
+      // Con un destino que guarda objetos, cada nota y cada adjunto van
+      // aparte y solo viaja lo que cambia (AUD-20).
+      final objetos = transporte is ObjetosSincronizacion
+          ? transporte as ObjetosSincronizacion
+          : null;
       final base = Map<String, String>.from(
         controlador.preferencias[clave] as Map? ?? {},
       );
+      final CopiaLeida? leida;
+      if (recibido != null && CopiaPorObjetos.es(recibido)) {
+        if (objetos == null) throw const CopiaRemotaDanada();
+        leida = await CopiaPorObjetos.leer(
+          recibido,
+          objetos,
+          notasLocales: controlador.todasLasNotas,
+          adjuntosLocales: controlador.adjuntos,
+          omitir: controlador.adjuntosLiberados,
+          base: base,
+        );
+      } else {
+        leida = null;
+      }
+      final remoto = recibido == null
+          ? const Boveda(notas: [])
+          : leida?.boveda ??
+                // Las tareas se comparten aparte, en «plan».
+                Boveda.desdeJson(recibido..['tareas'] = const []);
+      final planRemoto = PlanCompartido.desdeJson(recibido?['plan']);
+      final planAnterior = PlanCompartido.de(controlador.instantanea);
+      final clavePlan = 'plan_$clave';
       final inicio = DateTime.now();
       final anteriores = controlador.todasLasNotas;
       final espaciosAnteriores = controlador.espacios;
@@ -356,11 +377,22 @@ class ServicioSincronizacion {
       );
       // Escribir remotamente antes de aplicar; un 412 no modifica la bóveda local.
       // Si el destino ya contiene lo mismo no se vuelve a subir.
+      // Una copia en el formato anterior se convierte aunque no cambie nada.
       final huella = huellaCompartida(compartida, plan: plan.plan);
       final version =
           documento.contenido != null &&
-              huella == huellaCompartida(remoto, plan: planRemoto)
+              huella == huellaCompartida(remoto, plan: planRemoto) &&
+              (objetos == null || (leida != null && !leida.escribir))
           ? documento.version
+          : objetos != null
+          ? await CopiaPorObjetos.escribir(
+              transporte,
+              objetos,
+              compartida: compartida,
+              plan: plan.plan,
+              versionAnterior: documento.version,
+              anterior: leida,
+            )
           : await transporte.escribir(
               jsonEncode({
                 ...compartida.aJson(),

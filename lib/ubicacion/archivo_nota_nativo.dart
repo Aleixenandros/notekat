@@ -13,18 +13,18 @@ bool get puedeMostrarArchivo =>
 
 String? rutaArchivoNota(RepositorioBoveda repositorio, Nota nota) {
   if (!puedeMostrarArchivo) return null;
-  final Directory carpeta;
+  final RepositorioBovedaNativo carpeta;
   if (repositorio is RepositorioBovedaRepartida) {
     // Un espacio con carpeta propia guarda allí sus notas.
     carpeta = repositorio.activos.contains(nota.espacio)
-        ? repositorio.externos[nota.espacio]!.directorio
-        : repositorio.principal.directorio;
+        ? repositorio.externos[nota.espacio]!
+        : repositorio.principal;
   } else if (repositorio is RepositorioBovedaNativo) {
-    carpeta = repositorio.directorio;
+    carpeta = repositorio;
   } else {
     return null;
   }
-  return p.join(carpeta.path, 'notes', '${nota.id}.md');
+  return carpeta.rutaNota(nota.id);
 }
 
 Future<bool> _ejecutar(String programa, List<String> argumentos) async {

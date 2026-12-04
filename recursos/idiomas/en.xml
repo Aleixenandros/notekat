@@ -186,7 +186,6 @@ Choose Edit to write yours.</texto>
   <texto clave="Envía los cambios pendientes, durante 10 segundos como máximo.">Sends pending changes, for up to 10 seconds.</texto>
   <texto clave="Recordar el acceso en este dispositivo">Remember access on this device</texto>
   <texto clave="Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.">Stores the password or permission in the system’s secure storage. Turning it off deletes it.</texto>
-  <texto clave="Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.">With more than 20 MB of attachments, the wait after a change is at least 5 minutes.</texto>
   <texto clave="Restablecer valores">Reset to defaults</texto>
   <texto clave="1 minuto">1 minute</texto>
   <texto clave="{cantidad} minutos">{cantidad} minutes</texto>
@@ -1030,4 +1029,14 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="La dirección no responde como una carpeta WebDAV. Revisa la URL.">The address does not respond as a WebDAV folder. Check the URL.</texto>
   <texto clave="El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.">The server does not provide a strong ETag, which is needed to avoid overwriting changes from another device.</texto>
   <texto clave="No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.">Could not connect. Check the network and the URL; on the web, the server may not allow CORS from this address.</texto>
+  <texto clave="Más">More</texto>
+  <texto clave="Pestañas avanzadas">Advanced tabs</texto>
+  <texto clave="Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.">Named, coloured tab groups, pinned tabs, a vertical tab bar and a module to organise them.</texto>
+  <texto clave="Al activarlo aparece el módulo Pestañas en la barra lateral y el menú de cada pestaña permite fijarla o moverla a un grupo. Si lo desactivas, la fila vuelve a ser sencilla y tus grupos se guardan para cuando lo actives.">Once enabled, the Tabs module appears in the sidebar and each tab's menu lets you pin it or move it to a group. If you disable it, the tab bar goes back to simple and your groups are kept for when you enable it again.</texto>
+  <texto clave="Sin título">Untitled</texto>
+  <texto clave="Importar notas Markdown">Import Markdown notes</texto>
+  <texto clave="¿Restablecer {idioma}?">Reset {idioma}?</texto>
+  <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Your changes to this language are lost and Notekat's own translation comes back. Export the XML first if you want to keep them.</texto>
+  <texto clave="Traducción original restablecida.">Original translation restored.</texto>
+  <texto clave="Restablecer el original">Restore the original</texto>
 </idioma>

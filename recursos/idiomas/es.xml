@@ -186,7 +186,6 @@ Pulsa Editar para escribir la tuya.</texto>
   <texto clave="Envía los cambios pendientes, durante 10 segundos como máximo.">Envía los cambios pendientes, durante 10 segundos como máximo.</texto>
   <texto clave="Recordar el acceso en este dispositivo">Recordar el acceso en este dispositivo</texto>
   <texto clave="Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.">Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.</texto>
-  <texto clave="Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.">Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.</texto>
   <texto clave="Restablecer valores">Restablecer valores</texto>
   <texto clave="1 minuto">1 minuto</texto>
   <texto clave="{cantidad} minutos">{cantidad} minutos</texto>
@@ -1030,4 +1029,14 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="La dirección no responde como una carpeta WebDAV. Revisa la URL.">La dirección no responde como una carpeta WebDAV. Revisa la URL.</texto>
   <texto clave="El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.">El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.</texto>
   <texto clave="No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.">No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.</texto>
+  <texto clave="Más">Más</texto>
+  <texto clave="Pestañas avanzadas">Pestañas avanzadas</texto>
+  <texto clave="Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.">Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.</texto>
+  <texto clave="Al activarlo aparece el módulo Pestañas en la barra lateral y el menú de cada pestaña permite fijarla o moverla a un grupo. Si lo desactivas, la fila vuelve a ser sencilla y tus grupos se guardan para cuando lo actives.">Al activarlo aparece el módulo Pestañas en la barra lateral y el menú de cada pestaña permite fijarla o moverla a un grupo. Si lo desactivas, la fila vuelve a ser sencilla y tus grupos se guardan para cuando lo actives.</texto>
+  <texto clave="Sin título">Sin título</texto>
+  <texto clave="Importar notas Markdown">Importar notas Markdown</texto>
+  <texto clave="¿Restablecer {idioma}?">¿Restablecer {idioma}?</texto>
+  <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.</texto>
+  <texto clave="Traducción original restablecida.">Traducción original restablecida.</texto>
+  <texto clave="Restablecer el original">Restablecer el original</texto>
 </idioma>

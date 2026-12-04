@@ -13,6 +13,8 @@ import 'package:notekat/sincronizacion/transporte_carpeta_nativo.dart';
 import 'package:notekat/ubicacion/archivo_nota.dart';
 import 'package:path/path.dart' as p;
 
+import 'soporte/archivos_notas.dart';
+
 void main() {
   late Directory raiz;
   late UbicacionBovedaNativa ubicacion;
@@ -20,7 +22,7 @@ void main() {
   late String id, propia, comun, adjunto;
   String ruta(String nombre) => p.join(raiz.path, nombre);
   bool existe(String base, String nota) =>
-      File(p.join(ruta(base), 'notes', '$nota.md')).existsSync();
+      archivoNota(ruta(base), nota) != null;
 
   Future<ControladorBoveda> reabrir() async {
     ubicacion = UbicacionBovedaNativa(
@@ -100,7 +102,7 @@ void main() {
       (comun, 'soporte/vault'),
     ]) {
       final archivo = rutaArchivoNota(c.repositorio, c.notaPorId(nota)!)!;
-      expect(archivo, p.join(ruta(base), 'notes', '$nota.md'));
+      expect(archivo, archivoNota(ruta(base), nota)!.path);
       expect(File(archivo).existsSync(), isTrue);
     }
   });
@@ -199,8 +201,7 @@ void main() {
     expect(c.estadoGuardado, EstadoGuardado.error);
     expect(Directory(ruta('trabajo')).existsSync(), isFalse);
     expect(
-      File(p.join(ruta('soporte/vault'), 'notes', '$comun.md'))
-          .readAsStringSync(),
+      archivoNota(ruta('soporte/vault'), comun)!.readAsStringSync(),
       contains('nuevo'),
     );
     await Directory(ruta('desmontado')).rename(ruta('trabajo'));

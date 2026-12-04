@@ -186,7 +186,6 @@ Seleciona Editar para escrever a tua.</texto>
   <texto clave="Envía los cambios pendientes, durante 10 segundos como máximo.">Envia as alterações pendentes, durante 10 segundos no máximo.</texto>
   <texto clave="Recordar el acceso en este dispositivo">Lembrar o acesso neste dispositivo</texto>
   <texto clave="Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.">Guarda a palavra-passe ou a permissão no armazenamento seguro do sistema. Ao desativar, são apagadas.</texto>
-  <texto clave="Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.">Com mais de 20 MB de anexos, a espera após uma alteração é de pelo menos 5 minutos.</texto>
   <texto clave="Restablecer valores">Repor valores</texto>
   <texto clave="1 minuto">1 minuto</texto>
   <texto clave="{cantidad} minutos">{cantidad} minutos</texto>
@@ -1030,4 +1029,14 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="La dirección no responde como una carpeta WebDAV. Revisa la URL.">O endereço não responde como uma pasta WebDAV. Verifique o URL.</texto>
   <texto clave="El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.">O servidor não oferece ETag forte, necessário para não sobrescrever as alterações de outro dispositivo.</texto>
   <texto clave="No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.">Não foi possível ligar. Verifique a rede e o URL; na web, o servidor pode não permitir CORS a partir deste endereço.</texto>
+  <texto clave="Más">Mais</texto>
+  <texto clave="Pestañas avanzadas">Abas avançadas</texto>
+  <texto clave="Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.">Grupos de abas com nome e cor, abas fixadas, barra vertical e um módulo para as organizar.</texto>
+  <texto clave="Al activarlo aparece el módulo Pestañas en la barra lateral y el menú de cada pestaña permite fijarla o moverla a un grupo. Si lo desactivas, la fila vuelve a ser sencilla y tus grupos se guardan para cuando lo actives.">Ao ativá-lo, o módulo Abas aparece na barra lateral e o menu de cada aba permite fixá-la ou movê-la para um grupo. Se o desativar, a barra volta a ser simples e os seus grupos ficam guardados para quando o voltar a ativar.</texto>
+  <texto clave="Sin título">Sem título</texto>
+  <texto clave="Importar notas Markdown">Importar notas Markdown</texto>
+  <texto clave="¿Restablecer {idioma}?">Repor {idioma}?</texto>
+  <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Perde as suas alterações neste idioma e volta a tradução incluída no Notekat. Exporte primeiro o XML se as quiser guardar.</texto>
+  <texto clave="Traducción original restablecida.">Tradução original reposta.</texto>
+  <texto clave="Restablecer el original">Repor o original</texto>
 </idioma>

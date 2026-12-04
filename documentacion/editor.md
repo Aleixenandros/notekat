@@ -62,6 +62,8 @@ Una pestaña se cierra con su aspa, con el botón central del ratón o con **Ctr
 
 **Ctrl+Tab** y **Ctrl+Mayús+Tab** pasan a la pestaña siguiente o a la anterior, también en macOS. Además sirven **Ctrl+AvPág** y **Ctrl+RePág**; en macOS, **Cmd+Alt+→** y **Cmd+Alt+←**.
 
+Lo que sigue, fijar, agrupar y la fila vertical, lo trae el plugin **Pestañas avanzadas** ([detalles](plugins.md#pestañas-avanzadas)). Sin él, la fila es la sencilla que se acaba de describir.
+
 **Fijar pestaña**, en su menú, la deja delante de todas en forma compacta, sin aspa. **Cerrar las demás** y **Cerrar las de la derecha** no cierran las fijadas.
 
 **Grupos**: el menú de una pestaña ofrece **Mover a grupo**, con los grupos existentes y **Nuevo grupo**. Cada grupo tiene nombre y uno de ocho colores, y se ve como una etiqueta delante de sus pestañas, que llevan una franja de ese color. Pulsar la etiqueta pliega el grupo: solo queda la etiqueta, salvo la pestaña a la vista. Con el botón derecho o una pulsación larga, la etiqueta ofrece **Editar**, **Plegar** o **Desplegar**, **Adelantar** y **Atrasar** el grupo, **Desagrupar** y **Cerrar grupo**. Arrastrar una pestaña la lleva al grupo en el que se suelta. Una pestaña que se reabre recupera su grupo o su fijación.
@@ -79,9 +81,11 @@ El botón **Ordenar notas** del listado permite elegir última modificación, cr
 
 ## Carpetas y subcarpetas
 
-El menú de una carpeta permite crear notas y carpetas dentro de ella, moverla (también a la raíz), exportarla, renombrarla o eliminarla. En escritorio, las notas y carpetas se arrastran a otra carpeta, o al hueco libre o la cabecera de la lista para dejarlas en la raíz; en el móvil se usa **Mover a carpeta** o **Mover carpeta**. Eliminar una carpeta no borra notas: su contenido pasa a la que la contenía. Escribir `Trabajo/Clientes` al crear una carpeta crea las dos.
+El menú de una carpeta permite crear notas y carpetas dentro de ella, moverla (también a la raíz), exportarla, renombrarla o eliminarla. En escritorio, las notas y carpetas se arrastran a otra carpeta, o al hueco libre o la cabecera de la lista para dejarlas en la raíz; en el móvil se usa **Mover a carpeta** o **Mover carpeta**. Eliminar una carpeta no borra notas: su contenido pasa a la que la contenía. Escribir `Trabajo/Clientes` al crear una carpeta crea las dos. **Mover a carpeta** despliega el destino para que la nota siga a la vista.
 
-Las carpetas son lógicas: no se corresponden con carpetas del disco. Una versión anterior a la 0.4.0 muestra la ruta completa como nombre. Una carpeta ya existente llamada «A/B» pasa a verse como «B» dentro de «A».
+Al abrir una nota desde una pestaña, la apertura rápida, un enlace o la búsqueda, el árbol despliega su carpeta y la lleva a la vista. Fuera del árbol (búsqueda, favoritas, etiquetas, papelera), cada nota indica su carpeta antes del extracto.
+
+En escritorio y móvil, las carpetas se corresponden con las del disco: `notes/<espacio>/<carpeta>/<título>.md`. En web se guardan en el navegador. Una versión anterior a la 0.4.0 muestra la ruta completa como nombre. Una carpeta ya existente llamada «A/B» pasa a verse como «B» dentro de «A».
 
 ## Buscar y reemplazar
 
@@ -101,6 +105,8 @@ Los **enlaces entrantes** del panel de detalles muestran la frase de cada nota q
 ## Formato y deshacer
 
 El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado `==texto==`. **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
+
+En pantallas estrechas la barra ocupa una sola línea, sin desplazarse: deshacer, rehacer y el menú **T** están siempre, después van las acciones más usadas (lista, enlace web, negrita, cursiva, tarea…) que quepan, y el resto está en **Más** (**⋯**), en el mismo orden que en la barra ancha. Con más anchura caben más botones; cuando caben todos, **Más** desaparece.
 
 La barra de formato aplica listas, listas numeradas, tareas, citas y títulos a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
 
@@ -193,7 +199,7 @@ El límite es de **100 MB por archivo** y **512 MB de adjuntos por bóveda**, in
 
 En escritorio y móvil, los binarios se guardan en `attachments/`, junto a `notes/` y `workspace.json`. En web se utiliza un almacén separado de IndexedDB; actualizar desde la versión anterior conserva las notas existentes. Los archivos no se vuelven a escribir con cada cambio del texto. Se comprueban tamaño e integridad al leer una bóveda.
 
-La sincronización WebDAV/carpeta incluye los adjuntos y reúne las copias necesarias para las notas en conflicto, también cuando se adjunta un archivo durante el envío. No sincroniza rutas de origen ni credenciales. El documento remoto contiene los binarios codificados en base64, por lo que su tamaño y el tiempo de sincronización aumentan al añadir vídeos grandes.
+La sincronización incluye los adjuntos y reúne las copias necesarias para las notas en conflicto, también cuando se adjunta un archivo durante el envío. No sincroniza rutas de origen ni credenciales. Cada adjunto se guarda en la copia remota como un archivo aparte, tal cual, y solo se envía o descarga una vez: un vídeo grande no hace más lentas las sincronizaciones siguientes.
 
 Las bóvedas con adjuntos utilizan el formato 2. Los clientes anteriores rechazan ese formato; actualiza Notekat en todos los dispositivos antes de sincronizarlos. Las bóvedas antiguas sin adjuntos siguen siendo compatibles.
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,9 @@ class DriveFalso {
   var reservados = 0;
   var creados = 0;
 
+  /// Objetos de la sincronización por partes: identificador → nombre y datos.
+  final objetos = <String, ({String nombre, List<int> datos})>{};
+
   String get base => 'http://127.0.0.1:${servidor.port}';
 
   Future<void> iniciar() async {
@@ -61,6 +65,25 @@ class DriveFalso {
         r.write(
           jsonEncode({
             'ids': [for (var i = 0; i < cantidad; i++) 'id${++reservados}'],
+          }),
+        );
+      } else if (ruta == '/drive/v3/files' &&
+          !p.uri.queryParameters['q']!.contains('name =')) {
+        // Listado de objetos: todo lo de la carpeta privada, con su nombre.
+        final todos = [
+          for (final id in archivos.keys)
+            {'id': id, 'name': 'notekat-boveda.json'},
+          for (final MapEntry(:key, :value) in objetos.entries)
+            {'id': key, 'name': value.nombre},
+        ];
+        final desde = int.parse(p.uri.queryParameters['pageToken'] ?? '0');
+        final hasta = porPagina == null
+            ? todos.length
+            : (desde + porPagina!).clamp(0, todos.length);
+        r.write(
+          jsonEncode({
+            'files': todos.sublist(desde, hasta),
+            if (hasta < todos.length) 'nextPageToken': '$hasta',
           }),
         );
       } else if (ruta == '/drive/v3/files') {
@@ -89,6 +112,25 @@ class DriveFalso {
             if (hasta < todos.length) 'nextPageToken': '$hasta',
           }),
         );
+      } else if (ruta == '/upload/drive/v3/files' &&
+          p.uri.queryParameters['uploadType'] == 'multipart') {
+        final limite = p.headers.contentType!.parameters['boundary']!;
+        final cuerpo = latin1.decode(
+          await p.fold<List<int>>([], (a, b) => a..addAll(b)),
+        );
+        final partes = cuerpo.split('--$limite');
+        String contenidoDe(String parte) =>
+            parte.substring(parte.indexOf('\r\n\r\n') + 4, parte.length - 2);
+        final metadatos = Map<String, dynamic>.from(
+          jsonDecode(utf8.decode(latin1.encode(contenidoDe(partes[1])))) as Map,
+        );
+        expect(metadatos['parents'], ['appDataFolder']);
+        final nuevo = 'obj${objetos.length}';
+        objetos[nuevo] = (
+          nombre: metadatos['name'] as String,
+          datos: latin1.encode(contenidoDe(partes[2])),
+        );
+        r.write(jsonEncode({'id': nuevo}));
       } else if (ruta == '/upload/drive/v3/files') {
         expect(p.uri.queryParameters['uploadType'], 'resumable');
         final datos = Map<String, dynamic>.from(
@@ -110,7 +152,13 @@ class DriveFalso {
           );
         }
       } else if (p.method == 'DELETE') {
-        r.statusCode = archivos.remove(id) == null ? 404 : 204;
+        r.statusCode = archivos.remove(id) == null && objetos.remove(id) == null
+            ? 404
+            : 204;
+      } else if (objetos[id] case final objeto?) {
+        r
+          ..headers.contentType = ContentType.binary
+          ..add(objeto.datos);
       } else if (archivos.containsKey(id)) {
         r.write(archivos[id]!.contenido);
       } else {
@@ -185,6 +233,40 @@ void main() {
       expect((await a.leer()).contenido, aceptadas[0] ? 'de A' : 'de B');
     });
   }
+
+  test('Drive guarda objetos aparte de la copia', () async {
+    final t = transporte(bueno);
+    addTearDown(t.cerrar);
+    final n = 'n-${'a' * 64}';
+    final a = 'a-${'b' * 64}';
+    // Bytes que no son texto válido: deben llegar intactos.
+    final datos = Uint8List.fromList([0, 255, 13, 10, 45, 45, 1]);
+    expect(await t.leerObjeto(n), isNull);
+    await t.escribirObjeto(n, datos);
+    await t.escribirObjeto(a, Uint8List.fromList([7]));
+    // Ya está: no se vuelve a subir.
+    await t.escribirObjeto(n, datos);
+    expect(drive.objetos, hasLength(2));
+    expect(drive.objetos.values.map((o) => o.nombre), {
+      'notekat-objeto-$n',
+      'notekat-objeto-$a',
+    });
+
+    // La copia sigue siendo la única versión.
+    await t.escribir('{"x":1}', null);
+    expect((await t.leer()).contenido, '{"x":1}');
+
+    // Otro dispositivo, con el listado por páginas.
+    drive.porPagina = 1;
+    final otro = transporte(bueno);
+    addTearDown(otro.cerrar);
+    expect(await otro.leerObjeto(n), datos);
+    await otro.borrarObjeto(n);
+    await otro.borrarObjeto(n);
+    expect(await otro.leerObjeto(n), isNull);
+    expect(drive.objetos.values.single.nombre, 'notekat-objeto-$a');
+    expect(() => otro.leerObjeto('../x'), throwsArgumentError);
+  });
 
   test('Drive renueva el token una vez tras un 401', () async {
     drive.tokenValido = 'nuevo';

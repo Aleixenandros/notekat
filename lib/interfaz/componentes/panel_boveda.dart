@@ -81,12 +81,49 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
   bool _modoSeleccion = false;
   bool _carpetasAbiertas = true;
   bool _etiquetasAbiertas = false;
+  final _desplazamientoArbol = ScrollController();
+  final _claveSeleccionada = GlobalKey(debugLabel: 'nota-seleccionada');
+
+  /// Última nota que se ha llevado a la vista en el árbol.
+  String? _revelada;
 
   @override
   void dispose() {
     _buscador.dispose();
     _focoBuscador.dispose();
+    _desplazamientoArbol.dispose();
     super.dispose();
+  }
+
+  /// Lleva la nota abierta a la vista del árbol, también si no estaba
+  /// construida por quedar lejos.
+  void _mostrarEnArbol(String id, {bool reintento = false}) {
+    if (!mounted || !widget.controller.arbolVisible) return;
+    final contexto = _claveSeleccionada.currentContext;
+    if (contexto != null) {
+      // Solo se desplaza lo justo; si ya se ve, nada.
+      for (final politica in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(contexto, alignmentPolicy: politica);
+      }
+      return;
+    }
+    if (reintento || !_desplazamientoArbol.hasClients) return;
+    final indice = widget.controller.arbol.indexWhere((e) => e.nota?.id == id);
+    if (indice < 0) return;
+    // Aproximado: las filas del árbol miden unos 30 px.
+    final posicion = _desplazamientoArbol.position;
+    _desplazamientoArbol.jumpTo(
+      (indice * 30.0 - posicion.viewportDimension / 2).clamp(
+        0,
+        posicion.maxScrollExtent,
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _mostrarEnArbol(id, reintento: true),
+    );
   }
 
   bool get _buscadorVisible =>
@@ -709,18 +746,31 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     final entradas = c.arbol;
     if (entradas.isEmpty) return vacio;
     final plegadas = c.carpetasPlegadas;
+    final seleccionada = c.notaSeleccionada?.id;
+    if (seleccionada != _revelada) {
+      _revelada = seleccionada;
+      if (seleccionada != null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _mostrarEnArbol(seleccionada),
+        );
+      }
+    }
     // El hueco libre de la lista es la raíz; una nota, la carpeta que la tiene.
     final lista = ListView.builder(
       key: const Key('arbol-notas'),
+      controller: _desplazamientoArbol,
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 28),
       itemCount: entradas.length,
       itemBuilder: (context, indice) {
         final (:carpeta, :nota, :nivel, :cantidad) = entradas[indice];
         if (nota != null) {
-          return _destino(
+          final contenido = _destino(
             nota.carpeta,
             fila(nota, arbol: true, sangria: _sangria(nivel)),
           );
+          return nota.id == seleccionada
+              ? KeyedSubtree(key: _claveSeleccionada, child: contenido)
+              : contenido;
         }
         return _filaCarpeta(
           context,
@@ -1023,9 +1073,15 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                                   titulo,
                                   const SizedBox(height: 2),
                                   Text(
-                                    nota.extracto.isEmpty
-                                        ? t('Una página en blanco')
-                                        : nota.extracto,
+                                    [
+                                      // Fuera del árbol, dónde está la nota.
+                                      if (nota.carpeta.isNotEmpty &&
+                                          c.carpeta != nota.carpeta)
+                                        RutaCarpeta.legible(nota.carpeta),
+                                      nota.extracto.isEmpty
+                                          ? t('Una página en blanco')
+                                          : nota.extracto,
+                                    ].join(' · '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(

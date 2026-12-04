@@ -34,7 +34,11 @@ void main() {
 
   Future<ControladorBoveda> abrir({int cuantas = 3}) async {
     final repositorio = RepositorioMemoria()
-      ..guardada = Boveda(notas: notas(), idSeleccionada: 'a');
+      ..guardada = Boveda(
+        notas: notas(),
+        idSeleccionada: 'a',
+        preferencias: {'plugin_pestanas': true},
+      );
     final c = ControladorBoveda(repositorio);
     await c.inicializar();
     for (final id in titulos.keys.take(cuantas)) {
@@ -449,7 +453,11 @@ void main() {
 
   test('Las pestañas abiertas vuelven en la sesión siguiente', () async {
     final repositorio = RepositorioMemoria()
-      ..guardada = Boveda(notas: notas(), idSeleccionada: 'a');
+      ..guardada = Boveda(
+        notas: notas(),
+        idSeleccionada: 'a',
+        preferencias: {'plugin_pestanas': true},
+      );
     final c = ControladorBoveda(repositorio);
     addTearDown(c.dispose);
     await c.inicializar();

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin formato="1" id="pestanas" version="1.0.0" tipo="integrado">
+  <nombre>Pestañas avanzadas</nombre>
+  <descripcion>Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.</descripcion>
+  <autor>Aleixenandros</autor>
+  <web>https://github.com/Aleixenandros/notekat</web>
+</plugin>

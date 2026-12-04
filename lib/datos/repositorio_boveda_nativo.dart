@@ -8,8 +8,10 @@ import 'package:yaml/yaml.dart';
 import '../dominio/nota.dart';
 import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
+import '../dominio/espacio.dart';
 import '../dominio/version_nota.dart';
 import 'repositorio_boveda.dart';
+import 'rutas_notas.dart';
 import 'ubicacion_boveda.dart';
 import 'ubicacion_boveda_nativa.dart';
 
@@ -73,7 +75,9 @@ Future<Directory?> directorioBovedaPortable(
   return Directory(p.join(raiz, 'datos', 'boveda'));
 }
 
-/// Cada nota es un documento Markdown independiente con metadatos YAML.
+/// Cada nota es un documento Markdown independiente con metadatos YAML, en
+/// `notes/<espacio>/<carpeta>/<título>.md` (ver [RutasNotas]). La nota se
+/// reconoce por el identificador de su cabecera, no por el nombre del archivo.
 /// Las notas eliminadas se conservan en la papelera y pueden restaurarse.
 class RepositorioBovedaNativo implements RepositorioBoveda {
   RepositorioBovedaNativo(
@@ -99,7 +103,28 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     }
   }
 
+  /// Formato de `workspace.json` con las notas en carpetas legibles. Notekat
+  /// 0.9 solo acepta del 1 al 3: no abre la bóveda en lugar de verla vacía.
+  static const formatoCarpetas = 4;
+
   final Map<String, String> _archivosGuardados = {};
+
+  /// Ruta de cada nota, relativa a la bóveda y con `/`.
+  final Map<String, String> _rutas = {};
+
+  /// Copias idénticas de una nota que dejó un traslado interrumpido.
+  final Set<String> _sobrantes = {};
+
+  /// Carpetas de `notes/` que esta bóveda ha usado: solo esas se retiran al
+  /// quedarse vacías.
+  final Set<String> _carpetasConocidas = {};
+
+  /// La nota con la que se escribió cada archivo: si es la misma, ni se
+  /// vuelve a componer su texto.
+  final Map<String, Nota> _notasEscritas = {};
+
+  /// Lo último escrito en workspace.json, para no reescribirlo igual.
+  String? _opcionesGuardadas;
   final Set<String> _adjuntosGuardados = {};
   final Map<String, List<VersionNota>> _historialGuardado = {};
 
@@ -119,33 +144,71 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
             jsonDecode(await archivoOpciones.readAsString()) as Map,
           )
         : <String, dynamic>{'version': 1};
-    final carpetaNotas = Directory(p.join(directorio.path, 'notes'));
-    final notas = <Nota>[];
+    if (opciones['version'] == formatoCarpetas) opciones['version'] = 3;
+    final carpetaNotas = Directory(p.join(directorio.path, RutasNotas.raiz));
     final purgadas = (opciones['purged'] as Map? ?? {}).keys.toSet();
     _ignorados.clear();
+    _rutas.clear();
+    _sobrantes.clear();
+    _carpetasConocidas.clear();
+    final leidas = <String, Nota>{};
     if (await carpetaNotas.exists()) {
-      await for (final entry in carpetaNotas.list(followLinks: false)) {
+      await for (final entry in carpetaNotas.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        final ruta = p
+            .relative(entry.path, from: directorio.path)
+            .replaceAll(r'\', '/');
+        if (entry is Directory) {
+          _carpetasConocidas.add(ruta);
+          continue;
+        }
         if (entry is! File || p.extension(entry.path) != '.md') continue;
         final String fuente;
         final Nota nota;
         // Un archivo ilegible no impide abrir las demás notas. Se deja como
-        // está: guardar solo toca los archivos que ha leído.
+        // está y su ruta no se usa para otra nota.
         try {
           fuente = await entry.readAsString();
           nota = _leerNota(fuente);
         } catch (_) {
-          _ignorados.add(p.join('notes', p.basename(entry.path)));
+          _ignorados.add(ruta);
           continue;
         }
-        if (p.basenameWithoutExtension(entry.path) != nota.id) {
-          _ignorados.add(p.join('notes', p.basename(entry.path)));
+        final previa = leidas[nota.id];
+        if (previa != null) {
+          // Un traslado interrumpido deja la nota en dos sitios: vale la más
+          // reciente. Una copia distinta (hecha a mano, por ejemplo) se
+          // avisa y no se toca.
+          final masNueva = nota.modificadaEl.isAfter(previa.modificadaEl);
+          final descartada = masNueva ? _rutas[nota.id]! : ruta;
+          final textoDescartado = masNueva
+              ? _archivosGuardados[nota.id]!
+              : fuente;
+          if (masNueva) {
+            leidas[nota.id] = nota;
+            _rutas[nota.id] = ruta;
+            _archivosGuardados[nota.id] = fuente;
+          }
+          if (textoDescartado == _archivosGuardados[nota.id] ||
+              _soloCambiaLaFecha(textoDescartado, leidas[nota.id]!)) {
+            _sobrantes.add(descartada);
+          } else {
+            _ignorados.add(descartada);
+          }
           continue;
         }
+        leidas[nota.id] = nota;
+        _rutas[nota.id] = ruta;
         _archivosGuardados[nota.id] = fuente;
-        // Quedó a medias el borrado: se completa al guardar.
-        if (!purgadas.contains(nota.id)) notas.add(nota);
       }
     }
+    // Quedó a medias el borrado: se completa al guardar.
+    final notas = [
+      for (final nota in leidas.values)
+        if (!purgadas.contains(nota.id)) nota,
+    ];
     if (notas.isEmpty && !await archivoOpciones.exists()) {
       // Sin nada legible no hay bóveda que abrir, pero tampoco una vacía.
       if (_ignorados.isNotEmpty) {
@@ -188,6 +251,28 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
   /// Archivos de la última carga que no se pudieron leer, relativos a la
   /// carpeta de la bóveda.
   final Set<String> _ignorados = {};
+
+  /// Las dos copias son la misma nota salvo la fecha de modificación.
+  static bool _soloCambiaLaFecha(String fuente, Nota nota) {
+    try {
+      final otra = _leerNota(fuente);
+      return otra.titulo == nota.titulo &&
+          otra.contenido == nota.contenido &&
+          otra.carpeta == nota.carpeta &&
+          otra.espacio == nota.espacio;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ruta del archivo de una nota en esta carpeta, si está en ella.
+  String? rutaNota(String id) => switch (_rutas[id]) {
+    null => null,
+    final ruta => p.joinAll([directorio.path, ...ruta.split('/')]),
+  };
+
+  File _archivo(String ruta) =>
+      File(p.joinAll([directorio.path, ...ruta.split('/')]));
 
   static Nota _leerNota(String fuente) {
     final normalizado = fuente.replaceAll('\r\n', '\n');
@@ -258,61 +343,40 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         _historialGuardado[entrada.key] = entrada.value;
       }
     }
-    final carpetaNotas = await Directory(p.join(directorio.path, 'notes'))
-        .create(recursive: true);
-    for (final nota in boveda.notas) {
-      // Los escalares JSON son YAML válido y escapan los títulos del usuario.
-      final metadatos = nota
-          .aJson(incluirContenido: false)
-          .entries
-          .map((entry) => '${entry.key}: ${jsonEncode(entry.value)}')
-          .join('\n');
-      final fuente = '---\n$metadatos\n---\n${nota.contenido}';
-      if (_archivosGuardados[nota.id] == fuente) continue;
-      if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(nota.id)) {
-        throw const FormatException('Identificador de nota no válido.');
-      }
-      // Una nota que no se pudo leer y vuelve, por ejemplo al sincronizar, no
-      // sustituye al archivo: este se aparta para revisarlo.
-      final ilegible = p.join('notes', '${nota.id}.md');
-      if (_ignorados.remove(ilegible)) {
-        final archivo = File(p.join(directorio.path, ilegible));
-        if (await archivo.exists()) {
-          var apartado = '${archivo.path}.danada';
-          for (var i = 2; await File(apartado).exists(); i++) {
-            apartado = '${archivo.path}.danada-$i';
-          }
-          await archivo.rename(apartado);
-        }
-      }
-      await _escribirAtomico(
-        File(p.join(carpetaNotas.path, '${nota.id}.md')),
-        fuente,
-      );
-      _archivosGuardados[nota.id] = fuente;
-    }
-    await _escribirAtomico(
-      File(p.join(directorio.path, 'workspace.json')),
-      const JsonEncoder.withIndent('  ').convert(
-        boveda.aJson(
-          incluirNotas: false,
-          incluirDatosAdjuntos: false,
-          incluirHistorial: false,
-        ),
+    // Primero la marca de formato y las eliminaciones: una versión anterior
+    // ya no abre la bóveda mientras se ordenan sus archivos.
+    final opciones = const JsonEncoder.withIndent('  ').convert({
+      ...boveda.aJson(
+        incluirNotas: false,
+        incluirDatosAdjuntos: false,
+        incluirHistorial: false,
       ),
-    );
+      'version': formatoCarpetas,
+    });
+    if (opciones != _opcionesGuardadas) {
+      await _escribirAtomico(
+        File(p.join(directorio.path, 'workspace.json')),
+        opciones,
+      );
+      _opcionesGuardadas = opciones;
+    }
     nueva = false;
     // Después de anotar la eliminación, para que un corte no las recupere.
     for (final id in boveda.purgadas.keys) {
-      if (_archivosGuardados.containsKey(id)) {
-        await _borrar(File(p.join(carpetaNotas.path, '$id.md')));
-        _archivosGuardados.remove(id);
-      }
+      final ruta = _rutas.remove(id);
+      if (ruta != null) await _borrar(_archivo(ruta));
+      _archivosGuardados.remove(id);
+      _notasEscritas.remove(id);
       if (_historialGuardado.containsKey(id)) {
         await _borrar(File(p.join(directorio.path, 'history', '$id.json')));
         _historialGuardado.remove(id);
       }
     }
+    for (final ruta in _sobrantes) {
+      await _borrar(_archivo(ruta));
+    }
+    _sobrantes.clear();
+    await _colocarNotas(boveda);
     // Ya no figuran en workspace.json: nada volverá a cargarlos.
     if (retirarSobrantes) {
       final vigentes = {for (final adjunto in boveda.adjuntos) adjunto.id};
@@ -328,10 +392,12 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     required Set<String> notas,
     required Set<String> adjuntos,
   }) async {
-    for (final id in _archivosGuardados.keys.where(notas.contains).toList()) {
-      await _borrar(File(p.join(directorio.path, 'notes', '$id.md')));
+    for (final id in _rutas.keys.where(notas.contains).toList()) {
+      await _borrar(_archivo(_rutas.remove(id)!));
       _archivosGuardados.remove(id);
+      _notasEscritas.remove(id);
     }
+    if (notas.isNotEmpty) await _retirarCarpetasVacias(const {});
     for (final id in _historialGuardado.keys.where(notas.contains).toList()) {
       await _borrar(File(p.join(directorio.path, 'history', '$id.json')));
       _historialGuardado.remove(id);
@@ -340,6 +406,155 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
       await _borrar(File(p.join(directorio.path, 'attachments', id)));
       _adjuntosGuardados.remove(id);
     }
+  }
+
+  /// Escribe las notas que han cambiado y lleva cada archivo a su ruta. Un
+  /// archivo nunca se borra antes de que su sustituto esté escrito.
+  Future<void> _colocarNotas(Boveda boveda) async {
+    final enBoveda = {for (final nota in boveda.notas) nota.id};
+    final destinos = RutasNotas.asignar(
+      boveda.notas,
+      boveda.espacios,
+      actuales: _rutas,
+      ocupadas: {
+        ..._ignorados.where((r) => r.startsWith('${RutasNotas.raiz}/')),
+        // Las que esta carpeta aún tiene pero ya van en otra.
+        for (final MapEntry(:key, :value) in _rutas.entries)
+          if (!enBoveda.contains(key)) value,
+      },
+    );
+    final ocupantes = {
+      for (final MapEntry(:key, :value) in _rutas.entries)
+        RutasNotas.clave(value): key,
+    };
+    for (final nota in boveda.notas) {
+      final destino = destinos[nota.id]!;
+      final actual = _rutas[nota.id];
+      if (actual == destino &&
+          identical(_notasEscritas[nota.id], nota) &&
+          _archivosGuardados.containsKey(nota.id)) {
+        continue;
+      }
+      if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(nota.id)) {
+        throw const FormatException('Identificador de nota no válido.');
+      }
+      // Los escalares JSON son YAML válido y escapan los títulos del usuario.
+      final metadatos = nota
+          .aJson(incluirContenido: false)
+          .entries
+          .map((entry) => '${entry.key}: ${jsonEncode(entry.value)}')
+          .join('\n');
+      final fuente = '---\n$metadatos\n---\n${nota.contenido}';
+      if (actual == destino && _archivosGuardados[nota.id] == fuente) {
+        _notasEscritas[nota.id] = nota;
+        continue;
+      }
+      // El sitio lo tiene otra nota que también se va: se aparta antes a un
+      // nombre que se sigue leyendo si algo se interrumpe.
+      final otra = ocupantes[RutasNotas.clave(destino)];
+      if (otra != null && otra != nota.id) {
+        final apartada = '${RutasNotas.raiz}/.moviendo-$otra.md';
+        await _renombrar(_rutas[otra]!, apartada);
+        ocupantes
+          ..remove(RutasNotas.clave(_rutas[otra]!))
+          ..[RutasNotas.clave(apartada)] = otra;
+        _rutas[otra] = apartada;
+      }
+      var pendienteDeBorrar = actual;
+      if (actual != null && actual != destino) {
+        // Solo cambian mayúsculas, o se mueve sin cambiar: basta renombrar.
+        if (RutasNotas.clave(actual) == RutasNotas.clave(destino) ||
+            _archivosGuardados[nota.id] == fuente) {
+          await _renombrar(actual, destino);
+          pendienteDeBorrar = null;
+        }
+      }
+      if (pendienteDeBorrar == destino) pendienteDeBorrar = null;
+      if (_archivosGuardados[nota.id] != fuente ||
+          !await _archivo(destino).exists()) {
+        await _archivo(destino).parent.create(recursive: true);
+        await _escribirAtomico(_archivo(destino), fuente);
+      }
+      if (pendienteDeBorrar != null) await _borrar(_archivo(pendienteDeBorrar));
+      if (actual != null) ocupantes.remove(RutasNotas.clave(actual));
+      ocupantes[RutasNotas.clave(destino)] = nota.id;
+      _rutas[nota.id] = destino;
+      _archivosGuardados[nota.id] = fuente;
+      _notasEscritas[nota.id] = nota;
+    }
+    await _crearCarpetas(boveda);
+  }
+
+  /// El árbol de carpetas de cada espacio con notas aquí, aunque estén vacías.
+  Future<void> _crearCarpetas(Boveda boveda) async {
+    final espacios = {
+      Espacio.idPrincipal,
+      for (final nota in boveda.notas) nota.espacio,
+    };
+    final nombres = RutasNotas.carpetasEspacios(boveda.espacios);
+    final carpetas = <String>{
+      for (final id in espacios)
+        if (nombres[id] case final nombre?)
+          for (final carpeta in [
+            '',
+            ...id == Espacio.idPrincipal
+                ? boveda.carpetas
+                : boveda.espacios
+                          .where((e) => e.id == id)
+                          .firstOrNull
+                          ?.carpetas ??
+                      const <String>[],
+          ])
+            RutasNotas.carpeta(nombre, carpeta),
+      for (final ruta in _rutas.values) p.posix.dirname(ruta),
+    };
+    // Con sus antecesoras: también se conservan.
+    final queridas = <String>{RutasNotas.raiz};
+    for (final carpeta in carpetas) {
+      for (
+        var actual = carpeta;
+        actual != RutasNotas.raiz && actual != '.';
+        actual = p.posix.dirname(actual)
+      ) {
+        queridas.add(actual);
+      }
+    }
+    for (final carpeta in carpetas) {
+      await Directory(p.joinAll([directorio.path, ...carpeta.split('/')]))
+          .create(recursive: true);
+    }
+    await _retirarCarpetasVacias(queridas);
+    _carpetasConocidas.addAll(queridas.difference({RutasNotas.raiz}));
+  }
+
+  /// Retira las carpetas de `notes/` que usó esta bóveda y han quedado vacías.
+  /// Una carpeta con cualquier otro archivo se queda.
+  Future<void> _retirarCarpetasVacias(Set<String> queridas) async {
+    final candidatas =
+        _carpetasConocidas.where((c) => !queridas.contains(c)).toList()
+          // Las más profundas primero.
+          ..sort((a, b) => b.length.compareTo(a.length));
+    for (final carpeta in candidatas) {
+      final directorioVacio = Directory(
+        p.joinAll([directorio.path, ...carpeta.split('/')]),
+      );
+      try {
+        if (await directorioVacio.exists() &&
+            await directorioVacio.list().isEmpty) {
+          await directorioVacio.delete();
+        }
+        if (!await directorioVacio.exists()) {
+          _carpetasConocidas.remove(carpeta);
+        }
+      } on FileSystemException {
+        continue; // Otra aplicación la está usando: se intentará otra vez.
+      }
+    }
+  }
+
+  Future<void> _renombrar(String origen, String destino) async {
+    await _archivo(destino).parent.create(recursive: true);
+    await _archivo(origen).rename(_archivo(destino).path);
   }
 
   Future<void> _borrar(File archivo) async {

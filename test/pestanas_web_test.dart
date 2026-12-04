@@ -112,15 +112,21 @@ void main() {
 
   /// La bóveda tal como está escrita, sin las copias apartadas.
   Future<List<String>> titulosGuardados() async {
-    final transaccion = base.transaction('workspace', idbModeReadOnly);
-    final fuente = await transaccion
-        .objectStore('workspace')
-        .getObject('vault');
-    await transaccion.completed;
-    return [
-      for (final nota in (jsonDecode(fuente as String) as Map)['notes'] as List)
-        (nota as Map)['title'] as String,
+    final transaccion = base.transactionList([
+      'workspace',
+      'notes',
+    ], idbModeReadOnly);
+    final vault = await transaccion.objectStore('workspace').getObject('vault');
+    final notas = transaccion.objectStore('notes');
+    final titulos = [
+      for (final id
+          in (jsonDecode(vault as String) as Map)['noteOrder'] as List)
+        (jsonDecode(await notas.getObject(id as String) as String)
+                as Map)['title']
+            as String,
     ];
+    await transaccion.completed;
+    return titulos;
   }
 
   test('Una pestaña cargada antes no pisa lo que guardó otra', () async {

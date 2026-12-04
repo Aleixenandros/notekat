@@ -5,6 +5,8 @@ import 'package:notekat/datos/repositorio_boveda_nativo.dart';
 import 'package:notekat/dominio/boveda.dart';
 import 'package:notekat/dominio/nota.dart';
 
+import 'soporte/archivos_notas.dart';
+
 void main() {
   late Directory directorio;
   setUp(() async {
@@ -121,8 +123,16 @@ void main() {
     expect(cargada!.notas.single.aJson(), nota.aJson());
     expect(cargada.preferencias['idioma'], 'fr');
     expect(cargada.carpetas, ['Vacía']);
+    // Legible en disco: espacio, carpeta y título, sin caracteres prohibidos.
+    expect(archivosNotas(directorio.path), [
+      'notes/Principal/Personal/Diseño_ _ñ_.md',
+    ]);
     expect(
-      await File('${directorio.path}/notes/segura.md').readAsString(),
+      Directory('${directorio.path}/notes/Principal/Vacía').existsSync(),
+      isTrue,
+    );
+    expect(
+      await archivoNota(directorio.path, 'segura')!.readAsString(),
       contains('# Hola'),
     );
     await repositorio.guardar(
@@ -156,9 +166,9 @@ void main() {
       modificadaEl: DateTime(2026),
     );
     await repositorio.guardar(Boveda(notas: [nota('buena'), nota('vuelve')]));
-    final rota = File('${directorio.path}/notes/vuelve.md');
+    final rota = archivoNota(directorio.path, 'vuelve')!;
     await rota.writeAsString('Editada a mano, sin metadatos');
-    final ajena = File('${directorio.path}/notes/ajena.md');
+    final ajena = File('${directorio.path}/notes/Principal/ajena.md');
     await ajena.writeAsString('---\nid: otra\ntitle: 2024\n---\nx');
 
     final otro = RepositorioBovedaNativo(directorio);
@@ -174,12 +184,17 @@ void main() {
     await otro.guardar(cargada);
     expect(await rota.readAsString(), 'Editada a mano, sin metadatos');
     expect(ajena.existsSync(), isTrue);
-    // Si la nota vuelve (por ejemplo, al sincronizar), el archivo se aparta.
+    // Si la nota vuelve (por ejemplo, al sincronizar), va a otro archivo: el
+    // ilegible sigue igual para revisarlo.
     await otro.guardar(Boveda(notas: [...cargada.notas, nota('vuelve')]));
+    expect(await rota.readAsString(), 'Editada a mano, sin metadatos');
     expect(
-      await File('${rota.path}.danada').readAsString(),
-      'Editada a mano, sin metadatos',
+      await archivoNota(directorio.path, 'vuelve')!.readAsString(),
+      contains('Texto de vuelve'),
     );
-    expect(await rota.readAsString(), contains('Texto de vuelve'));
+    expect(
+      archivoNota(directorio.path, 'vuelve')!.path,
+      endsWith('vuelve (2).md'),
+    );
   });
 }

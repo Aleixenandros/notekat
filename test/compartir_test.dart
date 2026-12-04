@@ -269,6 +269,7 @@ void main() {
       await preparar(p);
       await p.tap(boton);
       await p.pumpAndSettle();
+      expect(find.text('Archivo Markdown'), findsOneWidget);
       await p.tap(find.byKey(const Key('compartir-markdown')));
       await p.pumpAndSettle();
       final (nombre, tipo, bytes) = compartidor.enviados.single;
@@ -298,6 +299,8 @@ void main() {
       );
       await p.tap(boton);
       await p.pumpAndSettle();
+      // El menú avisa antes de que saldrá un ZIP.
+      expect(find.text('Archivo Markdown (ZIP con adjuntos)'), findsOneWidget);
       await p.tap(find.byKey(const Key('compartir-markdown')));
       await p.pumpAndSettle();
       expect(compartidor.enviados.single.$1, 'Compra.zip');

@@ -13,7 +13,7 @@ import '../idiomas/gestor_idiomas.dart';
 import 'control_escritura.dart';
 import 'repositorio_boveda.dart';
 
-const _almacenes = ['workspace', 'attachments', 'history'];
+const _almacenes = ['workspace', 'attachments', 'history', 'notes'];
 
 /// Sube con cada escritura: quien no tiene la última no puede escribir.
 const _claveRevision = 'revision';
@@ -22,16 +22,23 @@ const _claveRevision = 'revision';
 /// copia. Se suman al cargar y salen al guardarse dentro de la bóveda.
 const _claveApartadas = 'conflicts';
 
+/// Orden de las notas dentro de `vault`: el almacén `notes` las da ordenadas
+/// por identificador.
+const _claveOrden = 'noteOrder';
+
 Future<Database> abrirBaseDatosBoveda(
   IdbFactory fabrica, {
   String nombre = 'notekat',
 }) => fabrica.open(
   nombre,
-  version: 3,
+  // Desde la 4 cada nota va en `notes`. Una versión anterior de Notekat no
+  // puede abrir la base (error de versión) en lugar de ver la bóveda vacía.
+  version: 4,
   onUpgradeNeeded: (event) {
     if (event.oldVersion < 1) event.database.createObjectStore('workspace');
     if (event.oldVersion < 2) event.database.createObjectStore('attachments');
     if (event.oldVersion < 3) event.database.createObjectStore('history');
+    if (event.oldVersion < 4) event.database.createObjectStore('notes');
   },
 );
 
@@ -55,6 +62,13 @@ class RepositorioBovedaWeb extends ChangeNotifier
   /// Notas tal como se leyeron o guardaron por última vez: lo distinto es lo
   /// que esta pestaña ha cambiado.
   Map<String, Nota> _notasGuardadas = {};
+
+  /// Identificadores que hay en el almacén `notes`. Una bóveda anterior a la
+  /// versión 4 lleva sus notas dentro de `vault`: el primer guardado las pasa.
+  final Set<String> _notasEnAlmacen = {};
+
+  /// Notas del almacén que no se han podido leer: no se tocan.
+  final Set<String> _notasIlegibles = {};
 
   /// Identificador de la copia de cada nota apartada, para no repetirla.
   final Map<String, String> _idsCopias = {};
@@ -94,9 +108,36 @@ class RepositorioBovedaWeb extends ChangeNotifier
     final json = fuente == null
         ? <String, dynamic>{'version': 1}
         : Map<String, dynamic>.from(jsonDecode(fuente as String) as Map);
+    final ignorados = <String>[];
+    final almacenNotas = transaccion.objectStore('notes');
+    final enAlmacen = (await almacenNotas.getAllKeys()).cast<String>();
+    _notasIlegibles.clear();
+    if (json['notes'] is! List) {
+      // El almacén las da por identificador; la bóveda recuerda su orden.
+      final orden = {
+        for (final (i, id) in (json.remove(_claveOrden) as List? ?? []).indexed)
+          id: i,
+      };
+      final porOrden = [...enAlmacen]
+        ..sort(
+          (a, b) =>
+              (orden[a] ?? orden.length).compareTo(orden[b] ?? orden.length),
+        );
+      final notas = <Object?>[];
+      for (final id in porOrden) {
+        final valor = await almacenNotas.getObject(id);
+        try {
+          notas.add(jsonDecode(valor as String) as Map);
+        } catch (_) {
+          // Una nota ilegible no impide abrir las demás y no se sobrescribe.
+          _notasIlegibles.add(id);
+          ignorados.add('notes/$id');
+        }
+      }
+      json['notes'] = notas;
+    }
     _sumarApartadas(json, apartadas);
     final adjuntos = <Adjunto>[];
-    final ignorados = <String>[];
     for (final valor in json['attachments'] as List? ?? []) {
       final metadatos = Map<String, dynamic>.from(valor as Map);
       final bytes = await transaccion
@@ -132,6 +173,9 @@ class RepositorioBovedaWeb extends ChangeNotifier
     _historialGuardado
       ..clear()
       ..addAll(historial);
+    _notasEnAlmacen
+      ..clear()
+      ..addAll(enAlmacen);
     _adjuntosGuardados
       ..clear()
       ..addAll(adjuntos.map((a) => a.id));
@@ -230,17 +274,37 @@ class RepositorioBovedaWeb extends ChangeNotifier
     for (final id in purgadas) {
       escrituras.add(transaccion.objectStore('history').delete(id));
     }
+    // Solo se escriben las notas que han cambiado desde la última vez.
+    final almacenNotas = transaccion.objectStore('notes');
+    final ids = {for (final nota in boveda.notas) nota.id};
+    for (final nota in boveda.notas) {
+      if (_notasEnAlmacen.contains(nota.id) &&
+          identical(_notasGuardadas[nota.id], nota)) {
+        continue;
+      }
+      escrituras.add(almacenNotas.put(jsonEncode(nota.aJson()), nota.id));
+    }
+    final retiradas = _notasEnAlmacen
+        .difference(ids)
+        .difference(_notasIlegibles);
+    for (final id in retiradas) {
+      escrituras.add(almacenNotas.delete(id));
+    }
     escrituras.add(
       espacio.put(
-        jsonEncode(
-          boveda.aJson(incluirDatosAdjuntos: false, incluirHistorial: false),
-        ),
+        jsonEncode({
+          ...boveda.aJson(
+            incluirNotas: false,
+            incluirDatosAdjuntos: false,
+            incluirHistorial: false,
+          ),
+          _claveOrden: [for (final nota in boveda.notas) nota.id],
+        }),
         'vault',
       ),
     );
     escrituras.add(espacio.put(vigente + 1, _claveRevision));
     // Las apartadas que ya van en la bóveda, o que se han borrado, sobran.
-    final ids = {for (final nota in boveda.notas) nota.id};
     final cantidad = apartadas.length;
     apartadas.removeWhere(
       (id, _) => ids.contains(id) || boveda.purgadas.containsKey(id),
@@ -255,6 +319,10 @@ class RepositorioBovedaWeb extends ChangeNotifier
     await Future.wait(escrituras);
     _revisionCargada = vigente + 1;
     _notasGuardadas = {for (final nota in boveda.notas) nota.id: nota};
+    _notasEnAlmacen
+      ..removeAll(retiradas)
+      ..addAll(ids);
+    _notasIlegibles.removeAll(ids);
     _adjuntosGuardados
       ..addAll(nuevos.map((a) => a.id))
       ..removeAll(sobrantes);
@@ -282,9 +350,14 @@ class RepositorioBovedaWeb extends ChangeNotifier
     final vigente = fuente is String
         ? Map<String, dynamic>.from(jsonDecode(fuente) as Map)
         : const <String, dynamic>{};
-    final vigentes = {
-      for (final nota in vigente['notes'] as List? ?? [])
-        (nota as Map)['id']: nota,
+    // Antes de la versión 4 las notas van dentro de `vault`.
+    final heredadas = vigente['notes'];
+    final vigentes = <Object?, Map?>{
+      if (heredadas is List)
+        for (final nota in heredadas.cast<Map>()) nota['id']: nota
+      else
+        for (final nota in cambiadas)
+          nota.id: await _leerVigente(transaccion, nota.id),
     };
     final purgadas = vigente['purged'] as Map? ?? const {};
     final apartadas = _comoMapa(await espacio.getObject(_claveApartadas));
@@ -340,6 +413,16 @@ class RepositorioBovedaWeb extends ChangeNotifier
     }
     await Future.wait(escrituras);
     return escritos.toList();
+  }
+
+  static Future<Map?> _leerVigente(Transaction transaccion, String id) async {
+    final valor = await transaccion.objectStore('notes').getObject(id);
+    if (valor is! String) return null;
+    try {
+      return jsonDecode(valor) as Map;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

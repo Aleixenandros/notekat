@@ -1,5 +1,42 @@
 # Historial de cambios
 
+## [0.9.1] — 2026-12-04
+
+### Pestañas
+- Los grupos, las pestañas fijadas, la fila vertical y el módulo **Pestañas** pasan a ser el plugin **Pestañas avanzadas** (**Opciones → Plugins**). Sin él, la fila es la sencilla. Al desactivarlo no se pierde la organización: vuelve al activarlo. Quien ya usaba grupos, fijadas o la fila vertical lo encuentra activado.
+
+### Carpetas
+- Al abrir una nota desde una pestaña, la apertura rápida, un enlace o la búsqueda, o al restaurarla de la papelera, el árbol despliega su carpeta y la lleva a la vista.
+- Los resultados de búsqueda, las favoritas, las etiquetas y la papelera indican en qué carpeta está cada nota (`Proyectos › Web · …`).
+- **Mover a carpeta** despliega la carpeta de destino para que la nota no desaparezca dentro de una plegada.
+
+### Editor
+- En pantallas estrechas, la barra de formato ocupa una línea sin desplazarse: muestra las acciones más usadas que quepan y el resto en **Más**.
+
+### Bóveda en disco
+- **Las notas se guardan como se ven**: `notes/<espacio>/<carpeta>/<título>.md`, con el árbol de carpetas (también las vacías), en escritorio y móvil. Antes iban todas en `notes/` con un identificador por nombre.
+- Las bóvedas existentes se ordenan solas al guardar por primera vez: cada archivo se mueve sin reescribirse y nunca se borra uno antes de escribir su sustituto. Renombrar o mover una nota, o renombrar un espacio, mueve sus archivos.
+- Los títulos con caracteres que el sistema no admite se adaptan (`Diseño: "ñ"` → `Diseño_ _ñ_.md`) y, si dos nombres coinciden, el segundo lleva « (2)». La nota se sigue reconociendo por el identificador de su cabecera.
+- Tras ordenarla, una versión anterior de Notekat avisa de que no puede abrir la bóveda en lugar de mostrarla vacía. Conviene hacer antes una **Copia de seguridad completa**.
+
+### Rendimiento
+- Escribir ya no reconstruye la pantalla entera: solo el editor sigue cada pulsación, y la lista de notas y los detalles se ponen al día al dejar de escribir. Con 1.000 notas, cada pulsación reconstruye unos 1.000 elementos en lugar de 3.900 y el fotograma baja de 25–40 ms a unos 10 ms (en modo depuración).
+- Web: cada nota se guarda por separado. Con 1.000 notas, un guardado pasa de escribir unos 2 MB a unos 13 KB. Las bóvedas existentes se convierten al guardar por primera vez; después, una versión anterior de Notekat no puede abrirlas en ese navegador.
+- Escritorio: si nada fuera del texto ha cambiado, `workspace.json` ya no se reescribe en cada guardado, y las notas sin cambios no se vuelven a componer.
+
+### Sincronización
+- **Solo viaja lo que cambia.** La copia compartida pasa a ser un índice y un archivo por nota y por adjunto, con nombre por su huella. Editar una nota de una bóveda grande envía esa nota y el índice; los adjuntos viajan una sola vez y sin base64. Vale para WebDAV, Google Drive y Carpeta / NAS. [Cómo se guarda la copia](documentacion/sincronizacion.md#cómo-se-guarda-la-copia).
+- La primera sincronización convierte la copia existente. **Actualiza Notekat en todos los dispositivos**: desde entonces, la 0.9.0 y anteriores avisan de que la bóveda no es compatible y no la modifican.
+- Con más de 20 MB de adjuntos ya no se espera 5 minutos como mínimo tras un cambio: cada adjunto viaja una sola vez.
+- Desde web, un servidor WebDAV debe permitir también `DELETE` en CORS para retirar los objetos que ya no se usan; si no, se quedan sin afectar a nada.
+
+### Datos
+- Web: si dos pestañas escriben a la vez en la misma nota, lo que teclea la segunda mientras pierde el control ya no se queda solo en memoria. Se guarda como «(copia de otra pestaña)» igual que el resto.
+
+### Idiomas
+- **Restablecer el original** en **Opciones → Idioma** descarta, tras confirmar, la traducción personal del idioma elegido.
+- Las notas nuevas sin título, el título del diálogo para importar notas y el nombre del formato al compartir como archivo salen ya en el idioma elegido. Compartir con adjuntos indica «(ZIP con adjuntos)».
+
 ## [0.9.0] — 2026-12-04
 
 ### Pestañas

@@ -277,6 +277,8 @@ void main() {
     await p.pumpAndSettle();
     expect(find.textContaining('Sincronizado · hoy'), findsOneWidget);
     c.actualizarContenido('una', 'Cambio');
+    // El pie se pone al día al dejar de escribir.
+    await p.pump(const Duration(milliseconds: 300));
     await p.pumpAndSettle();
     expect(find.textContaining('Cambios pendientes'), findsOneWidget);
     expect(p.takeException(), isNull);

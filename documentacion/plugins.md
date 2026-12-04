@@ -1,6 +1,6 @@
 # Plugins y exportación
 
-`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas`, `PluginCalendario` y `PluginPlanificacion`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Los integrados se compilan con la aplicación; no hay descarga ni ejecución dinámica de código externo. Los [plugins importados](#importar-exportar-y-crear-plugins) aportan textos y [módulos descritos en su ficha](#módulos-importados), sin código.
+`PluginNotekat` define el contrato común y `RegistroPlugins` (`lib/plugins/registro_plugins.dart`) reúne los plugins integrados: `PluginSincronizacion` ([detalles](sincronizacion.md)), `PluginExportacion`, `PluginCasillas`, `PluginCalendario`, `PluginPlanificacion` y `PluginPestanas`. Se activan o desactivan desde **Opciones → Plugins**, y su estado se guarda en las preferencias de la bóveda. Los integrados se compilan con la aplicación; no hay descarga ni ejecución dinámica de código externo. Los [plugins importados](#importar-exportar-y-crear-plugins) aportan textos y [módulos descritos en su ficha](#módulos-importados), sin código.
 
 ## Tareas avanzadas
 
@@ -18,6 +18,17 @@ Al mover una tarea, las que dependen de ella se retrasan lo necesario, sin adela
 El menú **Más acciones** exporta a CSV o crea una nota con el plan. Los días cuentan como naturales: los fines de semana se sombrean, pero no se excluyen del cálculo.
 
 Las tareas, los proyectos y los hitos [se comparten al sincronizar](sincronizacion.md#tareas-proyectos-e-hitos).
+
+## Pestañas avanzadas
+
+La fila de pestañas sencilla es del núcleo: abrir, cerrar, reordenar, reabrir, recorrerlas con el teclado y recordarlas por espacio. Todo lo que va más allá está en el plugin **Pestañas avanzadas** (`PluginPestanas`), y las mejoras futuras de las pestañas crecen en él:
+
+- **Grupos** con nombre y color, que se pliegan, se mueven y se cierran enteros.
+- **Pestañas fijadas**, compactas y delante de todas.
+- **Fila vertical**, en una columna lateral, además de la horizontal.
+- El módulo **Pestañas**, en la barra lateral, para organizarlo todo en una página.
+
+Se activa en **Opciones → Plugins** y viene desactivado. Quien organizó grupos, fijadas o la fila vertical con la versión 0.9.0, cuando aún no era un plugin, lo encuentra activado. Al desactivarlo la fila vuelve a ser sencilla, pero los grupos, las fijadas y la disposición se siguen guardando en la sesión de cada espacio, y reaparecen al activarlo. Mientras está desactivado, reordenar una pestaña no la saca de su grupo. El uso de las pestañas se explica en el [editor](editor.md#pestañas).
 
 ## Importar, exportar y crear plugins
 

@@ -28,6 +28,7 @@ Notekat incluye cinco plugins integrados en `RegistroPlugins` (`lib/plugins/regi
 - **Calendario y Google Calendar:** `lib/plugins/plugin_calendario.dart`, `lib/plugins/ajustes_calendario.dart`, `lib/sincronizacion/transporte_google_calendar.dart`, `lib/sincronizacion/servicio_calendario.dart`, `lib/sincronizacion/gestor_calendario.dart`, `lib/interfaz/modulos/panel_calendario.dart` y `lib/interfaz/modulos/panel_ajustes_calendario.dart`.
 
 - **Tareas avanzadas:** `lib/plugins/plugin_planificacion.dart`, `lib/plugins/ajustes_planificacion.dart`, `lib/plugins/planificacion/` (cálculo puro), `lib/dominio/proyecto.dart` y `lib/interfaz/modulos/planificacion/`.
+- **Pestañas avanzadas:** `lib/plugins/plugin_pestanas.dart`, `lib/dominio/grupo_pestanas.dart`, `lib/interfaz/componentes/grupos_pestanas.dart` y `lib/interfaz/modulos/panel_pestanas.dart`. La fila sencilla (`lib/interfaz/componentes/pestanas_notas.dart`) y la sesión de pestañas son del núcleo; el controlador oculta la organización mientras el plugin está desactivado, sin borrarla.
 
 Cada plugin integrado tiene su ficha en `recursos/plugins/<identificador>.xml`, con el mismo nombre y descripción que la clase. Sube su `version` al cambiarlo. `PluginNotekat.ajustesExportables` indica qué preferencias acompañan al paquete al exportarlo.
 

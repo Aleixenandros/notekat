@@ -186,7 +186,6 @@ Klicke auf Bearbeiten, um deine aufzuschreiben.</texto>
   <texto clave="Envía los cambios pendientes, durante 10 segundos como máximo.">Sendet ausstehende Änderungen, höchstens 10 Sekunden lang.</texto>
   <texto clave="Recordar el acceso en este dispositivo">Zugang auf diesem Gerät merken</texto>
   <texto clave="Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.">Speichert Passwort oder Berechtigung im sicheren Speicher des Systems. Beim Ausschalten werden sie gelöscht.</texto>
-  <texto clave="Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.">Bei mehr als 20 MB Anhängen beträgt die Wartezeit nach einer Änderung mindestens 5 Minuten.</texto>
   <texto clave="Restablecer valores">Standardwerte wiederherstellen</texto>
   <texto clave="1 minuto">1 Minute</texto>
   <texto clave="{cantidad} minutos">{cantidad} Minuten</texto>
@@ -1030,4 +1029,14 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="La dirección no responde como una carpeta WebDAV. Revisa la URL.">Die Adresse antwortet nicht wie ein WebDAV-Ordner. Prüfe die URL.</texto>
   <texto clave="El servidor no ofrece ETag fuerte, necesario para no sobrescribir los cambios de otro dispositivo.">Der Server liefert kein starkes ETag, das nötig ist, um Änderungen anderer Geräte nicht zu überschreiben.</texto>
   <texto clave="No se pudo conectar. Comprueba la red y la URL; en web, la causa puede ser que el servidor no permita CORS desde esta dirección.">Verbindung nicht möglich. Prüfe Netzwerk und URL; im Web erlaubt der Server CORS von dieser Adresse möglicherweise nicht.</texto>
+  <texto clave="Más">Mehr</texto>
+  <texto clave="Pestañas avanzadas">Erweiterte Tabs</texto>
+  <texto clave="Grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y un módulo para organizarlas.">Benannte, farbige Tabgruppen, angeheftete Tabs, eine senkrechte Tableiste und ein Modul, um sie zu ordnen.</texto>
+  <texto clave="Al activarlo aparece el módulo Pestañas en la barra lateral y el menú de cada pestaña permite fijarla o moverla a un grupo. Si lo desactivas, la fila vuelve a ser sencilla y tus grupos se guardan para cuando lo actives.">Nach dem Aktivieren erscheint das Modul Tabs in der Seitenleiste, und im Menü jedes Tabs lässt er sich anheften oder in eine Gruppe verschieben. Wenn du es deaktivierst, wird die Tableiste wieder einfach und deine Gruppen bleiben für die nächste Aktivierung erhalten.</texto>
+  <texto clave="Sin título">Ohne Titel</texto>
+  <texto clave="Importar notas Markdown">Markdown-Notizen importieren</texto>
+  <texto clave="¿Restablecer {idioma}?">{idioma} zurücksetzen?</texto>
+  <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Deine Änderungen an dieser Sprache gehen verloren und die mitgelieferte Übersetzung von Notekat kehrt zurück. Exportiere vorher das XML, wenn du sie behalten willst.</texto>
+  <texto clave="Traducción original restablecida.">Ursprüngliche Übersetzung wiederhergestellt.</texto>
+  <texto clave="Restablecer el original">Original wiederherstellen</texto>
 </idioma>

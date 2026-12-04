@@ -11,6 +11,8 @@ import 'package:notekat/sincronizacion/transporte.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
+import 'soporte/archivos_notas.dart';
+
 class _Nube implements TransporteSincronizacion {
   String? contenido;
   int numero = 0;
@@ -426,7 +428,7 @@ void main() {
     final nota = c.crearNota(titulo: 'Fuera', contenido: 'uno');
     c.actualizarContenido(nota.id, 'dos');
     await c.guardarPendientes();
-    final archivo = File('${carpeta.path}/notes/${nota.id}.md');
+    final archivo = archivoNota(carpeta.path, nota.id)!;
     final historial = File('${carpeta.path}/history/${nota.id}.json');
     expect(archivo.existsSync() && historial.existsSync(), isTrue);
     final copia = archivo.readAsStringSync();

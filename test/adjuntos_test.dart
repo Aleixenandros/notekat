@@ -124,7 +124,9 @@ void main() {
     final metadatos = jsonDecode(
       await File('${carpeta.path}/workspace.json').readAsString(),
     ) as Map;
-    expect(metadatos['version'], 2);
+    // En disco, el formato de las carpetas legibles; el contenido es el de
+    // siempre.
+    expect(metadatos['version'], RepositorioBovedaNativo.formatoCarpetas);
     expect(
       (metadatos['attachments'] as List).single.containsKey('data'),
       isFalse,

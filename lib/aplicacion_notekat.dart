@@ -186,7 +186,9 @@ class AplicacionNotekat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
+    // Escribir no reconstruye la aplicación entera: solo lo que muestra el
+    // texto, que escucha al controlador.
+    listenable: controller.avisosEstructura,
     builder: (context, _) => AmbitoControlEscritura(
       controlador: controller,
       child: MaterialApp(

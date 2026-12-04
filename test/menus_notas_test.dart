@@ -262,6 +262,8 @@ void main() {
     await probador.tap(find.byTooltip('Notas'));
     await probador.pumpAndSettle();
     controlador.actualizarContenido('uno', 'Última versión');
+    // La columna se pone al día al dejar de escribir.
+    await probador.pump(const Duration(milliseconds: 300));
     await probador.pumpAndSettle();
     await abrir(probador, 'uno');
     await elegir(probador, 'Exportar a…');

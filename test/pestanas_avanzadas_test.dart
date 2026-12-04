@@ -38,6 +38,7 @@ void main() {
             ),
         ],
         idSeleccionada: 'a',
+        preferencias: {'plugin_pestanas': true},
       );
     final c = ControladorBoveda(repositorio);
     await c.inicializar();
@@ -337,6 +338,72 @@ void main() {
     await p.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await p.pumpAndSettle();
     expect(c.notaPorId('a')!.contenido, largo);
+    expect(p.takeException(), isNull);
+  });
+
+  test(
+    'Sin el plugin la fila es sencilla y los grupos esperan guardados',
+    () async {
+      final c = await abrir();
+      addTearDown(c.dispose);
+      final id = grupo(c, 'Diseño', ['a', 'b']);
+      c.fijarPestana('e', fijada: true);
+      c.orientarPestanas(vertical: true);
+      expect(orden(c), ['e', 'c', 'd', 'a', 'b']);
+
+      c.configurar('plugin_pestanas', false);
+      expect(c.pestanasAvanzadas, isFalse);
+      expect(orden(c), ['a', 'b', 'c', 'd', 'e']);
+      expect(c.gruposPestanas, isEmpty);
+      expect(c.grupoDePestana('a'), isNull);
+      expect(c.pestanaFijada('e'), isFalse);
+      expect(c.pestanasVerticales, isFalse);
+      // Lo que se ofrece sin el plugin no toca la organización guardada.
+      c.fijarPestana('c', fijada: true);
+      c.orientarPestanas(vertical: false);
+      expect(c.guardarGrupoPestanas('Otro', ColorGrupo.coral), isNotNull);
+      c.moverPestana(0, 3);
+      expect(orden(c), ['b', 'c', 'd', 'a', 'e']);
+
+      // Una sesión nueva respeta que esté desactivado.
+      await c.guardarPendientes();
+      final otra = ControladorBoveda(c.repositorio);
+      addTearDown(otra.dispose);
+      await otra.inicializar();
+      expect(otra.pestanasAvanzadas, isFalse);
+      expect(otra.gruposPestanas, isEmpty);
+
+      otra.configurar('plugin_pestanas', true);
+      expect(otra.gruposPestanas.single.id, id);
+      expect(otra.grupoDePestana('a')?.id, id);
+      expect(otra.pestanaFijada('e'), isTrue);
+      expect(otra.pestanaFijada('c'), isFalse);
+      expect(otra.pestanasVerticales, isTrue);
+      expect(orden(otra), ['e', 'c', 'd', 'b', 'a']);
+    },
+  );
+
+  testWidgets('Sin el plugin no hay módulo Pestañas ni fijar o agrupar', (
+    p,
+  ) async {
+    final c = await preparar(p);
+    c.configurar('plugin_pestanas', false);
+    await p.pumpAndSettle();
+    expect(find.byTooltip('Pestañas'), findsNothing);
+    await p.tap(
+      pestana('c'),
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await p.pumpAndSettle();
+    expect(find.text('Cerrar las demás'), findsOneWidget);
+    expect(find.text('Fijar pestaña'), findsNothing);
+    expect(find.text('Mover a grupo'), findsNothing);
+    await p.tapAt(Offset.zero);
+    await p.pumpAndSettle();
+    c.configurar('plugin_pestanas', true);
+    await p.pumpAndSettle();
+    expect(find.byTooltip('Pestañas'), findsOneWidget);
     expect(p.takeException(), isNull);
   });
 }

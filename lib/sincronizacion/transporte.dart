@@ -27,6 +27,25 @@ abstract interface class TransporteSincronizacion {
   void cerrar();
 }
 
+/// Un destino que, además de la copia, guarda objetos inmutables por nombre:
+/// cada nota y cada adjunto van aparte y solo viaja lo que cambia. Los nombres
+/// son `n-<huella>` y `a-<id>`, siempre 64 cifras hexadecimales.
+abstract interface class ObjetosSincronizacion {
+  /// `null` si no existe.
+  Future<Uint8List?> leerObjeto(String nombre);
+
+  /// Un objeto con ese nombre ya escrito tiene el mismo contenido: no hace
+  /// falta volver a subirlo.
+  Future<void> escribirObjeto(String nombre, Uint8List datos);
+
+  /// No falla si ya no está.
+  Future<void> borrarObjeto(String nombre);
+}
+
+/// Nombre de objeto admitido: nunca forma una ruta ni una consulta.
+bool nombreObjetoValido(String nombre) =>
+    RegExp(r'^[na]-[a-f0-9]{64}$').hasMatch(nombre);
+
 /// Por qué un servidor WebDAV rechaza la conexión. Los mensajes visibles se
 /// traducen en quien muestra el error.
 enum FalloWebDav {
@@ -73,7 +92,8 @@ enum PruebaWebDav {
   sinComprobarCopia,
 }
 
-class TransporteWebDav implements TransporteSincronizacion {
+class TransporteWebDav
+    implements TransporteSincronizacion, ObjetosSincronizacion {
   /// Con usuario o contraseña exige HTTPS, salvo en este mismo equipo o si el
   /// usuario lo permite expresamente con [permitirHttp]: Basic viaja en claro.
   /// Se comprueba aquí, antes de enviar ninguna petición.
@@ -257,6 +277,74 @@ class TransporteWebDav implements TransporteSincronizacion {
       return _fuerte(respuesta);
     } on DioException catch (error) {
       throw _traducir(error, escritura: true);
+    }
+  }
+
+  /// En la misma carpeta que la copia: no hace falta crear otra (MKCOL) ni
+  /// más permisos CORS en la web.
+  String _objeto(String nombre) {
+    if (!nombreObjetoValido(nombre)) {
+      throw ArgumentError.value(nombre, 'nombre', 'Objeto no válido');
+    }
+    return '${_carpeta}notekat-objeto-$nombre';
+  }
+
+  @override
+  Future<Uint8List?> leerObjeto(String nombre) async {
+    try {
+      final respuesta = await _cliente.get<List<int>>(
+        _objeto(nombre),
+        options: Options(
+          headers: _cabeceras,
+          responseType: ResponseType.bytes,
+          followRedirects: false,
+          validateStatus: (estado) => estado == 200 || estado == 404,
+        ),
+      );
+      if (respuesta.statusCode == 404) return null;
+      return Uint8List.fromList(respuesta.data!);
+    } on DioException catch (error) {
+      throw _traducir(error);
+    }
+  }
+
+  @override
+  Future<void> escribirObjeto(String nombre, Uint8List datos) async {
+    try {
+      await _cliente.put<void>(
+        _objeto(nombre),
+        data: Stream.value(datos),
+        options: Options(
+          contentType: 'application/octet-stream',
+          followRedirects: false,
+          // Si ya existe, es el mismo: su nombre es la huella del contenido.
+          headers: {
+            ..._cabeceras,
+            'If-None-Match': '*',
+            Headers.contentLengthHeader: datos.length,
+          },
+          validateStatus: (estado) =>
+              const {200, 201, 204, 412}.contains(estado),
+        ),
+      );
+    } on DioException catch (error) {
+      throw _traducir(error, escritura: true);
+    }
+  }
+
+  @override
+  Future<void> borrarObjeto(String nombre) async {
+    try {
+      await _cliente.delete<void>(
+        _objeto(nombre),
+        options: Options(
+          headers: _cabeceras,
+          followRedirects: false,
+          validateStatus: (estado) => const {200, 204, 404}.contains(estado),
+        ),
+      );
+    } on DioException catch (error) {
+      throw _traducir(error);
     }
   }
 

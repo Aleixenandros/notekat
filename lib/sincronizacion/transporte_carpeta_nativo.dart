@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show Uint8List, visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import 'transporte.dart';
@@ -22,7 +22,8 @@ class _HuellaConocida {
   final DateTime vista;
 }
 
-class TransporteCarpeta implements TransporteSincronizacion {
+class TransporteCarpeta
+    implements TransporteSincronizacion, ObjetosSincronizacion {
   TransporteCarpeta(this.ruta);
   final String ruta;
   File get _archivo => File(p.join(ruta, 'notekat-boveda.json'));
@@ -128,6 +129,40 @@ class TransporteCarpeta implements TransporteSincronizacion {
       if (bloqueado) await bloqueo.unlock();
       await bloqueo.close();
     }
+  }
+
+  /// Notas y adjuntos, cada uno en su archivo, junto a la copia.
+  File _objeto(String nombre) {
+    if (!nombreObjetoValido(nombre)) {
+      throw ArgumentError.value(nombre, 'nombre', 'Objeto no válido');
+    }
+    return File(p.join(ruta, 'notekat-objetos', nombre));
+  }
+
+  @override
+  Future<Uint8List?> leerObjeto(String nombre) async {
+    final archivo = _objeto(nombre);
+    if (!await archivo.exists()) return null;
+    return archivo.readAsBytes();
+  }
+
+  @override
+  Future<void> escribirObjeto(String nombre, Uint8List datos) async {
+    final archivo = _objeto(nombre);
+    // Su nombre es la huella del contenido: si ya está completo, es el mismo.
+    if (await archivo.exists() && await archivo.length() == datos.length) {
+      return;
+    }
+    await archivo.parent.create(recursive: true);
+    final temporal = File('${archivo.path}.tmp');
+    await temporal.writeAsBytes(datos, flush: true);
+    await temporal.rename(archivo.path);
+  }
+
+  @override
+  Future<void> borrarObjeto(String nombre) async {
+    final archivo = _objeto(nombre);
+    if (await archivo.exists()) await archivo.delete();
   }
 
   @override

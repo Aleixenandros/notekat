@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../datos/control_escritura.dart';
 import '../datos/repositorio_boveda.dart';
 import '../datos/ubicacion_boveda.dart';
 import '../datos/notas_bienvenida.dart';
@@ -14,6 +15,7 @@ import '../dominio/clave_busqueda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
 import '../dominio/grupo_pestanas.dart';
+import '../idiomas/gestor_idiomas.dart';
 import '../dominio/evento_calendario.dart';
 import '../dominio/proyecto.dart';
 import '../dominio/tarea.dart';
@@ -107,6 +109,12 @@ class ControladorBoveda extends ChangeNotifier {
     _espacioActivo,
     OrganizacionPestanas.new,
   );
+
+  /// Lo que se ve de la organización: sin el plugin de pestañas avanzadas, la
+  /// fila es sencilla, aunque los grupos siguen guardados en la sesión.
+  OrganizacionPestanas get _organizacionVista =>
+      pestanasAvanzadas ? _organizacion : _sinOrganizar;
+  static final _sinOrganizar = OrganizacionPestanas();
 
   /// Pestañas cerradas en esta sesión, la última al final, para reabrirlas.
   final List<String> _idsCerradas = [];
@@ -249,6 +257,10 @@ class ControladorBoveda extends ChangeNotifier {
 
   bool get planificacionHabilitada =>
       RegistroPlugins.planificacion.estaHabilitado(_preferencias);
+
+  /// Grupos, fijadas, fila vertical y módulo Pestañas.
+  bool get pestanasAvanzadas =>
+      RegistroPlugins.pestanas.estaHabilitado(_preferencias);
   OrdenNotas get ordenNotas =>
       OrdenNotas.values
           .where((orden) => orden.name == _preferencias['orden_notas'])
@@ -302,13 +314,17 @@ class ControladorBoveda extends ChangeNotifier {
 
   /// Despliega una carpeta y las que la contienen.
   void desplegarCarpeta(String carpeta) {
+    if (_desplegar(carpeta)) _cambio();
+  }
+
+  /// Como [desplegarCarpeta], sin avisar. Devuelve si ha cambiado algo.
+  bool _desplegar(String carpeta) {
     final plegadas = carpetasPlegadas;
     final ruta = {...RutaCarpeta.antecesoras(carpeta), carpeta};
-    if (!plegadas.any(ruta.contains)) return;
-    configurar(
-      _clavePlegadas,
-      plegadas.where((c) => !ruta.contains(c)).toList()..sort(),
-    );
+    if (!plegadas.any(ruta.contains)) return false;
+    _preferencias[_clavePlegadas] =
+        plegadas.where((c) => !ruta.contains(c)).toList()..sort();
+    return true;
   }
 
   /// Filas del árbol: en cada carpeta, primero sus subcarpetas y después sus
@@ -355,6 +371,13 @@ class ControladorBoveda extends ChangeNotifier {
 
   void configurar(String clave, dynamic valor) {
     _preferencias[clave] = valor;
+    _cambio();
+  }
+
+  /// Quita una preferencia: vuelve a valer lo de fábrica.
+  void olvidarPreferencia(String clave) {
+    if (!_preferencias.containsKey(clave)) return;
+    _preferencias.remove(clave);
     _cambio();
   }
 
@@ -575,7 +598,7 @@ class ControladorBoveda extends ChangeNotifier {
     final ahora = _reloj();
     final evento = EventoCalendario(
       id: const Uuid().v4(),
-      titulo: titulo.trim().isEmpty ? 'Sin título' : titulo.trim(),
+      titulo: titulo.trim().isEmpty ? t('Sin título') : titulo.trim(),
       descripcion: descripcion.trim(),
       inicio: inicio,
       fin: fin.isBefore(inicio) ? inicio : fin,
@@ -599,7 +622,7 @@ class ControladorBoveda extends ChangeNotifier {
     final indice = _eventos.indexWhere((e) => e.id == id);
     if (indice < 0) return;
     _eventos[indice] = _eventos[indice].copiar(
-      titulo: titulo.trim().isEmpty ? 'Sin título' : titulo.trim(),
+      titulo: titulo.trim().isEmpty ? t('Sin título') : titulo.trim(),
       descripcion: descripcion.trim(),
       inicio: inicio,
       fin: fin.isBefore(inicio) ? inicio : fin,
@@ -898,7 +921,19 @@ class ControladorBoveda extends ChangeNotifier {
   bool modoOscuro = false;
   bool mapaVisible = false;
   bool cargada = false;
-  EstadoGuardado estadoGuardado = EstadoGuardado.guardado;
+
+  /// Escuchar el estado del guardado aparte evita reconstruir toda la
+  /// pantalla dos veces más por pulsación: solo un fallo, o su arreglo, avisa
+  /// también a los oyentes del controlador.
+  final avisosGuardado = ValueNotifier(EstadoGuardado.guardado);
+
+  /// Avisa de todo salvo lo que solo cambia el texto de una nota (AUD-25):
+  /// lo escucha la raíz de la interfaz para no reconstruirse entera en cada
+  /// pulsación. Lo que muestra el texto escucha al controlador.
+  Listenable get avisosEstructura => _avisosEstructura;
+  final _avisosEstructura = _Avisos();
+  bool _soloContenido = false;
+  EstadoGuardado get estadoGuardado => avisosGuardado.value;
   String? errorLectura;
 
   /// Notas y adjuntos que no se pudieron leer al abrir la bóveda. Siguen en el
@@ -1281,7 +1316,7 @@ class ControladorBoveda extends ChangeNotifier {
         .map(notaPorId)
         .whereType<Nota>()
         .where((nota) => nota.espacio == _espacioActivo);
-    final organizacion = _organizacion;
+    final organizacion = _organizacionVista;
     if (organizacion.asignaciones.isEmpty && organizacion.fijadas.isEmpty) {
       return abiertas.toList();
     }
@@ -1310,11 +1345,15 @@ class ControladorBoveda extends ChangeNotifier {
         nota,
   ];
 
-  bool pestanaFijada(String nota) => _organizacion.fijadas.contains(nota);
+  bool pestanaFijada(String nota) => _organizacionVista.fijadas.contains(nota);
 
   /// Una pestaña fijada va delante de todas y sale de su grupo.
   void fijarPestana(String nota, {required bool fijada}) {
-    if (!_idsAbiertas.contains(nota) || pestanaFijada(nota) == fijada) return;
+    if (!pestanasAvanzadas ||
+        !_idsAbiertas.contains(nota) ||
+        pestanaFijada(nota) == fijada) {
+      return;
+    }
     if (fijada) {
       _organizacion.asignaciones.remove(nota);
       _organizacion.fijadas.add(nota);
@@ -1349,6 +1388,11 @@ class ControladorBoveda extends ChangeNotifier {
     _idsAbiertas.remove(nota);
     final lugar = detrasDe == null ? -1 : _idsAbiertas.indexOf(detrasDe);
     _idsAbiertas.insert(lugar + 1, nota);
+    // Sin el plugin solo cambia el orden: el grupo se conserva.
+    if (!pestanasAvanzadas) {
+      if (!listEquals(antes, _idsAbiertas)) _cambio();
+      return;
+    }
     if (destino == null) {
       _organizacion.asignaciones.remove(nota);
     } else {
@@ -1357,14 +1401,16 @@ class ControladorBoveda extends ChangeNotifier {
     if (grupoAntes != destino || !listEquals(antes, _idsAbiertas)) _cambio();
   }
 
-  bool get pestanasVerticales => _organizacion.vertical;
+  bool get pestanasVerticales => _organizacionVista.vertical;
   List<GrupoPestanas> get gruposPestanas =>
-      List.unmodifiable(_organizacion.grupos.values);
-  GrupoPestanas? grupoDePestana(String nota) =>
-      _organizacion.grupos[_organizacion.asignaciones[nota]];
+      List.unmodifiable(_organizacionVista.grupos.values);
+  GrupoPestanas? grupoDePestana(String nota) {
+    final organizacion = _organizacionVista;
+    return organizacion.grupos[organizacion.asignaciones[nota]];
+  }
 
   void orientarPestanas({required bool vertical}) {
-    if (pestanasVerticales == vertical) return;
+    if (!pestanasAvanzadas || pestanasVerticales == vertical) return;
     _organizacion.vertical = vertical;
     _cambio();
   }
@@ -1375,6 +1421,7 @@ class ControladorBoveda extends ChangeNotifier {
     String? id,
     String? incluirNota,
   }) {
+    if (!pestanasAvanzadas) return 'Grupo no disponible.';
     final limpio = nombre.trim();
     if (limpio.isEmpty) return 'Escribe un nombre.';
     final grupos = _organizacion.grupos;
@@ -1397,6 +1444,7 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void asignarGruposPestanas(Map<String, String?> cambios) {
+    if (!pestanasAvanzadas) return;
     final abiertas = _idsAbiertas.toSet();
     var modificado = false;
     for (final MapEntry(key: nota, value: grupo) in cambios.entries) {
@@ -1419,6 +1467,7 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   void disolverGrupoPestanas(String id) {
+    if (!pestanasAvanzadas) return;
     if (_organizacion.grupos.remove(id) == null) return;
     _organizacion.asignaciones.removeWhere((_, grupo) => grupo == id);
     _cambio();
@@ -1426,7 +1475,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   /// Plegado, el grupo solo enseña su etiqueta en la fila.
   void plegarGrupoPestanas(String id, {bool? plegado}) {
-    final grupo = _organizacion.grupos[id];
+    final grupo = _organizacionVista.grupos[id];
     if (grupo == null) return;
     final nuevo = plegado ?? !grupo.plegado;
     if (nuevo == grupo.plegado) return;
@@ -1437,7 +1486,7 @@ class ControladorBoveda extends ChangeNotifier {
   /// Cierra todas las pestañas del grupo, que deja de existir. Se pueden
   /// reabrir de una en una con Ctrl/Cmd+Mayús+T.
   void cerrarGrupoPestanas(String id) {
-    if (!_organizacion.grupos.containsKey(id)) return;
+    if (!_organizacionVista.grupos.containsKey(id)) return;
     final suyas = [
       for (final nota in notasAbiertas)
         if (_organizacion.asignaciones[nota.id] == id) nota.id,
@@ -1451,7 +1500,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   /// Adelanta o atrasa un grupo [desplazamiento] puestos en la fila.
   void moverGrupoPestanas(String id, int desplazamiento) {
-    final orden = _organizacion.grupos.keys.toList();
+    final orden = _organizacionVista.grupos.keys.toList();
     final desde = orden.indexOf(id);
     if (desde < 0) return;
     final hasta = (desde + desplazamiento).clamp(0, orden.length - 1);
@@ -1476,7 +1525,7 @@ class ControladorBoveda extends ChangeNotifier {
     for (final id in quitadas) {
       _sitiosCerradas[id] = (
         grupo: _organizacion.asignaciones[id],
-        fijada: pestanaFijada(id),
+        fijada: _organizacion.fijadas.contains(id),
       );
     }
     _idsAbiertas.removeWhere(quitadas.contains);
@@ -1792,6 +1841,13 @@ class ControladorBoveda extends ChangeNotifier {
     if (elegida != null && !_idsAbiertas.contains(elegida)) {
       _idsAbiertas.add(elegida);
     }
+    // Quien organizó sus pestañas antes de que fueran un plugin lo encuentra
+    // activado.
+    final clave = RegistroPlugins.pestanas.clavePreferencia;
+    if (!_preferencias.containsKey(clave) &&
+        _organizacionPorEspacio.values.any((o) => o.personalizada)) {
+      _preferencias[clave] = true;
+    }
   }
 
   Future<void> inicializar() async {
@@ -1909,6 +1965,8 @@ class ControladorBoveda extends ChangeNotifier {
     final nota = notaPorId(id);
     if (nota == null) return;
     if (nota.espacio != _espacioActivo) _abrirEspacio(nota.espacio);
+    // Abierta desde una pestaña, un enlace o la búsqueda, el árbol la muestra.
+    if (listadoEnArbol && nota.carpeta.isNotEmpty) _desplegar(nota.carpeta);
     _idSeleccionada = id;
     if (!_idsAbiertas.contains(id)) _idsAbiertas.add(id);
     mapaVisible = false;
@@ -1925,15 +1983,18 @@ class ControladorBoveda extends ChangeNotifier {
     final grupoDestino = grupoDePestana(abiertas[destino]);
     final fijada = pestanaFijada(abiertas[destino]);
     final movida = abiertas.removeAt(desde);
-    if (grupoDestino == null) {
-      _organizacion.asignaciones.remove(movida);
-    } else {
-      _organizacion.asignaciones[movida] = grupoDestino.id;
-    }
-    if (fijada) {
-      _organizacion.fijadas.add(movida);
-    } else {
-      _organizacion.fijadas.remove(movida);
+    // Sin el plugin solo cambia el orden: el grupo se conserva.
+    if (pestanasAvanzadas) {
+      if (grupoDestino == null) {
+        _organizacion.asignaciones.remove(movida);
+      } else {
+        _organizacion.asignaciones[movida] = grupoDestino.id;
+      }
+      if (fijada) {
+        _organizacion.fijadas.add(movida);
+      } else {
+        _organizacion.fijadas.remove(movida);
+      }
     }
     abiertas.insert(destino, movida);
     _idsAbiertas
@@ -2043,7 +2104,7 @@ class ControladorBoveda extends ChangeNotifier {
         .replaceAll(']', ')')
         .replaceAll('|', '-')
         .replaceAll(RegExp(r'[\r\n]+'), ' ');
-    return saneado.trim().isEmpty ? 'Sin título' : saneado.trim();
+    return saneado.trim().isEmpty ? t('Sin título') : saneado.trim();
   }
 
   /// [ocupados], en minúsculas, son títulos de notas que aún no están en la
@@ -2063,15 +2124,12 @@ class ControladorBoveda extends ChangeNotifier {
     return titulo;
   }
 
-  Nota crearNota({
-    String titulo = 'Sin título',
-    String contenido = '',
-    String? enCarpeta,
-  }) {
+  Nota crearNota({String? titulo, String contenido = '', String? enCarpeta}) {
     final ahora = _reloj();
     final nota = Nota(
       id: const Uuid().v4(),
-      titulo: _tituloUnico(titulo),
+      // Sin título, el de vacío en el idioma de la aplicación.
+      titulo: _tituloUnico(titulo ?? ''),
       contenido: contenido,
       carpeta: enCarpeta ?? carpeta ?? '',
       espacio: _espacioActivo,
@@ -2367,7 +2425,12 @@ class ControladorBoveda extends ChangeNotifier {
     if (nota == null || nota.eliminada || nota.contenido == contenido) return;
     _anotarVersion(nota, contenido);
     _reemplazar(nota.copiar(contenido: contenido, modificadaEl: _reloj()));
-    _cambio();
+    _soloContenido = true;
+    try {
+      _cambio();
+    } finally {
+      _soloContenido = false;
+    }
   }
 
   /// Los títulos son únicos para que los enlaces internos se resuelvan sin ambigüedad.
@@ -2732,31 +2795,51 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   Future<void> _vaciarGuardados() async {
-    estadoGuardado = EstadoGuardado.guardando;
+    final habiaError = estadoGuardado == EstadoGuardado.error;
+    _estadoGuardado(EstadoGuardado.guardando);
     errorGuardado = null;
-    _notificar();
+    if (habiaError) _notificar();
     try {
       while (_revisionGuardada != _revision) {
         final revision = _revision;
-        await repositorio.guardar(instantanea);
+        try {
+          await repositorio.guardar(instantanea);
+        } on ControlPerdido {
+          // Lo escrito durante el intento aún no se ha apartado: otro intento
+          // lo aparta antes de volver a fallar.
+          if (_revision == revision) rethrow;
+          continue;
+        }
         _revisionGuardada = revision;
       }
-      estadoGuardado = EstadoGuardado.guardado;
+      _estadoGuardado(EstadoGuardado.guardado);
     } catch (error) {
-      estadoGuardado = EstadoGuardado.error;
       errorGuardado = error.toString();
+      _estadoGuardado(EstadoGuardado.error);
+      _notificar();
     }
-    _notificar();
+  }
+
+  void _estadoGuardado(EstadoGuardado estado) {
+    if (!_cerrado) avisosGuardado.value = estado;
   }
 
   void _notificar() {
-    if (!_cerrado) notifyListeners();
+    if (_cerrado) return;
+    notifyListeners();
+    if (!_soloContenido) _avisosEstructura.avisar();
   }
 
   @override
   void dispose() {
     _cerrado = true;
+    avisosGuardado.dispose();
+    _avisosEstructura.dispose();
     unawaited(guardarPendientes().then((_) => repositorio.cerrar()));
     super.dispose();
   }
+}
+
+class _Avisos extends ChangeNotifier {
+  void avisar() => notifyListeners();
 }

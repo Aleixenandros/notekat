@@ -23,7 +23,9 @@ void main() {
         'casillas',
         'calendario',
         'planificacion',
+        'pestanas',
       ]);
+      expect(RegistroPlugins.habilitado('pestanas', const {}), isFalse);
       expect(RegistroPlugins.habilitado('exportacion', const {}), isTrue);
       expect(RegistroPlugins.habilitado('sincronizacion', const {}), isFalse);
       expect(RegistroPlugins.habilitado('casillas', const {}), isFalse);

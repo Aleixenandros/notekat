@@ -388,9 +388,9 @@ void main() {
       c.addListener(() => avisos++);
       // Sin cambios: solo se actualizan las preferencias de la sincronización.
       await servicio.sincronizar(c, TransporteCarpeta(carpeta.path), 'avisos');
-      // Uno por las preferencias y dos del estado del guardado; antes eran
-      // nueve, siete de ellos por cada preferencia.
-      expect(avisos, 3);
+      // Uno por las preferencias; antes eran nueve, siete de ellos por cada
+      // preferencia y dos del estado del guardado, que ahora va aparte.
+      expect(avisos, 1);
     },
   );
 

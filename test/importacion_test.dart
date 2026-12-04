@@ -94,12 +94,9 @@ void main() {
         ]),
       );
 
-      // Un solo aviso de cambio, con todo ya dentro, y el del guardado que
-      // empieza; nunca un estado a medias.
-      expect(avisos, [
-        (4, EstadoGuardado.guardado),
-        (4, EstadoGuardado.guardando),
-      ]);
+      // Un solo aviso, con todo ya dentro; nunca un estado a medias. El del
+      // guardado que empieza va por `avisosGuardado`.
+      expect(avisos, [(4, EstadoGuardado.guardado)]);
       expect(plan.nuevas.map((n) => n.titulo), ['a', 'b', 'c']);
       // Una pestaña más, la de la primera; las demás quedan marcadas.
       expect(c.notasAbiertas.map((n) => n.titulo), ['Antes', 'a']);
@@ -300,7 +297,7 @@ void main() {
     final ejemplos = c.notas.length;
     expect(ejemplos, greaterThan(1));
     // El del cambio y el del guardado que empieza.
-    expect(avisos, [ejemplos, ejemplos]);
+    expect(avisos, [ejemplos]);
     expect(c.notasAbiertas, hasLength(1));
     expect(c.modoEditor, ModoEditor.leer);
   });

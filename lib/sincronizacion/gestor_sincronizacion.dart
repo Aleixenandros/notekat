@@ -48,7 +48,6 @@ class GestorSincronizacion extends ChangeNotifier {
   ValueChanged<String>? alAvisar;
 
   static const _claveContrasena = 'webdav_acceso';
-  static const _adjuntosPesados = 20 * 1024 * 1024;
   static const _limiteCierre = Duration(seconds: 10);
 
   Timer? _espera;
@@ -376,16 +375,7 @@ class GestorSincronizacion extends ChangeNotifier {
     _marca = marca;
     if (!hayCambios) return;
     _espera?.cancel();
-    _espera = Timer(_esperaEfectiva, () => unawaited(_automatica()));
-  }
-
-  /// Cada envío lleva los adjuntos: con muchos se espacian los envíos.
-  Duration get _esperaEfectiva {
-    final peso = controlador.adjuntos.fold(0, (n, a) => n + a.bytes.length);
-    const minimo = Duration(minutes: 5);
-    return peso > _adjuntosPesados && ajustes.espera < minimo
-        ? minimo
-        : ajustes.espera;
+    _espera = Timer(ajustes.espera, () => unawaited(_automatica()));
   }
 
   void _programarIntervalo() {
@@ -453,7 +443,7 @@ class GestorSincronizacion extends ChangeNotifier {
         antes != _comprobada &&
         hayCambios) {
       _espera?.cancel();
-      _espera = Timer(_esperaEfectiva, () => unawaited(_automatica()));
+      _espera = Timer(ajustes.espera, () => unawaited(_automatica()));
     }
   }
 

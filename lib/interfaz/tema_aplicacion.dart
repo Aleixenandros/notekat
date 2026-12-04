@@ -1,6 +1,7 @@
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 /// Colores propios que Material no cubre: superficies de los paneles y
@@ -189,11 +190,22 @@ abstract final class TemaAplicacion {
 
   static const cifrasTabulares = [FontFeature.tabularFigures()];
 
+  /// Construir un tema cuesta: la aplicación lo pide en cada aviso del
+  /// controlador. Uno igual, además, no obliga a reconstruir lo que depende de él.
   static ThemeData build(
     Brightness brightness, {
     String tema = predeterminado,
   }) {
     if (!semillas.containsKey(tema)) tema = predeterminado;
+    // ThemeData guarda la plataforma al construirse; las pruebas la cambian.
+    return _construidos[(brightness, tema, defaultTargetPlatform)] ??=
+        _construir(brightness, tema);
+  }
+
+  static final _construidos =
+      <(Brightness, String, TargetPlatform), ThemeData>{};
+
+  static ThemeData _construir(Brightness brightness, String tema) {
     final dark = brightness == Brightness.dark;
     final semilla = semillas[tema]!;
     final paleta = _paletas[tema];

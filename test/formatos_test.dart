@@ -398,9 +398,65 @@ void main() {
   });
 
   testWidgets('En el móvil la barra cabe en una línea', (p) async {
-    await preparar(p, 'Hola', tamano: const Size(360, 640));
-    expect(p.getSize(find.byKey(const Key('barra-formato'))).height, 43);
+    final (c, texto) = await preparar(p, 'Hola', tamano: const Size(360, 640));
+    final barra = find.byKey(const Key('barra-formato'));
+    expect(p.getSize(barra).height, 43);
+    // No se desplaza: lo que no cabe está en «Más».
+    expect(
+      find.descendant(of: barra, matching: find.byType(Scrollable)),
+      findsNothing,
+    );
+    final mas = find.byKey(const Key('formato-mas'));
+    expect(mas, findsOneWidget);
+    expect(p.getTopRight(mas).dx, lessThanOrEqualTo(360));
+    for (final visible in ['Lista', 'Enlace web', 'Negrita']) {
+      expect(find.byKey(ValueKey('formato-$visible')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('menu-encabezados')), findsOneWidget);
+    expect(find.byKey(const ValueKey('formato-Cita')), findsNothing);
     await captura(p, 'movil');
+
+    texto.selection = const TextSelection.collapsed(offset: 2);
+    await p.tap(mas);
+    await p.pumpAndSettle();
+    await captura(p, 'movil-mas');
+    // Ofrece lo que falta, también lo del menú Insertar, y nada repetido.
+    expect(find.byKey(const ValueKey('mas-Negrita')), findsNothing);
+    expect(find.byKey(const ValueKey('insertar-Tabla')), findsOneWidget);
+    await p.tap(find.byKey(const ValueKey('mas-Cita')));
+    await p.pumpAndSettle();
+    expect(c.notaSeleccionada!.contenido, '> Hola');
+
+    await p.tap(mas);
+    await p.pumpAndSettle();
+    await p.ensureVisible(find.byKey(const ValueKey('mas-Números de línea')));
+    await p.tap(find.byKey(const ValueKey('mas-Números de línea')));
+    await p.pumpAndSettle();
+    expect(c.numerosLinea, isTrue);
     expect(p.takeException(), isNull);
   });
+
+  testWidgets(
+    'Con más sitio caben más botones y sin sitio de sobra no hay «Más»',
+    (p) async {
+      await preparar(p, 'Hola', tamano: const Size(360, 640));
+      int visibles() => find
+          .descendant(
+            of: find.byKey(const Key('barra-formato')),
+            matching: find.byType(IconButton),
+          )
+          .evaluate()
+          .length;
+      final enMovil = visibles();
+      p.view.physicalSize = const Size(560, 800);
+      await p.pumpAndSettle();
+      expect(visibles(), greaterThan(enMovil));
+      expect(find.byKey(const Key('formato-mas')), findsOneWidget);
+      p.view.physicalSize = const Size(1440, 900);
+      await p.pumpAndSettle();
+      expect(find.byKey(const Key('formato-mas')), findsNothing);
+      expect(find.byKey(const ValueKey('formato-Cita')), findsOneWidget);
+      expect(p.takeException(), isNull);
+    },
+  );
 }

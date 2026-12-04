@@ -413,13 +413,6 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           ajustes.recordarAcceso,
           detalle: 'Guarda la contraseña o el permiso en el almacén seguro del sistema. Al desactivarlo se borra.',
         ),
-      const SizedBox(height: 8),
-      Text(
-        t(
-          'Con más de 20 MB de adjuntos, la espera tras un cambio es de 5 minutos como mínimo.',
-        ),
-        style: explicacion,
-      ),
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,
