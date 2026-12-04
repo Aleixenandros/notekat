@@ -204,6 +204,7 @@ void main() {
     await p.pumpAndSettle();
     final opcion = find.byKey(const ValueKey('colores-editor-atardecer'));
     await p.ensureVisible(opcion);
+    await p.pumpAndSettle();
     await p.tap(opcion);
     await captura('colores_opciones');
     expect(c.preferencias['colores_editor'], 'atardecer');

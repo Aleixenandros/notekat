@@ -7,12 +7,18 @@
 - Al terminar, el icono nuevo entra con un destello verde si todo queda al día, o rojo si ha fallado. Los estados neutros llegan sin destello.
 - **Sin conexión ya no parece un error.** Si una sincronización automática no llega al destino por falta de red, el pie lo dice en gris, «Sin conexión · se reintentará», con el motivo al pasar el puntero, y lo vuelve a intentar solo. Sin intervalo de comprobación dice solo «Sin conexión». Pulsar **Sincronizar ahora** sin red sí se indica como error.
 - Con el movimiento reducido del sistema, los iconos no giran, no laten ni destellan: el estado se sigue leyendo por el color y el texto.
+- Cada sincronización manual repasa la lista de objetos de la copia y vuelve a subir los que falten y este dispositivo tenga. Antes, el objeto perdido de una nota que todos tenían en la misma versión solo se notaba al conectar un dispositivo nuevo, que no podía sincronizar. En WebDAV desde la web no se hace, porque pediría más permisos CORS.
+- Una versión anterior que no conoce los colores no los borra al escribir la copia: quitar un color se guarda como tal.
 
 ### Compartir
 - **Compartir** funciona también con varias notas seleccionadas, desde su menú o desde **Acciones de la selección**.
 - El texto reúne todas las notas en el orden de la lista, separadas por una línea horizontal.
 - Como archivo se envía lo mismo que daría **Exportar a…**: en Markdown, un ZIP con cada nota y sus adjuntos.
 - En Linux y en los navegadores sin hoja de compartir, **Copiar el texto** y **Enviar por correo** también admiten varias notas; si no caben en el correo, se copian y se avisa.
+
+### Carpetas y espacios
+- **Color de la carpeta**, en su menú, y **Color del espacio**, en el selector de espacios, eligen uno de los ocho colores de los grupos de pestañas o **Sin color**. El color tiñe el icono de la carpeta o del espacio; el de una carpeta la sigue al renombrarla o moverla, también a otro espacio, y no pasa a la que la contenía al eliminarla. Se sincronizan y entran en la copia de seguridad.
+- **Líneas del árbol**: cada carpeta se une con sus notas y subcarpetas mediante una línea, con un codo en la última y el color de la carpeta si lo tiene. Se pueden quitar en **Opciones → Apariencia**.
 
 ### Notas y adjuntos
 - Soltar en la columna de notas imágenes, PDF u otros archivos que no son Markdown los adjunta en una nota nueva, en la carpeta abierta y con el nombre del archivo si es uno solo.

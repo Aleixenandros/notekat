@@ -266,6 +266,8 @@ void main() {
     expect(await otro.leerObjeto(n), isNull);
     expect(drive.objetos.values.single.nombre, 'notekat-objeto-$a');
     expect(() => otro.leerObjeto('../x'), throwsArgumentError);
+    // El listado vuelve a preguntar: el primero ya tenía su índice guardado.
+    expect(await t.listarObjetos(), {a});
   });
 
   test('Drive renueva el token una vez tras un 401', () async {

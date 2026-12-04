@@ -219,6 +219,34 @@ abstract final class CopiaPorObjetos {
   }
 }
 
+/// Sube los objetos que la copia menciona y le faltan, si este dispositivo los
+/// tiene: las notas de [compartida] (cuyo nombre es su huella) y los adjuntos
+/// con sus datos. Una nota que nadie tiene en otra versión no se lee nunca
+/// al sincronizar, así que su objeto perdido solo se nota en un dispositivo
+/// nuevo; esta comprobación lo repone antes. Devuelve cuántos ha subido, o
+/// `null` si el destino no sabe listar sus objetos.
+Future<int?> repararObjetos(
+  ObjetosSincronizacion objetos,
+  Boveda compartida,
+) async {
+  final hay = await objetos.listarObjetos();
+  if (hay == null) return null;
+  var subidos = 0;
+  for (final nota in compartida.notas) {
+    final nombre = CopiaPorObjetos.nombreNota(huellaNota(nota));
+    if (hay.contains(nombre)) continue;
+    await objetos.escribirObjeto(nombre, CopiaPorObjetos._datosNota(nota));
+    subidos++;
+  }
+  for (final adjunto in compartida.adjuntos) {
+    final nombre = CopiaPorObjetos.nombreAdjunto(adjunto.id);
+    if (hay.contains(nombre)) continue;
+    await objetos.escribirObjeto(nombre, adjunto.bytes);
+    subidos++;
+  }
+  return subidos;
+}
+
 class CopiaLeida {
   const CopiaLeida(
     this.boveda, {

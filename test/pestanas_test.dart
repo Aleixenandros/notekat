@@ -7,7 +7,6 @@ import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
 import 'package:notekat/dominio/boveda.dart';
 import 'package:notekat/dominio/espacio.dart';
-import 'package:notekat/dominio/grupo_pestanas.dart';
 import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
 import 'package:notekat/interfaz/componentes/pestanas_notas.dart';

@@ -1048,4 +1048,8 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Enviando cambios…">Envoi des modifications…</texto>
   <texto clave="Sin conexión · se reintentará">Hors ligne · nouvel essai plus tard</texto>
   <texto clave="Sin conexión">Hors ligne</texto>
+  <texto clave="Color de la carpeta">Couleur du dossier</texto>
+  <texto clave="Color del espacio">Couleur de l’espace</texto>
+  <texto clave="Líneas del árbol">Lignes de l’arborescence</texto>
+  <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Relie chaque dossier à son contenu, dans sa couleur s’il en a une.</texto>
 </idioma>

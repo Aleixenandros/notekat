@@ -34,8 +34,13 @@ String huellaCompartida(Boveda boveda, {PlanCompartido? plan}) {
               e.id,
               e.nombre,
               e.id == Espacio.idPrincipal ? const [] : orden(e.carpetas),
-              // Sin icono, la huella es la de siempre.
-              if (e.icono.isNotEmpty) e.icono,
+              // Sin icono ni colores, la huella es la de siempre.
+              if (e.icono.isNotEmpty || e.color.isNotEmpty) e.icono,
+              if (e.color.isNotEmpty) e.color,
+              if (e.coloresCarpetas.isNotEmpty)
+                orden(
+                  e.coloresCarpetas.entries.map((c) => '${c.key} ${c.value}'),
+                ),
             ]),
           ),
     ),
@@ -224,6 +229,16 @@ class ServicioSincronizacion {
               (final l, '') => l,
               (final l, final r) => l == anterior[id]?.icono ? r : l,
             },
+            color: _mezclarValor(
+              local[id]?.color ?? '',
+              remoto[id]?.color ?? '',
+              anterior[id]?.color ?? '',
+            ),
+            coloresCarpetas: _mezclarColores(
+              local[id]?.coloresCarpetas ?? const {},
+              remoto[id]?.coloresCarpetas ?? const {},
+              anterior[id]?.coloresCarpetas ?? const {},
+            ),
             carpetas: _mezclarCarpetas(
               local[id]?.carpetas ?? const [],
               remoto[id]?.carpetas ?? const [],
@@ -234,6 +249,31 @@ class ServicioSincronizacion {
     ];
   }
 
+  /// Manda el lado que ha cambiado desde la última sincronización; si han
+  /// cambiado los dos, este dispositivo. Como con el icono, un valor ausente
+  /// nunca manda: quitar un color se guarda como [Espacio.sinColor].
+  String _mezclarValor(String local, String remoto, String base) =>
+      switch ((local, remoto)) {
+        ('', final r) => r,
+        (final l, '') => l,
+        (final l, final r) => l == base ? r : l,
+      };
+
+  Map<String, String> _mezclarColores(
+    Map<String, String> locales,
+    Map<String, String> remotos,
+    Map<String, String> base,
+  ) => {
+    for (final ruta in {...locales.keys, ...remotos.keys})
+      if (_mezclarValor(
+            locales[ruta] ?? '',
+            remotos[ruta] ?? '',
+            base[ruta] ?? '',
+          )
+          case final color)
+        ruta: color,
+  };
+
   Espacio? _principal(List<Espacio> espacios) =>
       espacios.where((e) => e.id == Espacio.idPrincipal).firstOrNull;
 
@@ -243,6 +283,8 @@ class ServicioSincronizacion {
           id: Espacio.idPrincipal,
           nombre: _principal(espacios)?.nombre ?? '',
           icono: _principal(espacios)?.icono ?? '',
+          color: _principal(espacios)?.color ?? '',
+          coloresCarpetas: _principal(espacios)?.coloresCarpetas ?? const {},
           carpetas: carpetas,
         ),
         ...espacios.where((e) => e.id != Espacio.idPrincipal),
@@ -417,6 +459,15 @@ class ServicioSincronizacion {
               }),
               documento.version,
             );
+      // A mano se comprueba también que no falte ningún objeto en la copia.
+      // Es una red de seguridad: si falla, la sincronización ya está hecha.
+      if (!automatica && objetos != null) {
+        try {
+          await repararObjetos(objetos, compartida);
+        } catch (_) {
+          // Se volverá a intentar en la próxima sincronización manual.
+        }
+      }
       // Conservar también las ediciones realizadas mientras se enviaban los datos.
       final huellasAnteriores = {
         for (final nota in anteriores) nota.id: huellaNota(nota),

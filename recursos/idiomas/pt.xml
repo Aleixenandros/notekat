@@ -1048,4 +1048,8 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Enviando cambios…">A enviar alterações…</texto>
   <texto clave="Sin conexión · se reintentará">Sem ligação · tentará de novo</texto>
   <texto clave="Sin conexión">Sem ligação</texto>
+  <texto clave="Color de la carpeta">Cor da pasta</texto>
+  <texto clave="Color del espacio">Cor do espaço</texto>
+  <texto clave="Líneas del árbol">Linhas da árvore</texto>
+  <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Liga cada pasta ao que contém, com a sua cor se tiver uma.</texto>
 </idioma>

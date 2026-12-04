@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'menu_contextual.dart';
+import 'menu_color.dart';
 import 'cabecera_boveda.dart';
 import 'elementos_comunes.dart';
 import 'pie_sincronizacion.dart';
@@ -781,6 +782,36 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         );
       }
     }
+    final guias = c.guiasArbol
+        ? guiasArbol([for (final e in entradas) e.nivel])
+        : null;
+    final colores = c.coloresCarpetas;
+    final tenue = TemaAplicacion.tenue(context).withValues(alpha: .35);
+    Widget conGuias(int indice, Widget fila) {
+      final (:carpeta, :nota, :nivel, cantidad: _) = entradas[indice];
+      if (guias == null || nivel == 0) return fila;
+      final ruta = nota?.carpeta ?? carpeta!;
+      final partes = ruta.split(RutaCarpeta.separador);
+      return CustomPaint(
+        key: ValueKey('guias-${nota?.id ?? carpeta}'),
+        foregroundPainter: _GuiasArbol(
+          nivel: nivel,
+          siguen: guias[indice],
+          hasta: nota == null ? 20 : 39,
+          colores: [
+            for (var l = 0; l < nivel; l++)
+              tintaColor(
+                    context,
+                    colores[partes.take(l + 1).join(RutaCarpeta.separador)] ??
+                        '',
+                  )?.withValues(alpha: .6) ??
+                  tenue,
+          ],
+        ),
+        child: fila,
+      );
+    }
+
     // El hueco libre de la lista es la raíz; una nota, la carpeta que la tiene.
     final lista = ListView.builder(
       key: const Key('arbol-notas'),
@@ -792,18 +823,22 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         if (nota != null) {
           final contenido = _destino(
             nota.carpeta,
-            fila(nota, arbol: true, sangria: _sangria(nivel)),
+            conGuias(indice, fila(nota, arbol: true, sangria: _sangria(nivel))),
           );
           return nota.id == seleccionada
               ? KeyedSubtree(key: _claveSeleccionada, child: contenido)
               : contenido;
         }
-        return _filaCarpeta(
-          context,
-          carpeta!,
-          abierta: !plegadas.contains(carpeta),
-          cantidad: cantidad,
-          sangria: _sangria(nivel),
+        return conGuias(
+          indice,
+          _filaCarpeta(
+            context,
+            carpeta!,
+            abierta: !plegadas.contains(carpeta),
+            cantidad: cantidad,
+            sangria: _sangria(nivel),
+            color: tintaColor(context, colores[carpeta] ?? ''),
+          ),
         );
       },
     );
@@ -898,6 +933,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     required bool abierta,
     required int cantidad,
     required double sangria,
+    Color? color,
   }) {
     final tema = Theme.of(context);
     return MenuContextual(
@@ -938,6 +974,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                                 ? Icons.folder_open_outlined
                                 : Icons.folder_outlined,
                             size: 16,
+                            color: color,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -1228,4 +1265,96 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
       ),
     );
   }
+}
+
+/// Para cada fila del árbol, qué columnas de guía siguen por debajo de ella:
+/// la del nivel l sigue si, más abajo, hay otra entrada de nivel l + 1 antes
+/// de salir de esa carpeta. Se calcula de abajo arriba en una sola pasada.
+@visibleForTesting
+List<List<bool>> guiasArbol(List<int> niveles) {
+  final hay = <bool>[];
+  final resultado = List<List<bool>>.filled(niveles.length, const []);
+  for (var i = niveles.length - 1; i >= 0; i--) {
+    final nivel = niveles[i];
+    resultado[i] = [
+      for (var l = 0; l < nivel; l++) l + 1 < hay.length && hay[l + 1],
+    ];
+    while (hay.length <= nivel) {
+      hay.add(false);
+    }
+    hay[nivel] = true;
+    for (var m = nivel + 1; m < hay.length; m++) {
+      hay[m] = false;
+    }
+  }
+  return resultado;
+}
+
+/// Guías del árbol en la sangría de una fila: una línea vertical por cada
+/// carpeta abierta por encima y, en la de su carpeta, el codo hacia la fila.
+class _GuiasArbol extends CustomPainter {
+  _GuiasArbol({
+    required this.nivel,
+    required this.siguen,
+    required this.hasta,
+    required this.colores,
+  });
+
+  final int nivel;
+  final List<bool> siguen;
+
+  /// Dónde acaba el codo, contado desde la columna de la carpeta.
+  final double hasta;
+  final List<Color> colores;
+
+  /// Igual que la sangría: a partir de cierta profundidad no cabe más.
+  static const _maximo = 6;
+
+  static double _columna(int l) => 14.0 + 16 * l;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final alto = size.height - 1;
+    final centro = alto / 2;
+    final pincel = Paint()
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    for (var l = 0; l < nivel && l < _maximo; l++) {
+      pincel.color = colores[l];
+      final x = _columna(l) + .5;
+      final propia = l == nivel - 1;
+      if (!propia) {
+        if (siguen[l]) {
+          canvas.drawLine(Offset(x, 0), Offset(x, size.height), pincel);
+        }
+        continue;
+      }
+      if (siguen[l]) {
+        canvas.drawLine(Offset(x, 0), Offset(x, size.height), pincel);
+        canvas.drawLine(
+          Offset(x, centro),
+          Offset(x + hasta - 14, centro),
+          pincel,
+        );
+      } else {
+        // Última de su carpeta: el codo se redondea.
+        const radio = 4.0;
+        canvas.drawPath(
+          Path()
+            ..moveTo(x, 0)
+            ..lineTo(x, centro - radio)
+            ..quadraticBezierTo(x, centro, x + radio, centro)
+            ..lineTo(x + hasta - 14, centro),
+          pincel,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GuiasArbol anterior) =>
+      anterior.nivel != nivel ||
+      anterior.hasta != hasta ||
+      !listEquals(anterior.siguen, siguen) ||
+      !listEquals(anterior.colores, colores);
 }

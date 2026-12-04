@@ -792,6 +792,19 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         style: _explicacion,
       ),
+      if (c.listadoEnArbol)
+        SwitchListTile(
+          key: const Key('guias-arbol-opcion'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(t('Líneas del árbol')),
+          subtitle: Text(
+            t(
+              'Une cada carpeta con lo que contiene, con su color si lo tiene.',
+            ),
+          ),
+          value: c.guiasArbol,
+          onChanged: (valor) => c.configurar('guias_arbol', valor),
+        ),
       const SizedBox(height: 28),
       _apartado('Texto de las notas'),
       ..._textoNotas(),

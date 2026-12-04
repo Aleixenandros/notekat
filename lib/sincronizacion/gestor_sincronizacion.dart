@@ -178,7 +178,10 @@ class GestorSincronizacion extends ChangeNotifier {
         espacio.id,
         espacio.nombre,
         espacio.icono,
+        espacio.color,
         ...espacio.carpetas,
+        for (final MapEntry(:key, :value) in espacio.coloresCarpetas.entries)
+          '$key $value',
       ],
     ]),
     Object.hashAll(controlador.purgadas.keys),

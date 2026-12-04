@@ -1048,4 +1048,8 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Enviando cambios…">Sending changes…</texto>
   <texto clave="Sin conexión · se reintentará">Offline · will retry</texto>
   <texto clave="Sin conexión">Offline</texto>
+  <texto clave="Color de la carpeta">Folder color</texto>
+  <texto clave="Color del espacio">Space color</texto>
+  <texto clave="Líneas del árbol">Tree lines</texto>
+  <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Connects each folder to what it contains, in its color if it has one.</texto>
 </idioma>

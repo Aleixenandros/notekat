@@ -10,6 +10,7 @@ import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/sincronizacion/copia_por_objetos.dart';
 import 'package:notekat/sincronizacion/servicio_sincronizacion.dart';
 import 'package:notekat/sincronizacion/transporte.dart';
+import 'package:notekat/sincronizacion/transporte_carpeta_nativo.dart';
 
 import 'soporte/repositorio_memoria.dart';
 
@@ -80,6 +81,9 @@ class _TransporteObjetos extends _Transporte implements ObjetosSincronizacion {
   Future<void> borrarObjeto(String nombre) async {
     if (nube.objetos.remove(nombre) != null) nube.borrados++;
   }
+
+  @override
+  Future<Set<String>?> listarObjetos() async => nube.objetos.keys.toSet();
 }
 
 Nota _nota(String id, String contenido) => Nota(
@@ -241,6 +245,44 @@ void main() {
     expect(c.notaPorId('n')!.contenido, 'Hola');
   });
 
+  test('Al sincronizar a mano se repone el objeto que nadie lee', () async {
+    final a = await equipo(Boveda(notas: [_nota('n', 'Hola')]));
+    final b = await equipo();
+    await sinc(a);
+    await sinc(b);
+    // Los dos tienen la nota igual: ninguno descargaría su objeto.
+    final perdido = nombreDe(a, 'n');
+    nube.objetos.remove(perdido);
+    await servicio.sincronizar(
+      b,
+      _TransporteObjetos(nube),
+      'objetos',
+      automatica: true,
+    );
+    expect(nube.objetos, isNot(contains(perdido)));
+    final version = nube.version;
+    await sinc(b);
+    expect(nube.objetos, contains(perdido));
+    // No hacía falta escribir el índice.
+    expect(nube.version, version);
+    final c = await equipo();
+    await sinc(c);
+    expect(c.notaPorId('n')!.contenido, 'Hola');
+  });
+
+  test('Una carpeta lista sus objetos', () async {
+    final carpeta = Directory.systemTemp.createTempSync('notekat-objetos-');
+    addTearDown(() => carpeta.deleteSync(recursive: true));
+    final t = TransporteCarpeta(carpeta.path);
+    expect(await t.listarObjetos(), isEmpty);
+    final n = 'n-${'c' * 64}';
+    await t.escribirObjeto(n, Uint8List.fromList([1]));
+    File('${carpeta.path}/notekat-objetos/$n.tmp').writeAsStringSync('x');
+    expect(await t.listarObjetos(), {n});
+    expect(objetosEn('<d:href>/x/notekat-objeto-$n</d:href>'), {n});
+    expect(objetosEn('/x/notekat-objeto-$n.tmp'), isEmpty);
+  });
+
   test('Sin la nota ni su objeto no se aplica nada', () async {
     final a = await equipo(Boveda(notas: [_nota('n', 'Hola')]));
     await sinc(a);
@@ -333,6 +375,16 @@ void main() {
           }
         case 'DELETE':
           r.statusCode = archivos.remove(ruta) == null ? 404 : 204;
+        case 'PROPFIND' when p.headers.value('depth') == '1':
+          r
+            ..statusCode = 207
+            ..headers.contentType = ContentType('application', 'xml')
+            ..write(
+              '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">'
+              '<d:response><d:href>$ruta</d:href></d:response>'
+              '${[for (final k in archivos.keys)
+                if (k.startsWith(ruta)) '<d:response><d:href>$k</d:href></d:response>'].join()}</d:multistatus>',
+            );
         default:
           r.statusCode = 405;
       }
@@ -370,5 +422,14 @@ void main() {
     expect(metodos.where((m) => m.startsWith('GET')), hasLength(1));
     await sincWebDav(a);
     expect(a.notaPorId('m')!.contenido, 'Otra de B');
+
+    // Un objeto que desaparece del servidor lo repone el siguiente.
+    final perdido = archivos.keys.firstWhere(
+      (k) => k.endsWith(CopiaPorObjetos.nombreAdjunto(foto.id)),
+    );
+    archivos.remove(perdido);
+    await sincWebDav(b);
+    expect(archivos, contains(perdido));
+    expect(metodos.where((m) => m.startsWith('PROPFIND')), isNotEmpty);
   });
 }

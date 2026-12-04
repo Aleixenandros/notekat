@@ -166,5 +166,16 @@ class TransporteCarpeta
   }
 
   @override
+  Future<Set<String>?> listarObjetos() async {
+    final carpeta = Directory(p.join(ruta, 'notekat-objetos'));
+    if (!await carpeta.exists()) return {};
+    return {
+      await for (final elemento in carpeta.list())
+        if (elemento is File && nombreObjetoValido(p.basename(elemento.path)))
+          p.basename(elemento.path),
+    };
+  }
+
+  @override
   void cerrar() {}
 }

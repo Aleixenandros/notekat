@@ -357,6 +357,13 @@ class TransporteGoogleDrive
     if (id != null) await _borrar(id);
   }
 
+  /// Siempre del servidor: el índice guardado puede ser de antes.
+  @override
+  Future<Set<String>?> listarObjetos() async {
+    _objetos = null;
+    return (await _indiceObjetos()).keys.toSet();
+  }
+
   @override
   void cerrar() => _cliente.close();
 }

@@ -94,6 +94,10 @@ class ControladorBoveda extends ChangeNotifier {
   final Map<String, String> _nombresEspacios = {Espacio.idPrincipal: ''};
   final Map<String, List<String>> _carpetasEspacios = {Espacio.idPrincipal: []};
   final Map<String, String> _iconosEspacios = {};
+  final Map<String, String> _coloresEspacios = {};
+
+  /// Color de las carpetas de cada espacio, por su ruta.
+  final Map<String, Map<String, String>> _coloresCarpetas = {};
   Set<String> _noDisponibles = {};
   bool get hayEspaciosNoDisponibles => _noDisponibles.isNotEmpty;
   bool espacioDisponible(String id) => !_noDisponibles.contains(id);
@@ -275,6 +279,9 @@ class ControladorBoveda extends ChangeNotifier {
   /// Disposición del listado: árbol de carpetas, salvo que se prefiera
   /// mantener carpetas y notas en zonas separadas.
   bool get listadoEnArbol => _preferencias['listado_notas'] != 'separado';
+
+  /// Líneas que unen cada carpeta del árbol con su contenido.
+  bool get guiasArbol => _preferencias['guias_arbol'] as bool? ?? true;
 
   void cambiarListado({required bool enArbol}) {
     // En el árbol las carpetas no filtran: se vuelve a ver toda la bóveda.
@@ -987,8 +994,60 @@ class ControladorBoveda extends ChangeNotifier {
         nombre: entrada.value,
         carpetas: carpetasDe(entrada.key),
         icono: _iconosEspacios[entrada.key] ?? '',
+        color: _coloresEspacios[entrada.key] ?? '',
+        coloresCarpetas: _coloresVigentes(entrada.key),
       ),
   ];
+
+  /// Los colores de las carpetas que siguen existiendo.
+  Map<String, String> _coloresVigentes(String espacio) {
+    final colores = _coloresCarpetas[espacio];
+    if (colores == null || colores.isEmpty) return const {};
+    final existentes = carpetasDe(espacio).toSet();
+    return {
+      for (final MapEntry(:key, :value) in colores.entries)
+        if (existentes.contains(key)) key: value,
+    };
+  }
+
+  /// Nombre del [ColorGrupo] del espacio; vacío si no tiene.
+  String colorEspacio(String id) => _visible(_coloresEspacios[id]);
+
+  static String _visible(String? color) =>
+      color == null || ColorGrupo.porNombre(color) == null ? '' : color;
+
+  /// Con un color vacío, el espacio se queda sin color.
+  void cambiarColorEspacio(String id, String color) {
+    if (!_nombresEspacios.containsKey(id)) return;
+    if (color.isNotEmpty && ColorGrupo.porNombre(color) == null) return;
+    if (colorEspacio(id) == color) return;
+    _coloresEspacios[id] = color.isEmpty ? Espacio.sinColor : color;
+    _cambio();
+  }
+
+  /// Nombre del [ColorGrupo] de una carpeta del espacio abierto; vacío si no
+  /// tiene.
+  String colorCarpeta(String ruta) =>
+      _visible(_coloresCarpetas[_espacioActivo]?[ruta]);
+
+  /// Colores de las carpetas del espacio abierto, por su ruta.
+  Map<String, String> get coloresCarpetas => {
+    for (final MapEntry(:key, :value)
+        in (_coloresCarpetas[_espacioActivo] ?? const {}).entries)
+      if (_visible(value).isNotEmpty) key: value,
+  };
+
+  /// Con un color vacío, la carpeta se queda sin color.
+  void cambiarColorCarpeta(String ruta, String color) {
+    if (!carpetas.contains(ruta)) return;
+    if (color.isNotEmpty && ColorGrupo.porNombre(color) == null) return;
+    if (colorCarpeta(ruta) == color) return;
+    _coloresCarpetas.putIfAbsent(_espacioActivo, () => {})[ruta] = color.isEmpty
+        ? Espacio.sinColor
+        : color;
+    _cambio();
+  }
+
   String get espacioActivo => _espacioActivo;
 
   String? _validarNombreEspacio(String nombre, {String? salvo}) {
@@ -1136,6 +1195,8 @@ class ControladorBoveda extends ChangeNotifier {
     }
     _nombresEspacios.remove(id);
     _iconosEspacios.remove(id);
+    _coloresEspacios.remove(id);
+    _coloresCarpetas.remove(id);
     _carpetasEspacios.remove(id);
     _sesionesEspacios.remove(id);
     _organizacionPorEspacio.remove(id);
@@ -1220,10 +1281,17 @@ class ControladorBoveda extends ChangeNotifier {
     }
 
     final guardadas = _carpetasEspacios[destino]!;
+    final coloresAqui = _coloresCarpetas[_espacioActivo] ?? {};
     for (final carpeta in carpetas) {
       if (!RutaCarpeta.contiene(origen, carpeta)) continue;
       final nueva = llevar(carpeta);
       if (!guardadas.contains(nueva)) guardadas.add(nueva);
+      // El color va con la carpeta, salvo que la de allí ya tenga uno.
+      if (coloresAqui.remove(carpeta) case final color?) {
+        _coloresCarpetas
+            .putIfAbsent(destino, () => {})
+            .putIfAbsent(nueva, () => color);
+      }
     }
     final fuera = RutaCarpeta.padre(origen);
     final ahora = _reloj();
@@ -1285,6 +1353,19 @@ class ControladorBoveda extends ChangeNotifier {
       ..addAll({
         for (final espacio in espacios)
           if (espacio.icono.isNotEmpty) espacio.id: espacio.icono,
+      });
+    _coloresEspacios
+      ..clear()
+      ..addAll({
+        for (final espacio in espacios)
+          if (espacio.color.isNotEmpty) espacio.id: espacio.color,
+      });
+    _coloresCarpetas
+      ..clear()
+      ..addAll({
+        for (final espacio in espacios)
+          if (espacio.coloresCarpetas.isNotEmpty)
+            espacio.id: Map.of(espacio.coloresCarpetas),
       });
     _carpetasEspacios
       ..clear()
@@ -1762,15 +1843,16 @@ class ControladorBoveda extends ChangeNotifier {
     purgadas: Map.of(_purgadas),
     espacios: [
       for (final entrada in _nombresEspacios.entries)
-        if (entrada.key != Espacio.idPrincipal ||
-            entrada.value.isNotEmpty ||
-            (_iconosEspacios[entrada.key] ?? '').isNotEmpty)
-          Espacio(
-            id: entrada.key,
-            nombre: entrada.value,
-            carpetas: List.of(_carpetasEspacios[entrada.key]!),
-            icono: _iconosEspacios[entrada.key] ?? '',
-          ),
+        if (Espacio(
+              id: entrada.key,
+              nombre: entrada.value,
+              carpetas: List.of(_carpetasEspacios[entrada.key]!),
+              icono: _iconosEspacios[entrada.key] ?? '',
+              color: _coloresEspacios[entrada.key] ?? '',
+              coloresCarpetas: _coloresVigentes(entrada.key),
+            )
+            case final espacio when espacio.tieneFicha)
+          espacio,
     ],
     idSeleccionada: _idSeleccionada,
     modoOscuro: modoOscuro,
@@ -2580,6 +2662,21 @@ class ControladorBoveda extends ChangeNotifier {
     _carpetas
       ..clear()
       ..addAll(nuevas);
+    // Los colores siguen a su carpeta. La eliminada se lleva el suyo, y en
+    // una que se reúne con otra manda el de la que ya estaba.
+    if (_coloresCarpetas[_espacioActivo] case final colores?) {
+      final eliminada = destino == RutaCarpeta.padre(origen);
+      final antes = Map.of(colores);
+      final movidas = antes.keys.where((r) => RutaCarpeta.contiene(origen, r));
+      for (final ruta in movidas.toList()) {
+        colores.remove(ruta);
+      }
+      for (final ruta in movidas.toList()) {
+        if (eliminada && ruta == origen) continue;
+        final nueva = mover(ruta);
+        if (nueva.isNotEmpty) colores.putIfAbsent(nueva, () => antes[ruta]!);
+      }
+    }
     final ahora = _reloj();
     for (var i = 0; i < _notas.length; i++) {
       final nota = _notas[i];

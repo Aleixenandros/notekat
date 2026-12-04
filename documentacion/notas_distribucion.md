@@ -6,6 +6,8 @@
 - **Sin conexión ya no parece un error**: si una sincronización automática no llega al destino, el pie lo dice en gris, «Sin conexión · se reintentará», y lo vuelve a intentar solo.
 - **Compartir varias notas a la vez**: con varias seleccionadas, su menú ofrece **Compartir** con el texto de todas o un archivo, igual que con una.
 - **Soltar imágenes, PDF u otros archivos en la columna de notas** los adjunta en una nota nueva.
+- **Carpetas y espacios con color**, desde su menú, y **líneas en el árbol** que unen cada carpeta con lo que contiene.
+- Al sincronizar a mano se reponen los archivos que falten en la copia sincronizada, si este dispositivo los tiene.
 - Marcar casillas en notas con cientos de ellas y los números de línea en notas de miles de líneas ya no se atascan.
 
 ### De la 0.9.1

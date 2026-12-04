@@ -201,7 +201,11 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     menuChildren: [
       for (final espacio in _otrosEspacios)
         MenuItemButton(
-          leadingIcon: Icon(iconoEspacio(espacio), size: 18),
+          leadingIcon: Icon(
+            iconoEspacio(espacio),
+            size: 18,
+            color: tintaColor(context, espacio.color),
+          ),
           onPressed: () => alElegir(espacio),
           child: Text(nombreEspacio(espacio)),
         ),
@@ -672,6 +676,12 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
       ),
     if (_otrosEspacios.isNotEmpty)
       _menuOtroEspacio((espacio) => _moverCarpetaAEspacio(carpeta, espacio)),
+    menuColor(
+      context,
+      titulo: 'Color de la carpeta',
+      actual: c.colorCarpeta(carpeta),
+      alElegir: (color) => c.cambiarColorCarpeta(carpeta, color),
+    ),
     MenuItemButton(
       leadingIcon: const Icon(Icons.edit_outlined, size: 18),
       onPressed: () => _dialogoNombre(

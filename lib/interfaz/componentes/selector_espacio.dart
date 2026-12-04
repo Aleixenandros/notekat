@@ -8,6 +8,7 @@ import '../tema_aplicacion.dart';
 import 'dialogo_texto.dart';
 import 'elementos_comunes.dart';
 import 'icono_espacio.dart';
+import 'menu_color.dart';
 
 String nombreEspacio(Espacio espacio) =>
     espacio.nombre.isEmpty ? t('Principal') : espacio.nombre;
@@ -46,7 +47,9 @@ class SelectorEspacio extends StatelessWidget {
                   ? iconoEspacio(espacio)
                   : Icons.folder_off_outlined,
               size: 18,
-              color: espacio.id == activo.id ? primario : null,
+              color:
+                  tintaColor(context, espacio.color) ??
+                  (espacio.id == activo.id ? primario : null),
             ),
             trailingIcon: Text(
               '${c.todasLasNotas.where((n) => n.espacio == espacio.id && !n.eliminada).length}',
@@ -85,6 +88,12 @@ class SelectorEspacio extends StatelessWidget {
           onPressed: () => elegirIconoEspacio(context, c, activo),
           child: Text(t('Cambiar icono')),
         ),
+        menuColor(
+          context,
+          titulo: 'Color del espacio',
+          actual: c.colorEspacio(activo.id),
+          alElegir: (color) => c.cambiarColorEspacio(activo.id, color),
+        ),
         if (activo.id != Espacio.idPrincipal)
           MenuItemButton(
             leadingIcon: const Icon(Icons.delete_outline, size: 18),
@@ -105,7 +114,11 @@ class SelectorEspacio extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
-                  Icon(iconoEspacio(activo), size: 17, color: primario),
+                  Icon(
+                    iconoEspacio(activo),
+                    size: 17,
+                    color: tintaColor(context, activo.color) ?? primario,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

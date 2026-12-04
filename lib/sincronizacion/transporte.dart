@@ -40,7 +40,20 @@ abstract interface class ObjetosSincronizacion {
 
   /// No falla si ya no está.
   Future<void> borrarObjeto(String nombre);
+
+  /// Nombres de los objetos guardados, o `null` si el destino no sabe
+  /// listarlos. Sirve para reparar una copia a la que le falta alguno.
+  Future<Set<String>?> listarObjetos();
 }
+
+/// Nombres de objeto que aparecen en un texto, como la respuesta de un
+/// PROPFIND o un listado de archivos.
+Set<String> objetosEn(String texto) => {
+  for (final m in RegExp(
+    r'notekat-objeto-([na]-[a-f0-9]{64})(?![a-f0-9.])',
+  ).allMatches(texto))
+    m[1]!,
+};
 
 /// Nombre de objeto admitido: nunca forma una ruta ni una consulta.
 bool nombreObjetoValido(String nombre) =>
@@ -343,6 +356,30 @@ class TransporteWebDav
           validateStatus: (estado) => const {200, 204, 404}.contains(estado),
         ),
       );
+    } on DioException catch (error) {
+      throw _traducir(error);
+    }
+  }
+
+  /// PROPFIND de la carpeta. En la web no se intenta: pediría al servidor
+  /// más permisos CORS que la sincronización.
+  @override
+  Future<Set<String>?> listarObjetos() async {
+    if (kIsWeb) return null;
+    try {
+      final respuesta = await _cliente.request<String>(
+        _carpeta,
+        data: _consultaCarpeta,
+        options: Options(
+          method: 'PROPFIND',
+          headers: {..._cabeceras, 'Depth': '1'},
+          contentType: 'application/xml; charset=utf-8',
+          responseType: ResponseType.plain,
+          followRedirects: false,
+          validateStatus: (estado) => estado == 207,
+        ),
+      );
+      return objetosEn(respuesta.data ?? '');
     } on DioException catch (error) {
       throw _traducir(error);
     }

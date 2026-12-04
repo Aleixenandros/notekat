@@ -422,6 +422,11 @@ Boveda fusionarCopia(Boveda actual, Boveda copia, {required DateTime ahora}) {
             id: previo.id,
             nombre: previo.nombre,
             icono: previo.icono,
+            color: previo.color.isNotEmpty ? previo.color : espacio.color,
+            coloresCarpetas: {
+              ...espacio.coloresCarpetas,
+              ...previo.coloresCarpetas,
+            },
             carpetas: unir(previo.carpetas, espacio.carpetas),
           );
   }

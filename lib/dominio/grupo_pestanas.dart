@@ -1,19 +1,9 @@
+import 'espacio.dart';
+
+export 'espacio.dart' show ColorGrupo;
+
 /// Organización de la sesión local de un espacio: grupos con nombre y color,
 /// pestañas fijadas y la disposición de la fila.
-enum ColorGrupo {
-  zafiro('Zafiro'),
-  esmeralda('Esmeralda'),
-  amatista('Amatista'),
-  ambar('Ámbar'),
-  coral('Coral'),
-  turquesa('Turquesa'),
-  rosa('Rosa'),
-  grafito('Grafito');
-
-  const ColorGrupo(this.etiqueta);
-  final String etiqueta;
-}
-
 class GrupoPestanas {
   const GrupoPestanas(this.id, this.nombre, this.color, {this.plegado = false});
   final String id;
