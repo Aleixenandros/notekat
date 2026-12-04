@@ -1,6 +1,8 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -114,6 +116,21 @@ void main() {
         '# Viaje\n\nMira: ![la playa](mi%20foto%20%281%29.png) y más',
       );
       expect(texto, isNot(contains(foto.id)));
+    });
+
+    test('varias notas van en orden, separadas por una regla horizontal', () {
+      final foto = Adjunto.crear('foto.png', Uint8List.fromList([1]));
+      expect(
+        textoCompartibleNotas([
+          (_nota('Uno', 'Primero'), const []),
+          (_nota('Dos', '# Dos\n\n![x](${foto.enlace})'), [foto]),
+        ]),
+        '# Uno\n\nPrimero\n\n---\n\n# Dos\n\n![x](foto.png)',
+      );
+      expect(
+        textoCompartibleNotas([(_nota('Sola', 'Texto'), const [])]),
+        '# Sola\n\nTexto',
+      );
     });
 
     test('el enlace de correo codifica el asunto y el cuerpo', () {
@@ -426,20 +443,156 @@ void main() {
       expect(compartidor.textos, [('# Otra\n\nOtra cosa', 'Otra')]);
       expect(c.notaSeleccionada!.id, 'compra');
 
-      // Con varias notas marcadas no hay una sola que compartir.
-      c
-        ..marcarNota('compra')
-        ..marcarNota('otra');
-      await p.pumpAndSettle();
-      await p.tap(
-        find.byKey(const ValueKey('nota-otra')),
-        buttons: kSecondaryMouseButton,
-        kind: PointerDeviceKind.mouse,
-      );
-      await p.pumpAndSettle();
-      expect(find.text('2 notas seleccionadas'), findsOneWidget);
-      expect(find.byKey(const Key('menu-compartir')), findsNothing);
       expect(p.takeException(), isNull);
+    });
+
+    group('Varias notas', () {
+      const juntas = '# Compra\n\nLeche y pan\n\n---\n\n# Otra\n\nOtra cosa';
+
+      /// Marca las dos notas y abre «Compartir» en su menú contextual.
+      Future<void> abrirMenu(WidgetTester p, ControladorBoveda c) async {
+        // Marcar otra vez desmarcaría: compartir no toca la selección.
+        if (c.notasMarcadas.isEmpty) {
+          c
+            ..marcarNota('compra')
+            ..marcarNota('otra');
+          await p.pumpAndSettle();
+        }
+        await p.tap(
+          find.byKey(const ValueKey('nota-otra')),
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await p.pumpAndSettle();
+        expect(
+          find.text(t('{cantidad} notas seleccionadas', {'cantidad': 2})),
+          findsOneWidget,
+        );
+        await p.tap(find.byKey(const Key('menu-compartir')));
+        await p.pumpAndSettle();
+      }
+
+      testWidgets('El texto de todas sale junto, separado por una regla', (
+        p,
+      ) async {
+        final c = await preparar(p);
+        await abrirMenu(p, c);
+        // Las mismas formas que con una nota.
+        for (final formato in ['HTML', 'PDF', 'ODS']) {
+          expect(find.text('Archivo $formato'), findsOneWidget);
+        }
+        // Varias notas en Markdown son varios archivos: van en un ZIP.
+        expect(find.text('Archivo Markdown (ZIP)'), findsOneWidget);
+        expect(find.text('Copiar el texto'), findsNothing);
+        await p.tap(find.byKey(const Key('compartir-texto')).last);
+        await p.pumpAndSettle();
+        expect(compartidor.textos, [(juntas, '2 notas')]);
+        expect(compartidor.origenes.single, isNotNull);
+        // Compartir no cambia la selección ni la nota abierta.
+        expect(c.notasMarcadas, hasLength(2));
+        expect(c.notaSeleccionada!.id, 'compra');
+        expect(p.takeException(), isNull);
+      });
+
+      testWidgets('Como archivo sale la exportación de varias notas', (
+        p,
+      ) async {
+        final foto = Adjunto.crear('playa.png', Uint8List.fromList([1, 2, 3]));
+        final c = await preparar(
+          p,
+          contenido: 'Mira ![la playa](${foto.enlace})',
+          adjuntos: [foto],
+        );
+        await abrirMenu(p, c);
+        expect(
+          find.text('Archivo Markdown (ZIP con adjuntos)'),
+          findsOneWidget,
+        );
+        await p.tap(find.byKey(const Key('compartir-markdown')).last);
+        await p.pumpAndSettle();
+        final (nombre, tipo, bytes) = compartidor.enviados.single;
+        expect(nombre, 'Notekat.zip');
+        expect(tipo, 'application/zip');
+        final nombres = ZipDecoder()
+            .decodeBytes(bytes)
+            .files
+            .map((archivo) => archivo.name)
+            .toList();
+        expect(nombres, contains('Compra-compra.md'));
+        expect(nombres, contains('Otra-otra.md'));
+        expect(nombres.where((n) => n.endsWith('playa.png')), hasLength(1));
+        expect(compartidor.textos, isEmpty);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(p.takeException(), isNull);
+      });
+
+      testWidgets('Sin el plugin de exportación solo se comparte el texto', (
+        p,
+      ) async {
+        final c = await preparar(p);
+        c.configurar(RegistroPlugins.exportacion.clavePreferencia, false);
+        await p.pumpAndSettle();
+        await abrirMenu(p, c);
+        expect(find.byKey(const Key('compartir-texto')), findsOneWidget);
+        expect(find.textContaining('Archivo '), findsNothing);
+        expect(p.takeException(), isNull);
+      });
+
+      testWidgets('Sin hoja se copian o se envían por correo', (p) async {
+        final c = await preparar(p, hoja: false);
+        await abrirMenu(p, c);
+        expect(find.byKey(const Key('compartir-texto')), findsNothing);
+        expect(find.textContaining('Archivo '), findsNothing);
+        await p.tap(find.byKey(const Key('compartir-copiar')).last);
+        await p.pumpAndSettle();
+        expect(copiados, [juntas]);
+        expect(find.text('Texto de las notas copiado.'), findsOneWidget);
+
+        await abrirMenu(p, c);
+        await p.tap(find.byKey(const Key('compartir-correo')).last);
+        await p.pumpAndSettle();
+        expect(compartidor.correos, [('2 notas', juntas)]);
+        expect(copiados, hasLength(1));
+        expect(p.takeException(), isNull);
+      });
+
+      testWidgets('Si no caben en el correo, se copian y se avisa', (p) async {
+        final largo = List.filled(4000, 'palabra más').join(' ');
+        final c = await preparar(p, hoja: false, contenido: largo);
+        await abrirMenu(p, c);
+        await p.tap(find.byKey(const Key('compartir-correo')).last);
+        await p.pumpAndSettle();
+        expect(compartidor.correos, [('2 notas', '')]);
+        expect(copiados, ['# Compra\n\n$largo\n\n---\n\n# Otra\n\nOtra cosa']);
+        expect(
+          find.text(
+            'Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.',
+          ),
+          findsOneWidget,
+        );
+        expect(p.takeException(), isNull);
+      });
+
+      testWidgets('Está en los cinco idiomas', (p) async {
+        for (final (idioma, asunto, copiado) in const [
+          ('es', '2 notas', 'Texto de las notas copiado.'),
+          ('en', '2 notes', 'Text of the notes copied.'),
+          ('fr', '2 notes', 'Texte des notes copié.'),
+          ('de', '2 Notizen', 'Text der Notizen kopiert.'),
+          ('pt', '2 notas', 'Texto das notas copiado.'),
+        ]) {
+          final c = await preparar(p, hoja: false, idioma: idioma);
+          await abrirMenu(p, c);
+          await p.tap(find.byKey(const Key('compartir-copiar')).last);
+          await p.pumpAndSettle();
+          expect(find.text(copiado), findsOneWidget, reason: idioma);
+          await abrirMenu(p, c);
+          await p.tap(find.byKey(const Key('compartir-correo')).last);
+          await p.pumpAndSettle();
+          expect(compartidor.correos.single.$1, asunto, reason: idioma);
+          expect(p.takeException(), isNull, reason: idioma);
+        }
+      });
     });
 
     testWidgets('Se comparte lo último escrito, aunque no esté guardado', (

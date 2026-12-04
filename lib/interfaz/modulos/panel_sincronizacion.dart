@@ -8,6 +8,7 @@ import '../../sincronizacion/ajustes_sincronizacion.dart';
 import '../../sincronizacion/almacen_secreto.dart';
 import '../../sincronizacion/cuenta_google.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
+import '../componentes/animacion_sincronizacion.dart';
 import '../componentes/pie_sincronizacion.dart';
 import '../componentes/resolver_conflictos.dart';
 import '../tema_aplicacion.dart';
@@ -255,14 +256,12 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
                 ocupado || (tipo == 'google_drive' && !cuentaGoogle.disponible)
                 ? null
                 : _gestor.sincronizar,
-            icon: ocupado
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync),
-            label: Text(t(ocupado ? 'Sincronizando…' : 'Sincronizar ahora')),
+            icon: IconoGirando(icono: Icons.sync, activo: ocupado),
+            label: Text(
+              ocupado
+                  ? textoSincronizando(_gestor.fase)
+                  : t('Sincronizar ahora'),
+            ),
           ),
           if (tipo == 'webdav')
             OutlinedButton.icon(

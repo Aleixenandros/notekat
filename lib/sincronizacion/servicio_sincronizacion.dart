@@ -157,6 +157,18 @@ Map<String, DateTime> _unirPurgadas(
   return resultado;
 }
 
+/// Paso de una sincronización en curso, para contarlo en la interfaz.
+enum FaseSincronizacion {
+  /// Se mira si este dispositivo o el destino han cambiado.
+  comprobando,
+
+  /// Se lee la copia compartida y las notas que han cambiado en ella.
+  recibiendo,
+
+  /// Se escriben en el destino las notas que han cambiado aquí.
+  enviando,
+}
+
 class ServicioSincronizacion {
   bool _ocupado = false;
 
@@ -251,6 +263,7 @@ class ServicioSincronizacion {
     TransporteSincronizacion transporte,
     String destino, {
     bool automatica = false,
+    void Function(FaseSincronizacion fase)? alAvanzar,
   }) async {
     if (_ocupado) throw StateError('Ya hay una sincronización en curso.');
     // Sus notas parecerían no existir, y las recibidas no se podrían guardar.
@@ -264,6 +277,7 @@ class ServicioSincronizacion {
     }
     _ocupado = true;
     try {
+      alAvanzar?.call(FaseSincronizacion.comprobando);
       final clave = claveBase(destino);
       final claveHuella = 'huella_$clave';
       final claveVersion = 'version_$clave';
@@ -275,6 +289,7 @@ class ServicioSincronizacion {
           await transporte.version() == versionConocida) {
         return 0;
       }
+      alAvanzar?.call(FaseSincronizacion.recibiendo);
       final documento = await transporte.leer();
       if (automatica && documento.contenido == null) {
         throw const CopiaRemotaAusente();
@@ -379,10 +394,12 @@ class ServicioSincronizacion {
       // Si el destino ya contiene lo mismo no se vuelve a subir.
       // Una copia en el formato anterior se convierte aunque no cambie nada.
       final huella = huellaCompartida(compartida, plan: plan.plan);
-      final version =
+      final igual =
           documento.contenido != null &&
-              huella == huellaCompartida(remoto, plan: planRemoto) &&
-              (objetos == null || (leida != null && !leida.escribir))
+          huella == huellaCompartida(remoto, plan: planRemoto) &&
+          (objetos == null || (leida != null && !leida.escribir));
+      if (!igual) alAvanzar?.call(FaseSincronizacion.enviando);
+      final version = igual
           ? documento.version
           : objetos != null
           ? await CopiaPorObjetos.escribir(

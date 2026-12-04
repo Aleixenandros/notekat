@@ -22,6 +22,10 @@ enum EstadoSincronizacion {
   error,
   reconectar,
   pendiente,
+
+  /// Un intento automático no llegó al destino por falta de red. No es un
+  /// error que haya que corregir: se reintenta solo.
+  sinConexion,
   alDia,
 }
 
@@ -70,8 +74,10 @@ class GestorSincronizacion extends ChangeNotifier {
   String _contrasena = '';
   bool _ocupado = false;
   bool _fallo = false;
+  bool _sinConexion = false;
   bool _cerrado = false;
   String? _mensaje;
+  FaseSincronizacion? _fase;
 
   static bool get hayCarpetas =>
       !kIsWeb &&
@@ -84,6 +90,12 @@ class GestorSincronizacion extends ChangeNotifier {
   bool get habilitada => controlador.sincronizacionHabilitada;
   bool get ocupado => _ocupado;
   String? get mensaje => _mensaje;
+
+  /// En qué paso va la sincronización en curso; nulo si no hay ninguna.
+  FaseSincronizacion? get fase => _ocupado ? _fase : null;
+
+  /// Si un intento automático volverá a probar sin que el usuario haga nada.
+  bool get reintentara => _puedeAutomatica && ajustes.intervalo > Duration.zero;
   String get contrasena => _contrasena;
   set contrasena(String valor) {
     _contrasena = valor;
@@ -201,6 +213,7 @@ class GestorSincronizacion extends ChangeNotifier {
     if (ultima != null && (_necesitaPermiso || faltaContrasena)) {
       return EstadoSincronizacion.reconectar;
     }
+    if (_sinConexion) return EstadoSincronizacion.sinConexion;
     if (hayCambios) return EstadoSincronizacion.pendiente;
     return EstadoSincronizacion.alDia;
   }
@@ -503,6 +516,11 @@ class GestorSincronizacion extends ChangeNotifier {
       transporte,
       destino,
       automatica: !interactiva,
+      alAvanzar: (fase) {
+        if (fase == _fase) return;
+        _fase = fase;
+        _notificar();
+      },
     );
     if (controlador.preferencias['ultima_sincronizacion_destino'] != destino) {
       controlador.configurar('ultima_sincronizacion_destino', destino);
@@ -550,6 +568,8 @@ class GestorSincronizacion extends ChangeNotifier {
     final enDrive = tipo == 'google_drive';
     _ocupado = true;
     _fallo = false;
+    _sinConexion = false;
+    _fase = null;
     _mensaje = null;
     _notificar();
     try {
@@ -561,15 +581,21 @@ class GestorSincronizacion extends ChangeNotifier {
       }
       // Sin conexión no hay nada que corregir: se reintentará más tarde.
       _fallo = interactiva || !_esPasajero(error);
+      _sinConexion = !_fallo && _sinRed(error);
       _mensaje = _describir(error, enDrive: enDrive);
       if (!interactiva) _suspendida = _suspendida || _exigeAtencion(error);
     } finally {
       _ocupado = false;
+      _fase = null;
       _enCurso = null;
       fin.complete();
       _notificar();
     }
   }
+
+  /// La petición no obtuvo respuesta: no hay red o el servidor no contesta.
+  static bool _sinRed(Object error) =>
+      error is DioException && error.response == null;
 
   static bool _esPasajero(Object error) =>
       error is PermisoGoogleNecesario ||

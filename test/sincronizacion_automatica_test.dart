@@ -1,13 +1,17 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/dominio/boveda.dart';
 import 'package:notekat/dominio/nota.dart';
+import 'package:notekat/interfaz/componentes/pie_sincronizacion.dart';
 import 'package:notekat/sincronizacion/almacen_secreto.dart';
 import 'package:notekat/sincronizacion/cuenta_google.dart';
 import 'package:notekat/sincronizacion/gestor_sincronizacion.dart';
+import 'package:notekat/sincronizacion/servicio_sincronizacion.dart';
 import 'package:notekat/sincronizacion/transporte.dart';
 
 import 'soporte/repositorio_memoria.dart';
@@ -238,10 +242,90 @@ void main() {
     c.actualizarContenido('una', 'Sin red');
     destino.error = respuesta(null);
     await p.pump(const Duration(seconds: 31));
-    expect(g.estado, EstadoSincronizacion.pendiente);
+    // Estado neutro y propio: ni error ni «pendiente» a secas.
+    expect(g.estado, EstadoSincronizacion.sinConexion);
+    expect(g.reintentara, isTrue);
+    expect(g.mensaje, isNotNull);
     destino.error = null;
     await p.pump(const Duration(minutes: 5));
     expect(destino.contenido, contains('Sin red'));
+    expect(g.estado, EstadoSincronizacion.alDia);
+    await cerrar();
+  });
+
+  testWidgets('Sin intervalo no promete reintentar', (p) async {
+    await preparar(preferencias: {'sinc_intervalo': 0});
+    await g.sincronizar();
+    c.actualizarContenido('una', 'Sin red');
+    destino.error = respuesta(null);
+    await p.pump(const Duration(seconds: 31));
+    expect(g.estado, EstadoSincronizacion.sinConexion);
+    expect(g.reintentara, isFalse);
+    await cerrar();
+  });
+
+  testWidgets('El pie cuenta que no hay conexión sin pintarlo de error', (
+    p,
+  ) async {
+    await preparar();
+    await g.sincronizar();
+    c.actualizarContenido('una', 'Sin red');
+    destino.error = respuesta(null);
+    await p.pump(const Duration(seconds: 31));
+    await p.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PieSincronizacion(
+            gestor: g,
+            alAbrir: (_) {},
+            alImportar: () {},
+          ),
+        ),
+      ),
+    );
+    await p.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sin conexión · se reintentará'), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+    expect(find.text('Error al sincronizar'), findsNothing);
+    // El botón sigue disponible para probar ya.
+    final boton = p.widget<IconButton>(
+      find.byKey(const Key('sincronizar-ahora')),
+    );
+    expect(boton.onPressed, isNotNull);
+    await p.pumpWidget(const SizedBox());
+    await cerrar();
+  });
+
+  testWidgets('Sin red al pulsar «Sincronizar ahora» sí es un error', (
+    p,
+  ) async {
+    await preparar();
+    destino.error = respuesta(null);
+    await g.sincronizar();
+    expect(g.estado, EstadoSincronizacion.error);
+    await cerrar();
+  });
+
+  testWidgets('Cuenta en qué paso va la sincronización', (p) async {
+    await preparar();
+    final fases = <FaseSincronizacion?>[];
+    g.addListener(() {
+      if (fases.isEmpty || fases.last != g.fase) fases.add(g.fase);
+    });
+    c.actualizarContenido('una', 'Cambio');
+    await g.sincronizar();
+    expect(fases, [
+      null,
+      FaseSincronizacion.comprobando,
+      FaseSincronizacion.recibiendo,
+      FaseSincronizacion.enviando,
+      null,
+    ]);
+    expect(g.fase, isNull);
+    // Sin cambios en ningún lado no se envía nada.
+    fases.clear();
+    await g.sincronizar();
+    expect(fases, isNot(contains(FaseSincronizacion.enviando)));
     await cerrar();
   });
 

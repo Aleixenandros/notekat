@@ -44,6 +44,8 @@ El botón de compartir de la cabecera envía la nota abierta a otra aplicación.
 - Los **archivos** los genera el plugin **Exportación de notas**, con los ajustes de **Opciones → Exportación**; sin él solo se comparte el texto. Si la nota tiene adjuntos, el archivo es un ZIP que los incluye, [como al exportar](#exportación).
 - **Enviar por correo** abre un mensaje nuevo con el título como asunto y el texto en el cuerpo. Si la nota es demasiado larga para pasarla así, el texto se copia y el mensaje se abre vacío para pegarlo.
 
+Con varias notas seleccionadas (**Ctrl/Cmd + clic**, **Mayús + clic** o **Seleccionar notas**), el menú de una nota marcada y **Acciones de la selección** también ofrecen **Compartir**, con las mismas opciones. El **texto** reúne el de todas, en el orden de la lista y separadas por una línea horizontal (`---`); el asunto del correo dice cuántas son. El **archivo** es el mismo que daría **Exportar a…**: en Markdown, un ZIP con una nota por archivo y sus adjuntos.
+
 Compartir entrega una copia: la nota no cambia ni sale de la bóveda. Lo que haga con ella la aplicación elegida depende de esa aplicación.
 
 ## Modo sin distracciones

@@ -1,6 +1,14 @@
-## Novedades de la 0.9.1
+## Novedades de la 0.9.2
 
-> **Actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambia el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+> **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+
+- **La sincronización se ve trabajar**: el icono del pie late y el del botón gira, el texto dice en qué paso va (comprobando, recibiendo o enviando cambios) y al acabar el icono entra con un destello verde, o rojo si ha fallado.
+- **Sin conexión ya no parece un error**: si una sincronización automática no llega al destino, el pie lo dice en gris, «Sin conexión · se reintentará», y lo vuelve a intentar solo.
+- **Compartir varias notas a la vez**: con varias seleccionadas, su menú ofrece **Compartir** con el texto de todas o un archivo, igual que con una.
+- **Soltar imágenes, PDF u otros archivos en la columna de notas** los adjunta en una nota nueva.
+- Marcar casillas en notas con cientos de ellas y los números de línea en notas de miles de líneas ya no se atascan.
+
+### De la 0.9.1
 
 - **Sincronización que solo envía lo que cambia**: cada nota y cada adjunto viajan aparte. Editar una nota de una bóveda grande ya no vuelve a subirla entera, y los adjuntos se suben una sola vez. En WebDAV, Google Drive y Carpeta / NAS.
 - **Notas con nombre legible en disco**: `notes/<espacio>/<carpeta>/<título>.md`, con el árbol de carpetas. Las bóvedas existentes se ordenan solas, sin perder nada.

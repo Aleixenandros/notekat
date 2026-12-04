@@ -1040,4 +1040,12 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Deine Änderungen an dieser Sprache gehen verloren und die mitgelieferte Übersetzung von Notekat kehrt zurück. Exportiere vorher das XML, wenn du sie behalten willst.</texto>
   <texto clave="Traducción original restablecida.">Ursprüngliche Übersetzung wiederhergestellt.</texto>
   <texto clave="Restablecer el original">Original wiederherstellen</texto>
+  <texto clave="{cantidad} notas">{cantidad} Notizen</texto>
+  <texto clave="Texto de las notas copiado.">Text der Notizen kopiert.</texto>
+  <texto clave="Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.">Die Notizen sind zu lang, um sie in einer E-Mail zu öffnen: Ihr Text wurde kopiert, füge ihn in die Nachricht ein.</texto>
+  <texto clave="Comprobando cambios…">Suche nach Änderungen…</texto>
+  <texto clave="Recibiendo cambios…">Änderungen werden empfangen…</texto>
+  <texto clave="Enviando cambios…">Änderungen werden gesendet…</texto>
+  <texto clave="Sin conexión · se reintentará">Offline · wird erneut versucht</texto>
+  <texto clave="Sin conexión">Offline</texto>
 </idioma>

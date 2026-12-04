@@ -1040,4 +1040,12 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Your changes to this language are lost and Notekat's own translation comes back. Export the XML first if you want to keep them.</texto>
   <texto clave="Traducción original restablecida.">Original translation restored.</texto>
   <texto clave="Restablecer el original">Restore the original</texto>
+  <texto clave="{cantidad} notas">{cantidad} notes</texto>
+  <texto clave="Texto de las notas copiado.">Text of the notes copied.</texto>
+  <texto clave="Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.">The notes are too long to open in an email: their text has been copied, paste it into the message.</texto>
+  <texto clave="Comprobando cambios…">Checking for changes…</texto>
+  <texto clave="Recibiendo cambios…">Receiving changes…</texto>
+  <texto clave="Enviando cambios…">Sending changes…</texto>
+  <texto clave="Sin conexión · se reintentará">Offline · will retry</texto>
+  <texto clave="Sin conexión">Offline</texto>
 </idioma>

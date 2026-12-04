@@ -1,5 +1,25 @@
 # Historial de cambios
 
+## [0.9.2] — 2026-12-05
+
+### Sincronización
+- **Se ve trabajar.** Mientras sincroniza, el icono del pie late con un halo de su color y el del botón **Sincronizar ahora** gira en lugar de cambiarse por una rueda; al parar termina la vuelta. El texto dice en qué paso va: **Comprobando cambios**, **Recibiendo cambios** o **Enviando cambios**. En **Opciones → Sincronización**, el botón hace lo mismo.
+- Al terminar, el icono nuevo entra con un destello verde si todo queda al día, o rojo si ha fallado. Los estados neutros llegan sin destello.
+- **Sin conexión ya no parece un error.** Si una sincronización automática no llega al destino por falta de red, el pie lo dice en gris, «Sin conexión · se reintentará», con el motivo al pasar el puntero, y lo vuelve a intentar solo. Sin intervalo de comprobación dice solo «Sin conexión». Pulsar **Sincronizar ahora** sin red sí se indica como error.
+- Con el movimiento reducido del sistema, los iconos no giran, no laten ni destellan: el estado se sigue leyendo por el color y el texto.
+
+### Compartir
+- **Compartir** funciona también con varias notas seleccionadas, desde su menú o desde **Acciones de la selección**.
+- El texto reúne todas las notas en el orden de la lista, separadas por una línea horizontal.
+- Como archivo se envía lo mismo que daría **Exportar a…**: en Markdown, un ZIP con cada nota y sus adjuntos.
+- En Linux y en los navegadores sin hoja de compartir, **Copiar el texto** y **Enviar por correo** también admiten varias notas; si no caben en el correo, se copian y se avisa.
+
+### Notas y adjuntos
+- Soltar en la columna de notas imágenes, PDF u otros archivos que no son Markdown los adjunta en una nota nueva, en la carpeta abierta y con el nombre del archivo si es uno solo.
+
+### Rendimiento
+- Marcar una casilla en la lectura de una nota con cientos de casillas ya no se queda pensando (antes, hasta segundos o decenas de segundos), y los números de línea no frenan las notas de miles de líneas.
+
 ## [0.9.1] — 2026-12-05
 
 ### Pestañas
