@@ -32,17 +32,6 @@ String textoCompartible(Nota nota, Iterable<Adjunto> adjuntos) {
   return texto.isEmpty ? '# $titulo' : '# $titulo\n\n$texto';
 }
 
-/// Lo que separa una nota de la siguiente al compartir varias: una regla
-/// horizontal de Markdown, con líneas en blanco para que no se lea como el
-/// subrayado de un título.
-const separadorNotas = '\n\n---\n\n';
-
-/// Varias notas como un solo texto, en el orden dado, cada una con su
-/// título ([textoCompartible]) y separadas por [separadorNotas].
-String textoCompartibleNotas(Iterable<(Nota, Iterable<Adjunto>)> notas) =>
-    [for (final (nota, adjuntos) in notas) textoCompartible(nota, adjuntos)]
-        .join(separadorNotas);
-
 /// Lo más largo que cabe con garantías en un enlace `mailto:`. Los programas
 /// de correo de Windows cortan mucho antes que los demás, y en el navegador
 /// no se sabe cuál lo abrirá.

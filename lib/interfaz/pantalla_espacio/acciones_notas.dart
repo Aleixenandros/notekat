@@ -286,66 +286,55 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     );
   }
 
-  /// Maneras de sacar una nota de Notekat: las de [_formasCompartirNotas].
-  List<FormaCompartir> _formasCompartir(Nota nota) =>
-      _formasCompartirNotas([nota]);
-
-  /// Maneras de sacar notas de Notekat. Donde hay hoja de compartir, la del
+  /// Maneras de sacar una nota de Notekat. Donde hay hoja de compartir, la del
   /// sistema, con el texto o con un archivo exportado; donde no (Linux y
-  /// algunos navegadores), el portapapeles y el correo. Con varias notas son
-  /// las mismas: el texto de todas seguido y un solo archivo, el mismo que
-  /// daría **Exportar a…**.
-  List<FormaCompartir> _formasCompartirNotas(List<Nota> notas) {
-    final ids = [for (final nota in notas) nota.id];
-    // La paleta solo trabaja con la nota abierta: el nombre de comando de
-    // varias notas no se ve en ningún sitio.
-    final varias = ids.length > 1;
+  /// algunos navegadores), el portapapeles y el correo.
+  List<FormaCompartir> _formasCompartir(Nota nota) {
+    final id = nota.id;
     final compartidor = Compartidor.instancia;
     if (!compartidor.conHoja) {
-      final copiar = t('Copiar el texto');
-      final correo = t('Enviar por correo');
       return [
         FormaCompartir(
           'copiar',
           Icons.copy_all_outlined,
-          copiar,
-          varias ? copiar : t('Copiar el texto de la nota'),
-          () => _copiarTexto(ids),
+          t('Copiar el texto'),
+          t('Copiar el texto de la nota'),
+          () => _copiarTexto(id),
         ),
         FormaCompartir(
           'correo',
           Icons.mail_outline,
-          correo,
-          varias ? correo : t('Enviar la nota por correo'),
-          () => _enviarPorCorreo(ids),
+          t('Enviar por correo'),
+          t('Enviar la nota por correo'),
+          () => _enviarPorCorreo(id),
         ),
       ];
     }
-    final texto = t('Texto');
-    // Si saldrá un ZIP (por los adjuntos o por ser varias notas en
-    // Markdown), lo dice antes.
-    String etiqueta(FormatoExportacion formato) => RegistroPlugins.exportacion
-        .etiquetaFormato(formato, notas, adjuntos: c.adjuntos);
     return [
       FormaCompartir(
         'texto',
         Icons.notes,
-        texto,
-        varias ? texto : t('Compartir el texto de la nota'),
-        () => _compartirTexto(ids),
+        t('Texto'),
+        t('Compartir el texto de la nota'),
+        () => _compartirTexto(id),
       ),
       if (compartidor.conArchivos && c.exportacionHabilitada)
         for (final formato in FormatoExportacion.values)
           FormaCompartir(
             formato.name,
             Icons.insert_drive_file_outlined,
-            t('Archivo {formato}', {'formato': etiqueta(formato)}),
-            varias
-                ? t('Archivo {formato}', {'formato': etiqueta(formato)})
-                : t('Compartir la nota como archivo {formato}', {
-                    'formato': etiqueta(formato),
-                  }),
-            () => _compartirArchivo(ids, formato),
+            // Si saldrá un ZIP (por los adjuntos), lo dice antes.
+            t('Archivo {formato}', {
+              'formato': RegistroPlugins.exportacion.etiquetaFormato(formato, [
+                nota,
+              ], adjuntos: c.adjuntos),
+            }),
+            t('Compartir la nota como archivo {formato}', {
+              'formato': RegistroPlugins.exportacion.etiquetaFormato(formato, [
+                nota,
+              ], adjuntos: c.adjuntos),
+            }),
+            () => _compartirArchivo(id, formato),
           ),
     ];
   }
@@ -364,28 +353,21 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     );
   }
 
-  /// Resolver por identificador recoge lo último escrito en el editor. Las
-  /// que ya no existen se quedan fuera.
-  List<Nota> _notasCompartibles(List<String> ids) =>
-      ids.map(c.notaPorId).whereType<Nota>().toList();
+  /// Resolver por identificador recoge lo último escrito en el editor.
+  String? _textoCompartible(String id) {
+    final nota = c.notaPorId(id);
+    return nota == null ? null : textoCompartible(nota, c.adjuntosDe(nota));
+  }
 
-  /// Título de lo compartido: el de la nota, o cuántas son.
-  String _tituloCompartir(List<Nota> notas) => notas.length == 1
-      ? notas.single.titulo
-      : t('{cantidad} notas', {'cantidad': notas.length});
-
-  String _textoCompartible(List<Nota> notas) => textoCompartibleNotas([
-    for (final nota in notas) (nota, c.adjuntosDe(nota)),
-  ]);
-
-  Future<void> _compartirTexto(List<String> ids) async {
-    final notas = _notasCompartibles(ids);
-    if (notas.isEmpty) return;
+  Future<void> _compartirTexto(String id) async {
+    final nota = c.notaPorId(id);
+    final texto = _textoCompartible(id);
+    if (nota == null || texto == null) return;
     _estructura.currentState?.closeDrawer();
     try {
       await Compartidor.instancia.texto(
-        _textoCompartible(notas),
-        titulo: _tituloCompartir(notas),
+        texto,
+        titulo: nota.titulo,
         origen: _origenCompartir(),
       );
     } catch (error) {
@@ -393,18 +375,15 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     }
   }
 
-  Future<void> _compartirArchivo(
-    List<String> ids,
-    FormatoExportacion formato,
-  ) async {
-    final notas = _notasCompartibles(ids);
-    if (notas.isEmpty || _operacionArchivo) return;
+  Future<void> _compartirArchivo(String id, FormatoExportacion formato) async {
+    final nota = c.notaPorId(id);
+    if (nota == null || _operacionArchivo) return;
     _estructura.currentState?.closeDrawer();
     final origen = _origenCompartir();
     _actualizar(() => _operacionArchivo = true);
     try {
       final archivo = await RegistroPlugins.exportacion.exportar(
-        notas,
+        [nota],
         formato,
         adjuntos: c.adjuntos,
         ajustes: AjustesExportacion.desde(c.preferencias),
@@ -413,7 +392,7 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
         archivo.nombre,
         archivo.tipoMime,
         archivo.bytes,
-        titulo: _tituloCompartir(notas),
+        titulo: nota.titulo,
         origen: origen,
       );
     } catch (error) {
@@ -423,31 +402,30 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     }
   }
 
-  void _copiarTexto(List<String> ids) {
-    final notas = _notasCompartibles(ids);
-    if (notas.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: _textoCompartible(notas)));
+  void _copiarTexto(String id) {
+    final texto = _textoCompartible(id);
+    if (texto == null) return;
+    Clipboard.setData(ClipboardData(text: texto));
     _estructura.currentState?.closeDrawer();
-    _mensaje(
-      notas.length == 1
-          ? t('Texto de la nota copiado.')
-          : t('Texto de las notas copiado.'),
-    );
+    _mensaje(t('Texto de la nota copiado.'));
   }
 
   /// El texto viaja en el propio enlace `mailto:`. Si no cabe, se copia y el
   /// mensaje se abre vacío: un programa de correo lo cortaría sin avisar.
-  Future<void> _enviarPorCorreo(List<String> ids) async {
-    final notas = _notasCompartibles(ids);
-    if (notas.isEmpty) return;
-    final asunto = _tituloCompartir(notas);
-    final texto = _textoCompartible(notas);
+  Future<void> _enviarPorCorreo(String id) async {
+    final nota = c.notaPorId(id);
+    final texto = _textoCompartible(id);
+    if (nota == null || texto == null) return;
     _estructura.currentState?.closeDrawer();
-    final largo = enlaceCorreo(asunto, texto).toString().length > maximoCorreo;
+    final largo =
+        enlaceCorreo(nota.titulo, texto).toString().length > maximoCorreo;
     if (largo) await Clipboard.setData(ClipboardData(text: texto));
     var abierto = false;
     try {
-      abierto = await Compartidor.instancia.correo(asunto, largo ? '' : texto);
+      abierto = await Compartidor.instancia.correo(
+        nota.titulo,
+        largo ? '' : texto,
+      );
     } catch (_) {
       // Sin programa de correo: se dice abajo.
     }
@@ -455,13 +433,9 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
       _mensaje(t('No se ha podido abrir el programa de correo.'));
     } else if (largo) {
       _mensaje(
-        notas.length == 1
-            ? t(
-                'La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.',
-              )
-            : t(
-                'Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.',
-              ),
+        t(
+          'La nota es larga para abrirla en el correo: su texto está copiado, pégalo en el mensaje.',
+        ),
       );
     }
   }
@@ -609,7 +583,7 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
           ),
         ),
       ],
-      menuCompartir(_formasCompartirNotas(notas)),
+      if (notas.length == 1) menuCompartir(_formasCompartir(notas.single)),
       if (c.exportacionHabilitada) _menuExportar(ids),
       const Divider(),
       MenuItemButton(

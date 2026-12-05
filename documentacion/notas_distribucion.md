@@ -2,9 +2,6 @@
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
 
-- **La sincronización se ve trabajar**: el icono del pie late y el del botón gira, el texto dice en qué paso va (comprobando, recibiendo o enviando cambios) y al acabar el icono entra con un destello verde, o rojo si ha fallado.
-- **Sin conexión ya no parece un error**: si una sincronización automática no llega al destino, el pie lo dice en gris, «Sin conexión · se reintentará», y lo vuelve a intentar solo.
-- **Compartir varias notas a la vez**: con varias seleccionadas, su menú ofrece **Compartir** con el texto de todas o un archivo, igual que con una.
 - **Soltar imágenes, PDF u otros archivos en la columna de notas** los adjunta en una nota nueva.
 - **Carpetas y espacios con color**, desde su menú, y **líneas en el árbol** que unen cada carpeta con lo que contiene.
 - Al sincronizar a mano se reponen los archivos que falten en la copia sincronizada, si este dispositivo los tiene.

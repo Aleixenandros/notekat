@@ -1040,14 +1040,6 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Vos modifications de cette langue sont perdues et la traduction fournie avec Notekat revient. Exportez d'abord le XML pour les conserver.</texto>
   <texto clave="Traducción original restablecida.">Traduction d'origine rétablie.</texto>
   <texto clave="Restablecer el original">Rétablir l'original</texto>
-  <texto clave="{cantidad} notas">{cantidad} notes</texto>
-  <texto clave="Texto de las notas copiado.">Texte des notes copié.</texto>
-  <texto clave="Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.">Les notes sont trop longues pour s’ouvrir dans un e-mail : leur texte est copié, collez-le dans le message.</texto>
-  <texto clave="Comprobando cambios…">Recherche de modifications…</texto>
-  <texto clave="Recibiendo cambios…">Réception des modifications…</texto>
-  <texto clave="Enviando cambios…">Envoi des modifications…</texto>
-  <texto clave="Sin conexión · se reintentará">Hors ligne · nouvel essai plus tard</texto>
-  <texto clave="Sin conexión">Hors ligne</texto>
   <texto clave="Color de la carpeta">Couleur du dossier</texto>
   <texto clave="Color del espacio">Couleur de l’espace</texto>
   <texto clave="Líneas del árbol">Lignes de l’arborescence</texto>

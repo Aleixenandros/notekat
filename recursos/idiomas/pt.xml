@@ -1040,14 +1040,6 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Perde as suas alterações neste idioma e volta a tradução incluída no Notekat. Exporte primeiro o XML se as quiser guardar.</texto>
   <texto clave="Traducción original restablecida.">Tradução original reposta.</texto>
   <texto clave="Restablecer el original">Repor o original</texto>
-  <texto clave="{cantidad} notas">{cantidad} notas</texto>
-  <texto clave="Texto de las notas copiado.">Texto das notas copiado.</texto>
-  <texto clave="Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.">As notas são demasiado longas para abrir no e-mail: o texto foi copiado, cole-o na mensagem.</texto>
-  <texto clave="Comprobando cambios…">A verificar alterações…</texto>
-  <texto clave="Recibiendo cambios…">A receber alterações…</texto>
-  <texto clave="Enviando cambios…">A enviar alterações…</texto>
-  <texto clave="Sin conexión · se reintentará">Sem ligação · tentará de novo</texto>
-  <texto clave="Sin conexión">Sem ligação</texto>
   <texto clave="Color de la carpeta">Cor da pasta</texto>
   <texto clave="Color del espacio">Cor do espaço</texto>
   <texto clave="Líneas del árbol">Linhas da árvore</texto>

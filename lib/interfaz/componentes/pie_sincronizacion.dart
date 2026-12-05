@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../idiomas/gestor_idiomas.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
-import '../../sincronizacion/servicio_sincronizacion.dart';
 import '../tema_aplicacion.dart';
-import 'animacion_sincronizacion.dart';
 import 'resolver_conflictos.dart';
 
 /// Fecha y hora cortas; hoy se dice, en vez de repetir la fecha.
@@ -20,14 +18,6 @@ String fechaSincronizacion(BuildContext context, DateTime fecha) {
       ? t('hoy, {hora}', {'hora': hora})
       : '${formato.formatShortDate(local)}, $hora';
 }
-
-/// Qué está haciendo una sincronización en curso.
-String textoSincronizando(FaseSincronizacion? fase) => switch (fase) {
-  FaseSincronizacion.comprobando => t('Comprobando cambios…'),
-  FaseSincronizacion.recibiendo => t('Recibiendo cambios…'),
-  FaseSincronizacion.enviando => t('Enviando cambios…'),
-  null => t('Sincronizando…'),
-};
 
 /// Dónde se guardan las notas, cuándo se sincronizaron y cómo está la copia.
 class PieSincronizacion extends StatelessWidget {
@@ -78,7 +68,7 @@ class PieSincronizacion extends StatelessWidget {
         EstadoSincronizacion.sincronizando => (
           Icons.cloud_sync_outlined,
           color.primary,
-          textoSincronizando(gestor.fase),
+          t('Sincronizando…'),
         ),
         EstadoSincronizacion.error => (
           Icons.error_outline,
@@ -89,13 +79,6 @@ class PieSincronizacion extends StatelessWidget {
           Icons.cloud_off_outlined,
           tenue,
           t('Vuelve a conectar'),
-        ),
-        EstadoSincronizacion.sinConexion => (
-          Icons.cloud_off_outlined,
-          tenue,
-          gestor.reintentara
-              ? t('Sin conexión · se reintentará')
-              : t('Sin conexión'),
         ),
         EstadoSincronizacion.pendiente => (
           Icons.cloud_upload_outlined,
@@ -111,17 +94,13 @@ class PieSincronizacion extends StatelessWidget {
         ),
       };
       final error = estado == EstadoSincronizacion.error;
-      final ocupado = gestor.ocupado;
       return Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
         child: Row(
           children: [
             Expanded(
               child: Tooltip(
-                message:
-                    error ||
-                        estado == EstadoSincronizacion.reconectar ||
-                        estado == EstadoSincronizacion.sinConexion
+                message: error || estado == EstadoSincronizacion.reconectar
                     ? gestor.mensaje ?? detalle
                     : fecha == null
                     ? detalle
@@ -137,14 +116,7 @@ class PieSincronizacion extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        IconoEstadoSincronizacion(
-                          icono: icono,
-                          tono: tono,
-                          trabajando:
-                              estado == EstadoSincronizacion.sincronizando,
-                          destacar:
-                              error || estado == EstadoSincronizacion.alDia,
-                        ),
+                        Icon(icono, size: 17, color: tono),
                         const SizedBox(width: 9),
                         Expanded(
                           child: Column(
@@ -162,23 +134,14 @@ class PieSincronizacion extends StatelessWidget {
                                   color: color.onSurface,
                                 ),
                               ),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
-                                layoutBuilder: (actual, anteriores) => Stack(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  children: [...anteriores, ?actual],
-                                ),
-                                child: Text(
-                                  detalle,
-                                  key: ValueKey(detalle),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontFeatures:
-                                        TemaAplicacion.cifrasTabulares,
-                                    color: error ? color.error : tenue,
-                                  ),
+                              Text(
+                                detalle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontFeatures: TemaAplicacion.cifrasTabulares,
+                                  color: error ? color.error : tenue,
                                 ),
                               ),
                             ],
@@ -193,17 +156,16 @@ class PieSincronizacion extends StatelessWidget {
             if (activa)
               IconButton(
                 key: const Key('sincronizar-ahora'),
-                tooltip: ocupado ? detalle : t('Sincronizar ahora'),
+                tooltip: t('Sincronizar ahora'),
                 visualDensity: VisualDensity.compact,
-                // Mientras trabaja no se puede pulsar, pero no se apaga: es
-                // el icono que gira el que dice que está en marcha.
-                disabledColor: color.primary,
-                onPressed: ocupado ? null : () => _sincronizar(context),
-                icon: IconoGirando(
-                  icono: Icons.sync,
-                  activo: ocupado,
-                  tamano: 18,
-                ),
+                onPressed: gestor.ocupado ? null : () => _sincronizar(context),
+                icon: gestor.ocupado
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync, size: 18),
               ),
             IconButton(
               tooltip: t('Importar Markdown'),

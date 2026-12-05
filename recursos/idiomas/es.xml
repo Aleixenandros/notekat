@@ -1040,14 +1040,6 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.">Se pierden tus cambios en este idioma y vuelve la traducción que trae Notekat. Exporta el XML antes si quieres conservarlos.</texto>
   <texto clave="Traducción original restablecida.">Traducción original restablecida.</texto>
   <texto clave="Restablecer el original">Restablecer el original</texto>
-  <texto clave="{cantidad} notas">{cantidad} notas</texto>
-  <texto clave="Texto de las notas copiado.">Texto de las notas copiado.</texto>
-  <texto clave="Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.">Las notas son largas para abrirlas en el correo: su texto está copiado, pégalo en el mensaje.</texto>
-  <texto clave="Comprobando cambios…">Comprobando cambios…</texto>
-  <texto clave="Recibiendo cambios…">Recibiendo cambios…</texto>
-  <texto clave="Enviando cambios…">Enviando cambios…</texto>
-  <texto clave="Sin conexión · se reintentará">Sin conexión · se reintentará</texto>
-  <texto clave="Sin conexión">Sin conexión</texto>
   <texto clave="Color de la carpeta">Color de la carpeta</texto>
   <texto clave="Color del espacio">Color del espacio</texto>
   <texto clave="Líneas del árbol">Líneas del árbol</texto>

@@ -1,6 +1,6 @@
 # Sincronización de notas
 
-La sincronización es un plugin desactivado de fábrica. Actívalo en **Opciones → Plugins → Sincronización**: aparecerán la sección **Opciones → Sincronización** y, al pie de la columna de notas, el destino, el estado, la fecha de la última sincronización y un botón para sincronizar. Desactivarlo no borra ninguna copia. «Cambios pendientes» indica que este dispositivo tiene notas, tareas, carpetas, espacios o adjuntos que el destino aún no ha recibido. Mientras sincroniza, el icono del pie late y el del botón gira, y el texto dice en qué paso va: **Comprobando cambios**, **Recibiendo cambios** o **Enviando cambios**. Al terminar, el icono nuevo entra con un destello verde si todo está al día o rojo si ha fallado. Con el movimiento reducido del sistema, los iconos se quedan quietos.
+La sincronización es un plugin desactivado de fábrica. Actívalo en **Opciones → Plugins → Sincronización**: aparecerán la sección **Opciones → Sincronización** y, al pie de la columna de notas, el destino, el estado, la fecha de la última sincronización y un botón para sincronizar. Desactivarlo no borra ninguna copia. «Cambios pendientes» indica que este dispositivo tiene notas, tareas, carpetas, espacios o adjuntos que el destino aún no ha recibido.
 
 ## Sincronización automática
 
@@ -18,7 +18,7 @@ Empieza a funcionar cuando sincronizas a mano por primera vez con el destino ele
 
 Primero se consulta la versión remota: si nadie ha cambiado nada, no se descarga ni se envía la bóveda. Después solo viaja lo que ha cambiado (ver [Cómo se guarda la copia](#cómo-se-guarda-la-copia)). Los ajustes son de cada dispositivo.
 
-Sin conexión se reintenta en la siguiente comprobación: el pie lo dice en gris, «Sin conexión · se reintentará», no como un error, y al pasar el puntero muestra el motivo. Si pulsas **Sincronizar ahora** sin red, sí se indica como error. Si el servidor rechaza el acceso o desaparece la copia remota (por ejemplo, un NAS sin montar), se detiene hasta que sincronices a mano. En móvil, el sistema puede interrumpir el envío al salir; se completa al volver. Si la misma nota cambia en dos dispositivos antes de sincronizarse, se conservan ambas copias.
+Sin conexión se reintenta en la siguiente comprobación. Si el servidor rechaza el acceso o desaparece la copia remota (por ejemplo, un NAS sin montar), se detiene hasta que sincronices a mano. En móvil, el sistema puede interrumpir el envío al salir; se completa al volver. Si la misma nota cambia en dos dispositivos antes de sincronizarse, se conservan ambas copias.
 
 El acceso recordado se guarda en el almacén seguro del sistema (Secret Service en Linux, llavero en macOS e iOS, Administrador de credenciales en Windows y almacén de claves en Android). La contraseña de WebDAV solo se usa con el servidor y el usuario con los que se guardó. Si el almacén no está disponible, y siempre en web, el acceso se mantiene en memoria hasta cerrar.
 
