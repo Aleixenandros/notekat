@@ -256,9 +256,53 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         if (mounted) _avisarIgnorados();
       });
     }
+    c.avisosDisco.addListener(_avisarCambiosExternos);
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_teclaSinFoco);
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
+  }
+
+  /// Lo que llega de otra aplicación se aplica solo; se avisa de lo que pide
+  /// atención: una nota cambiada en los dos sitios o un archivo borrado.
+  void _avisarCambiosExternos() {
+    final cambios = c.avisosDisco.value;
+    if (cambios == null || !mounted) return;
+    final copias = cambios.copias;
+    final borradas = cambios.aPapelera;
+    if (copias.isNotEmpty) {
+      mostrarAviso(
+        context,
+        copias.length == 1
+            ? t(
+                '«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.',
+                {'titulo': copias.single},
+              )
+            : t(
+                '{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.',
+                {'cantidad': copias.length},
+              ),
+      );
+    } else if (borradas.isNotEmpty) {
+      mostrarAviso(
+        context,
+        borradas.length == 1
+            ? t(
+                'El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.',
+                {'titulo': borradas.single},
+              )
+            : t(
+                'Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.',
+                {'cantidad': borradas.length},
+              ),
+        accion: SnackBarAction(
+          label: t('Ver papelera'),
+          onPressed: () {
+            _cambiarModulo('notas');
+            c.cambiarFiltro(FiltroNotas.papelera);
+          },
+        ),
+      );
+    }
   }
 
   /// Lo que no se pudo leer al abrir sigue en el disco: se dice dónde, para
@@ -309,6 +353,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   void dispose() {
     _sincronizacion.dispose();
     _calendario.dispose();
+    c.avisosDisco.removeListener(_avisarCambiosExternos);
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_teclaSinFoco);
     _focoPantalla.dispose();
@@ -324,6 +369,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     if (state != AppLifecycleState.resumed) unawaited(c.guardarPendientes());
     switch (state) {
       case AppLifecycleState.resumed:
+        // Lo que se haya cambiado en los archivos mientras se usaba otra
+        // aplicación, aunque se perdiera algún aviso del sistema.
+        unawaited(c.traerCambiosExternos(completo: true));
         _sincronizacion.alVolver();
       // Una ventana de escritorio minimizada sigue comprobando.
       case AppLifecycleState.paused:

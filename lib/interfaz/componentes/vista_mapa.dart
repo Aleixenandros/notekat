@@ -101,8 +101,8 @@ class _EstadoVistaMapa extends State<VistaMapa> {
   _alrededor(Nota centro, Offset medio) {
     final salientes = <Nota>[
       for (final titulo in centro.enlaces)
-        if (controller.notaPorTitulo(titulo) case final destino?
-            when destino.id != centro.id)
+        if (controller.resolverEnlace(titulo, origen: centro)?.nota
+            case final destino? when destino.id != centro.id)
           destino,
     ];
     final entrantes = controller.enlacesEntrantes(centro);
@@ -164,7 +164,7 @@ class _EstadoVistaMapa extends State<VistaMapa> {
     final conexiones = <String, int>{};
     for (final nota in notas) {
       for (final link in nota.enlaces) {
-        final destino = controller.notaPorTitulo(link);
+        final destino = controller.resolverEnlace(link, origen: nota)?.nota;
         if (destino == null || destino.id == nota.id) continue;
         // Alrededor de una nota solo se dibujan sus conexiones directas.
         if (alrededor != null &&

@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../datos/bovedas_en_disco.dart';
 import '../datos/control_escritura.dart';
 import '../datos/repositorio_boveda.dart';
 import '../datos/ubicacion_boveda.dart';
@@ -12,6 +13,7 @@ import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
 import '../dominio/boveda.dart';
 import '../dominio/clave_busqueda.dart';
+import '../dominio/destino_enlace.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
 import '../dominio/grupo_pestanas.dart';
@@ -81,8 +83,15 @@ class _ListaNotas extends ListBase<Nota> {
 }
 
 class ControladorBoveda extends ChangeNotifier {
-  ControladorBoveda(this._repositorio, {DateTime Function()? reloj})
-    : _reloj = reloj ?? DateTime.now;
+  ControladorBoveda(
+    this._repositorio, {
+    DateTime Function()? reloj,
+    this.vigilarDisco = false,
+  }) : _reloj = reloj ?? DateTime.now;
+
+  /// Sigue los cambios que otras aplicaciones hacen en los archivos de las
+  /// notas. Lo activa la aplicación; las pruebas, solo si lo piden.
+  final bool vigilarDisco;
 
   final DateTime Function() _reloj;
 
@@ -1830,10 +1839,61 @@ class ControladorBoveda extends ChangeNotifier {
         (nota) =>
             nota.id != destino.id &&
             nota.enlaces.any(
-              (link) => link.toLowerCase() == destino.titulo.toLowerCase(),
+              (link) =>
+                  resolverEnlace(link, origen: nota)?.nota.id == destino.id,
             ),
       )
       .toList();
+
+  /// La nota, y la sección si la hay, a la que lleva el enlace [destino]
+  /// escrito en [origen]: `[[Nota]]`, `[[Nota#Sección]]` o `[[#Sección]]`.
+  DestinoResuelto? resolverEnlace(String destino, {Nota? origen}) =>
+      DestinoEnlace.resolver(
+        destino,
+        (titulo) => notaPorTitulo(titulo, espacio: origen?.espacio),
+        origen: origen,
+      );
+
+  /// Las notas del espacio de [destino] que lo nombran sin enlazarlo, con
+  /// dónde, hasta [maximo] notas. Se calcula al pedirlo: recorre todas.
+  List<({Nota nota, List<int> posiciones})> mencionesSinEnlazar(
+    Nota destino, {
+    int maximo = 20,
+  }) {
+    final resultado = <({Nota nota, List<int> posiciones})>[];
+    for (final nota in _notas) {
+      if (nota.eliminada ||
+          nota.id == destino.id ||
+          nota.espacio != destino.espacio) {
+        continue;
+      }
+      final posiciones = MencionesSinEnlazar.buscar(
+        nota.contenido,
+        destino.titulo,
+      );
+      if (posiciones.isEmpty) continue;
+      resultado.add((nota: nota, posiciones: posiciones));
+      if (resultado.length >= maximo) break;
+    }
+    return resultado;
+  }
+
+  /// Convierte en enlace a [destino] la mención de [origenId] que empieza en
+  /// [offset]. Falso si la nota ya no la tiene ahí.
+  bool enlazarMencion(String origenId, int offset, Nota destino) {
+    final origen = notaPorId(origenId);
+    if (origen == null || origen.eliminada) return false;
+    final contenido = MencionesSinEnlazar.enlazar(
+      origen.contenido,
+      offset,
+      destino.titulo,
+    );
+    if (contenido == null) return false;
+    _anotarVersion(origen, contenido);
+    _reemplazar(origen.copiar(contenido: contenido, modificadaEl: _reloj()));
+    _cambio();
+    return true;
+  }
 
   Boveda get instantanea => Boveda(
     notas: List.of(_notas),
@@ -1987,6 +2047,7 @@ class ControladorBoveda extends ChangeNotifier {
       _idsAbiertas.clear();
       _restaurarPestanas();
       cargada = true;
+      _escucharDisco();
       if (almacenada == null) {
         _revision++;
         await guardarPendientes();
@@ -2318,13 +2379,22 @@ class ControladorBoveda extends ChangeNotifier {
     return crearNota(titulo: unico, contenido: contenido, enCarpeta: carpeta);
   }
 
-  void abrirEnlaceInterno(String titulo) {
-    final existente = notaPorTitulo(titulo);
-    if (existente != null) {
-      seleccionarNota(existente.id);
-    } else if (titulo.trim().isNotEmpty) {
-      crearNota(titulo: titulo.trim());
+  /// Abre la nota de un enlace, o la crea si no existe. Devuelve dónde
+  /// empieza la sección enlazada, si la hay y se encuentra, para llevar allí.
+  int? abrirEnlaceInterno(String destino, {Nota? origen}) {
+    final resuelto = resolverEnlace(destino, origen: origen);
+    if (resuelto == null) {
+      final titulo = DestinoEnlace.tituloNuevo(destino);
+      if (titulo.isNotEmpty) crearNota(titulo: titulo);
+      return null;
     }
+    if (resuelto.nota.id != notaSeleccionada?.id) {
+      seleccionarNota(resuelto.nota.id);
+    }
+    final seccion = resuelto.seccion;
+    return seccion == null
+        ? null
+        : DestinoEnlace.encabezado(resuelto.nota, seccion)?.offset;
   }
 
   List<Nota> duplicarNotas(Iterable<String> ids) {
@@ -2813,6 +2883,176 @@ class ControladorBoveda extends ChangeNotifier {
     unawaited(guardarPendientes());
   }
 
+  // ---------------------------------------------------------------------
+  // Cambios hechos fuera de Notekat.
+
+  /// Lo último que ha llegado de otra aplicación y merece un aviso.
+  final avisosDisco = ValueNotifier<ResultadoCambiosExternos?>(null);
+  StreamSubscription<void>? _escuchaDisco;
+  Future<Object?>? _trayendo;
+
+  void _escucharDisco() {
+    unawaited(_escuchaDisco?.cancel());
+    _escuchaDisco = null;
+    if (!vigilarDisco || _cerrado) return;
+    if (_repositorio case final BovedaEnDisco disco) {
+      _escuchaDisco = disco.avisosDisco.listen(
+        (_) => unawaited(traerCambiosExternos()),
+      );
+    }
+  }
+
+  /// Trae lo que otra aplicación ha cambiado en los archivos de las notas.
+  /// Con [completo] repasa toda la bóveda, por ejemplo al volver a la
+  /// ventana. Nada de lo escrito aquí se pierde: si una nota ha cambiado en
+  /// los dos sitios a la vez, la versión de fuera llega como otra nota.
+  Future<ResultadoCambiosExternos> traerCambiosExternos({
+    bool completo = false,
+  }) {
+    final anterior = _trayendo ?? Future<Object?>.value();
+    final este = anterior.then((_) => _traerCambios(completo));
+    _trayendo = este;
+    unawaited(
+      este.whenComplete(() {
+        if (identical(_trayendo, este)) _trayendo = null;
+      }),
+    );
+    return este;
+  }
+
+  Future<ResultadoCambiosExternos> _traerCambios(bool completo) async {
+    const nada = ResultadoCambiosExternos();
+    final repositorio = _repositorio;
+    if (repositorio is! BovedaEnDisco || !cargada || _cerrado) return nada;
+    final disco = repositorio as BovedaEnDisco;
+    // Con todo lo de aquí escrito, lo que difiera en disco viene de fuera.
+    while (true) {
+      final enCurso = _guardadoEnCurso;
+      if (enCurso != null) {
+        await enCurso;
+      } else if (_revision != _revisionGuardada) {
+        await guardarPendientes();
+        if (estadoGuardado == EstadoGuardado.error) return nada;
+      } else {
+        break;
+      }
+      if (_cerrado || !identical(repositorio, _repositorio)) return nada;
+    }
+    // Mientras se lee no se escribe: lo tecleado entretanto espera.
+    final fin = Completer<void>();
+    _guardadoEnCurso = fin.future;
+    final alLeer = {for (final nota in _notas) nota.id: nota};
+    CambiosExternos cambios;
+    try {
+      cambios = await disco.leerCambiosExternos(completo: completo);
+    } catch (_) {
+      cambios = const CambiosExternos();
+    } finally {
+      _guardadoEnCurso = null;
+      fin.complete();
+    }
+    if (_cerrado) return nada;
+    final resultado = cambios.vacios
+        ? nada
+        : _aplicarCambiosExternos(cambios, alLeer);
+    await guardarPendientes();
+    if (resultado.merecenAviso && !_cerrado) avisosDisco.value = resultado;
+    return resultado;
+  }
+
+  ResultadoCambiosExternos _aplicarCambiosExternos(
+    CambiosExternos cambios,
+    Map<String, Nota> alLeer,
+  ) {
+    var actualizadas = 0;
+    final copias = <String>[];
+    final ahora = _reloj();
+    for (final externa in cambios.modificadas) {
+      final actual = notaPorId(externa.id);
+      if (actual == null) {
+        // Una nota que no estaba: de otra copia de la bóveda, por ejemplo.
+        if (_purgadas.containsKey(externa.id)) continue;
+        final espacio = _nombresEspacios.containsKey(externa.espacio)
+            ? externa.espacio
+            : Espacio.idPrincipal;
+        _notas.add(
+          externa.copiar(
+            espacio: espacio,
+            titulo: _tituloUnico(externa.titulo, espacio: espacio),
+            carpeta: _carpetasEspacios[espacio]!.contains(externa.carpeta)
+                ? externa.carpeta
+                : '',
+          ),
+        );
+        actualizadas++;
+        continue;
+      }
+      final titulo = _tituloExterno(actual, externa.titulo);
+      final restaurar = actual.eliminada && !externa.eliminada;
+      if (actual.contenido == externa.contenido &&
+          titulo == actual.titulo &&
+          !restaurar) {
+        continue;
+      }
+      if (identical(actual, alLeer[actual.id])) {
+        _anotarVersion(actual, externa.contenido, siempre: true);
+        _reemplazar(
+          actual.copiar(
+            titulo: titulo,
+            contenido: externa.contenido,
+            eliminada: restaurar ? false : null,
+            modificadaEl: externa.modificadaEl,
+          ),
+        );
+        actualizadas++;
+      } else {
+        // También se ha escrito aquí mientras tanto: se quedan las dos.
+        _notas.add(
+          Nota(
+            id: const Uuid().v4(),
+            titulo: _tituloUnico(
+              t('{titulo} (cambio externo)', {'titulo': actual.titulo}),
+              espacio: actual.espacio,
+            ),
+            contenido: externa.contenido,
+            carpeta: actual.carpeta,
+            espacio: actual.espacio,
+            creadaEl: ahora,
+            modificadaEl: ahora,
+          ),
+        );
+        copias.add(actual.titulo);
+      }
+    }
+    // Lo borrado fuera va a la papelera, de donde se puede recuperar.
+    final borradas = [
+      for (final id in cambios.desaparecidas)
+        if (notaPorId(id) case final nota? when !nota.eliminada) nota,
+    ];
+    if (borradas.isNotEmpty) {
+      enviarNotasPapelera(borradas.map((nota) => nota.id));
+    } else if (actualizadas > 0 || copias.isNotEmpty) {
+      _cambio();
+    }
+    return ResultadoCambiosExternos(
+      actualizadas: actualizadas,
+      copias: copias,
+      aPapelera: [for (final nota in borradas) nota.titulo],
+    );
+  }
+
+  /// El título que trae la cabecera, si es válido y no lo usa otra nota.
+  String _tituloExterno(Nota actual, String propuesto) {
+    final limpio = propuesto.trim();
+    if (limpio == actual.titulo ||
+        limpio.isEmpty ||
+        limpio.contains(RegExp(r'[\[\]|\n\r]'))) {
+      return actual.titulo;
+    }
+    final otra = notaPorTitulo(limpio, espacio: actual.espacio);
+    return otra == null || otra.id == actual.id ? limpio : actual.titulo;
+  }
+
   Future<void> guardarPendientes() {
     if (!cargada || _revision == _revisionGuardada) return Future.value();
     return _guardadoEnCurso ??= _vaciarGuardados().whenComplete(
@@ -2838,6 +3078,7 @@ class ControladorBoveda extends ChangeNotifier {
         rethrow;
       }
       _repositorio = traslado.repositorio;
+      _escucharDisco();
       // Guardar de nuevo recoge lo cambiado y retira lo que ya no va aquí.
       _revision++;
     } finally {
@@ -2930,7 +3171,9 @@ class ControladorBoveda extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
+    unawaited(_escuchaDisco?.cancel());
     avisosGuardado.dispose();
+    avisosDisco.dispose();
     _avisosEstructura.dispose();
     unawaited(guardarPendientes().then((_) => repositorio.cerrar()));
     super.dispose();
@@ -2939,4 +3182,25 @@ class ControladorBoveda extends ChangeNotifier {
 
 class _Avisos extends ChangeNotifier {
   void avisar() => notifyListeners();
+}
+
+/// Lo que ha hecho [ControladorBoveda.traerCambiosExternos].
+class ResultadoCambiosExternos {
+  const ResultadoCambiosExternos({
+    this.actualizadas = 0,
+    this.copias = const [],
+    this.aPapelera = const [],
+  });
+
+  /// Notas puestas al día con lo que hay en su archivo.
+  final int actualizadas;
+
+  /// Títulos de las notas que han cambiado aquí y fuera a la vez: la versión
+  /// de fuera es ahora otra nota.
+  final List<String> copias;
+
+  /// Títulos de las notas cuyo archivo se ha borrado: están en la papelera.
+  final List<String> aPapelera;
+
+  bool get merecenAviso => copias.isNotEmpty || aPapelera.isNotEmpty;
 }

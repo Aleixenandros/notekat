@@ -1,5 +1,7 @@
 import 'package:markdown/markdown.dart' as md;
 
+import 'destino_enlace.dart';
+
 /// Lo que se deduce del contenido se calcula una vez por nota. Las notas no
 /// cambian: al editarlas se sustituyen por otra, que empieza sin nada anotado.
 final _palabras = Expando<int>();
@@ -177,9 +179,18 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
         return match[0]!;
       }
       final parts = match[1]!.split('|');
-      final nuevo = nuevos[parts.first.trim().toLowerCase()];
-      if (nuevo == null) return match[0]!;
-      return '[[$nuevo${parts.length > 1 ? '|${parts.sublist(1).join('|')}' : ''}]]';
+      final alias = parts.length > 1 ? '|${parts.sublist(1).join('|')}' : '';
+      final destino = parts.first.trim();
+      final nuevo = nuevos[destino.toLowerCase()];
+      if (nuevo != null) return '[[$nuevo$alias]]';
+      // `[[Título#Sección]]`: cambia el título y conserva la sección.
+      for (final lectura in DestinoEnlace.lecturas(destino).skip(1)) {
+        final cambiado = nuevos[lectura.nota.toLowerCase()];
+        if (cambiado != null) {
+          return '[[$cambiado#${lectura.seccion}$alias]]';
+        }
+      }
+      return match[0]!;
     });
   }
 
@@ -196,15 +207,16 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
     return true;
   }
 
-  /// Dónde empieza cada enlace de [fuente] a [destino], sin contar los que
-  /// están dentro de código.
+  /// Dónde empieza cada enlace de [fuente] a [destino], también a una de sus
+  /// secciones, sin contar los que están dentro de código.
   static List<int> menciones(String fuente, String destino) {
     final buscado = destino.trim().toLowerCase();
     return [
       for (final match in RegExp(
         r'\[\[([^\]\n]+)\]\]',
       ).allMatches(_sinCodigo(fuente)))
-        if (match[1]!.split('|').first.trim().toLowerCase() == buscado)
+        if (DestinoEnlace.lecturas(match[1]!.split('|').first)
+            .any((lectura) => lectura.nota.toLowerCase() == buscado))
           match.start,
     ];
   }

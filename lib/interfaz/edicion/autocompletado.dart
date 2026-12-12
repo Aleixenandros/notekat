@@ -2,10 +2,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../dominio/clave_busqueda.dart';
 
-enum TipoSugerencia { nota, etiqueta }
+enum TipoSugerencia { nota, seccion, etiqueta }
 
-/// Lo que se está escribiendo y admite sugerencias: el título tras `[[` o la
-/// etiqueta tras `#`. [inicio] es donde empieza ese texto.
+/// Lo que se está escribiendo y admite sugerencias: el título tras `[[`, la
+/// sección tras `[[Nota#` o la etiqueta tras `#`. [inicio] es donde empieza
+/// ese texto.
 typedef DisparoSugerencia = ({
   TipoSugerencia tipo,
   int inicio,
@@ -68,6 +69,31 @@ abstract final class Autocompletado {
     return hallado;
   }
 
+  /// Tras `[[Nota#` se escribe una sección de «Nota» (de la propia, con
+  /// `[[#`). Nulo si en el enlace no hay «#». El editor decide si la nota
+  /// existe y tiene secciones; si no, sigue sugiriendo notas, porque un
+  /// título puede llevar «#».
+  static ({String nota, DisparoSugerencia disparo})? seccion(
+    DisparoSugerencia disparo,
+  ) {
+    if (disparo.tipo != TipoSugerencia.nota) return null;
+    final almohadilla = disparo.consulta.lastIndexOf('#');
+    if (almohadilla < 0) return null;
+    return (
+      nota: disparo.consulta.substring(0, almohadilla).trim(),
+      disparo: (
+        tipo: TipoSugerencia.seccion,
+        inicio: disparo.inicio + almohadilla + 1,
+        consulta: disparo.consulta.substring(almohadilla + 1),
+      ),
+    );
+  }
+
+  /// Un encabezado como se ofrece y se escribe en el enlace: sin las marcas
+  /// de formato.
+  static String textoSeccion(String encabezado) =>
+      encabezado.replaceAll(RegExp(r'[*_`~=]'), '').trim();
+
   /// Sin mayúsculas ni acentos: «cafe» encuentra «Café».
   static String clave(String texto) => claveBusqueda(texto);
 
@@ -101,7 +127,7 @@ abstract final class Autocompletado {
     final texto = valor.text;
     var insertado = elegida;
     var salto = 0;
-    if (disparo.tipo == TipoSugerencia.nota) {
+    if (disparo.tipo != TipoSugerencia.etiqueta) {
       if (texto.startsWith(']]', cursor)) {
         salto = 2;
       } else {

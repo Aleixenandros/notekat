@@ -60,7 +60,7 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
   }
 
   Future<ControladorBoveda> _abrir(RepositorioBoveda repositorio) async {
-    final controller = ControladorBoveda(repositorio);
+    final controller = ControladorBoveda(repositorio, vigilarDisco: true);
     await controller.inicializar();
     if (controller.cargada) {
       GestorIdiomas.instancia.usarPersonales(controller.preferencias);

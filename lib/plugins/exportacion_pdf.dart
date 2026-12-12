@@ -9,6 +9,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
 
 import '../dominio/adjunto.dart';
+import '../dominio/destino_enlace.dart';
 import '../idiomas/gestor_idiomas.dart';
 
 /// Las fuentes del PDF, leídas de los recursos una sola vez por sesión.
@@ -297,7 +298,7 @@ class MaquetaPdf {
               enLinea(linea);
               recorrer(resto);
             }
-          case 'blockquote':
+          case 'blockquote' || 'section':
             recorrer(nodo.children ?? const []);
           case 'pre' || 'table' || 'hr':
             break;
@@ -421,6 +422,13 @@ class MaquetaPdf {
         ];
       case 'table':
         return [sangrar(_tabla(nodo)), pdf.SizedBox(height: 10)];
+      // Las notas al pie, tras una línea y con su número.
+      case 'section':
+        return [
+          pdf.SizedBox(height: 6),
+          sangrar(pdf.Divider(color: PdfColors.grey400)),
+          ...bloques(hijos, sangria: sangria),
+        ];
       case 'hr':
         return [pdf.Divider(color: PdfColors.grey400)];
       default:
@@ -664,6 +672,14 @@ class MaquetaPdf {
         );
       case 'a':
         yield* _enlace(nodo, formato);
+      // La llamada a una nota al pie: más pequeña y elevada.
+      case 'sup':
+        for (final tramo in _enLinea(
+          hijos,
+          formato.con(tamano: formato.tamano * .7),
+        )) {
+          yield tramo.copyWith(baseline: formato.tamano * .35);
+        }
       default:
         yield* _enLinea(hijos, formato);
     }
@@ -672,6 +688,8 @@ class MaquetaPdf {
   Iterable<pdf.InlineSpan> _enlace(md.Element nodo, _Formato formato) sync* {
     final destino = nodo.attributes['href'] ?? '';
     final hijos = nodo.children ?? const <md.Node>[];
+    // La flecha que vuelve a la llamada no sirve en papel.
+    if (destino.startsWith('#fnref-')) return;
     if (destino.startsWith('adjunto:')) {
       // Un adjunto que no se imprime: su nombre basta para buscarlo.
       yield* _enLinea(hijos, formato);
@@ -685,7 +703,7 @@ class MaquetaPdf {
       return;
     }
     if (destino.startsWith('notekat:')) {
-      final ancla = anclas[_decodificar(destino.substring(8)).toLowerCase()];
+      final ancla = anclaInterna(anclas, destino);
       yield* _enLinea(
         hijos,
         ancla == null
@@ -765,3 +783,14 @@ String _decodificar(String destino) {
 
 /// El destino de un enlace `notekat:` tal como lo escribió la nota.
 String destinoInterno(String enlace) => _decodificar(enlace.substring(8));
+
+/// El ancla de la nota a la que lleva un enlace `notekat:`, también con
+/// sección (`[[Nota#Sección]]` lleva al principio de la nota). Nula si esa
+/// nota no está en el archivo.
+String? anclaInterna(Map<String, String> anclas, String enlace) {
+  for (final lectura in DestinoEnlace.lecturas(destinoInterno(enlace))) {
+    if (lectura.nota.isEmpty) continue;
+    if (anclas[lectura.nota.toLowerCase()] case final ancla?) return ancla;
+  }
+  return null;
+}

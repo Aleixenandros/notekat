@@ -386,7 +386,10 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
         [nota],
         formato,
         adjuntos: c.adjuntos,
-        ajustes: AjustesExportacion.desde(c.preferencias),
+        ajustes: AjustesExportacion.desde(
+          c.preferencias,
+          espacio: nota.espacio,
+        ),
       );
       await Compartidor.instancia.archivo(
         archivo.nombre,
@@ -720,7 +723,10 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
         notas,
         formato,
         adjuntos: c.adjuntos,
-        ajustes: AjustesExportacion.desde(c.preferencias),
+        ajustes: AjustesExportacion.desde(
+          c.preferencias,
+          espacio: notas.firstOrNull?.espacio ?? c.espacioActivo,
+        ),
       );
       final destino = await FilePicker.saveFile(
         fileName: archivo.nombre,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import '../dominio/adjunto.dart';
@@ -5,6 +6,7 @@ import '../dominio/boveda.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/version_nota.dart';
+import 'bovedas_en_disco.dart';
 import 'repositorio_boveda.dart';
 import 'repositorio_boveda_nativo.dart';
 import 'ubicacion_boveda.dart';
@@ -12,7 +14,7 @@ import 'ubicacion_boveda.dart';
 /// Una bóveda con algunos espacios en su propia carpeta. Las notas, adjuntos e
 /// historial de esos espacios van allí; las tareas, preferencias, nombres y
 /// marcas de eliminación siguen en la principal.
-class RepositorioBovedaRepartida implements RepositorioBoveda {
+class RepositorioBovedaRepartida implements RepositorioBoveda, BovedaEnDisco {
   RepositorioBovedaRepartida(
     this.principal,
     this.externos, {
@@ -202,5 +204,57 @@ class RepositorioBovedaRepartida implements RepositorioBoveda {
   }
 
   @override
-  Future<void> cerrar() async {}
+  Future<void> cerrar() async {
+    await _dejarDeVigilar();
+    await principal.cerrar();
+    for (final repositorio in externos.values) {
+      await repositorio.cerrar();
+    }
+  }
+
+  /// Las carpetas en uso: la principal y las de los espacios abiertos.
+  Iterable<RepositorioBovedaNativo> get _enUso => [
+    principal,
+    for (final MapEntry(:key, :value) in externos.entries)
+      if (_activos.contains(key)) value,
+  ];
+
+  StreamController<void>? _avisos;
+  final List<StreamSubscription<void>> _escuchas = [];
+
+  @override
+  Stream<void> get avisosDisco => (_avisos ??= StreamController.broadcast(
+    onListen: () {
+      for (final repositorio in _enUso) {
+        _escuchas.add(
+          repositorio.avisosDisco.listen((_) => _avisos?.add(null)),
+        );
+      }
+    },
+    onCancel: _dejarDeVigilar,
+  )).stream;
+
+  Future<void> _dejarDeVigilar() async {
+    for (final escucha in _escuchas) {
+      await escucha.cancel();
+    }
+    _escuchas.clear();
+  }
+
+  @override
+  Future<CambiosExternos> leerCambiosExternos({bool completo = false}) async {
+    final modificadas = <Nota>[];
+    final desaparecidas = <String>{};
+    for (final repositorio in _enUso) {
+      final cambios = await repositorio.leerCambiosExternos(completo: completo);
+      modificadas.addAll(cambios.modificadas);
+      desaparecidas.addAll(cambios.desaparecidas);
+    }
+    // Una nota que pasa de una carpeta a otra no ha desaparecido.
+    desaparecidas.removeAll(modificadas.map((nota) => nota.id));
+    return CambiosExternos(
+      modificadas: modificadas,
+      desaparecidas: desaparecidas,
+    );
+  }
 }

@@ -1,5 +1,23 @@
 # Historial de cambios
 
+## [0.9.3] — 2026-12-12
+
+### Bóveda en disco
+- **Lo que se cambia con otra aplicación se ve sin reiniciar.** Mientras Notekat está abierto vigila las carpetas de `notes/` (también las de los espacios con carpeta propia) y, al volver a la ventana, repasa todos los archivos. Una nota editada fuera se pone al día, también si está abierta, y la versión anterior queda en el historial. Antes, ni volver a abrir la nota traía los cambios.
+- Si la nota cambió a la vez aquí y fuera, no se pierde ninguna: la de Notekat sigue en su sitio y la otra llega como «Título (cambio externo)», con un aviso.
+- Un archivo borrado fuera manda su nota a la papelera, de donde se puede recuperar; si desaparecen todos a la vez (una unidad desconectada, por ejemplo), no se toca nada. Una nota copiada desde otra bóveda, con su cabecera, aparece en la lista.
+- Lo que guarda el propio Notekat no cuenta como cambio externo. Renombrar o mover el archivo fuera no cambia el título ni la carpeta de la nota: eso se hace en Notekat. Si se borra la cabecera, todo el texto pasa a ser la nota y la cabecera se vuelve a escribir. En la web no aplica.
+
+### Notas conectadas
+- **Enlaces a una sección**: `[[Nota#Sección]]` abre la nota en ese encabezado y `[[#Sección]]` lleva a uno de la misma. La sección se reconoce sin mayúsculas, tildes ni marcas. Al escribir `[[Nota#`, el editor propone sus encabezados. Renombrar la nota conserva la sección en los enlaces, y estos cuentan como entrantes y en el mapa. Un título con «#», como «C#», se sigue enlazando igual.
+- **Notas incrustadas**: `![[Nota]]` en su propia línea muestra la otra nota dentro de un recuadro, y `![[Nota#Sección]]` solo esa sección. Sigue sus cambios y su título la abre. No se repite sin fin si una nota se incluye a sí misma o dos se incluyen entre ellas. Al exportar queda como enlace.
+- **Menciones sin enlazar** en el panel de detalles: las notas que escriben el título de la abierta sin enlazarlo, con **Enlazar** para convertir cada mención en enlace.
+
+### Lectura y exportación
+- **Notas al pie** (`[^1]`): pulsar la llamada en la lectura lleva a su nota y la flecha **↩** vuelve; antes salía «Este enlace no se puede abrir». La exportación HTML conserva el superíndice, la lista del final y los saltos (sin cruzarse entre notas del mismo archivo), y el PDF las pinta en superíndice y en una lista bajo una línea, en lugar de pegarlas al texto.
+- **Un logo de marca de agua por espacio**: en **Opciones → Exportación**, con la marca de imagen y más de un espacio, cada espacio puede tener su imagen. Sus notas se exportan con ella; los espacios sin imagen propia usan la general.
+- **Código en colores**: los bloques con lenguaje (` ```javascript `, ` ```python `…) distinguen palabras clave, cadenas, números, comentarios, funciones y tipos, en claro y en oscuro. Conoce JavaScript y TypeScript, Python, Dart, Java y Kotlin, C, C++, C#, Go, Rust, Swift, PHP, Ruby, Bash, PowerShell, SQL, JSON, YAML, CSS y HTML/XML. Un lenguaje que no conoce, o ninguno, se lee como antes. La exportación HTML conserva los colores.
+
 ## [0.9.2] — 2026-12-05
 
 ### Carpetas y espacios

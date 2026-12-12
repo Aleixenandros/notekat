@@ -21,6 +21,7 @@ abstract final class FormatosMarkdown {
   static const _bloques = <md.BlockSyntax>[
     md.EmptyBlockSyntax(),
     ComentarioOculto(),
+    NotaIncrustada(),
     md.SetextHeaderSyntax(),
     md.HeaderSyntax(),
     md.CodeBlockSyntax(),
@@ -54,6 +55,30 @@ abstract final class FormatosMarkdown {
       documento(bloques: bloques)
           .parseLines(const LineSplitter().convert(contenido))
         ..removeWhere((nodo) => nodo is md.Text && nodo.text.isEmpty);
+}
+
+/// `![[Nota]]` o `![[Nota#Sección]]` en una línea propia: otra nota, o una
+/// sección suya, dentro de esta. Lleva dentro el enlace, que es lo que queda
+/// donde no se puede incrustar, como al exportar.
+class NotaIncrustada extends md.BlockSyntax {
+  const NotaIncrustada();
+
+  static const etiqueta = 'incrustada';
+  static final _linea = RegExp(r'^ {0,3}!\[\[([^\]\n]+)\]\]\s*$');
+
+  @override
+  RegExp get pattern => _linea;
+
+  @override
+  md.Node parse(md.BlockParser parser) {
+    final partes = _linea.firstMatch(parser.current.content)![1]!.split('|');
+    parser.advance();
+    final destino = partes.first.trim();
+    final texto = partes.length > 1 ? partes.sublist(1).join('|').trim() : '';
+    final enlace = md.Element.text('a', texto.isEmpty ? destino : texto)
+      ..attributes['href'] = 'notekat:${Uri.encodeComponent(destino)}';
+    return md.Element(etiqueta, [enlace])..attributes['destino'] = destino;
+  }
 }
 
 /// `<!-- … -->` en una línea propia: un comentario que no se ve en la lectura
@@ -123,5 +148,32 @@ class SintaxisSubrayado extends md.InlineSyntax {
   bool onMatch(md.InlineParser parser, Match match) {
     parser.addNode(md.Element('u', parser.document.parseInline(match[1]!)));
     return true;
+  }
+}
+
+/// Los enlaces que el Markdown pone en las notas al pie: `#fn-ID` en cada
+/// llamada y `#fnref-ID` (o `#fnref-ID-2` para la segunda llamada) en la
+/// flecha que vuelve.
+abstract final class NotasAlPie {
+  static bool esEnlace(String href) =>
+      href.startsWith('#fn-') || href.startsWith('#fnref-');
+
+  static final _repeticion = RegExp(r'^(.*)-(\d+)$');
+
+  /// El enlace al que lleva [href]: el de vuelta de la nota o la llamada
+  /// correspondiente. [porDestino] reúne los enlaces de cada destino en el
+  /// orden del texto.
+  static T? destino<T>(String href, Map<String, List<T>> porDestino) {
+    if (href.startsWith('#fn-')) {
+      return porDestino['#fnref-${href.substring(4)}']?.firstOrNull;
+    }
+    if (!href.startsWith('#fnref-')) return null;
+    final id = href.substring(7);
+    if (porDestino['#fn-$id']?.firstOrNull case final llamada?) return llamada;
+    final repetida = _repeticion.firstMatch(id);
+    if (repetida == null) return null;
+    return porDestino['#fn-${repetida[1]}']?.elementAtOrNull(
+      int.parse(repetida[2]!) - 1,
+    );
   }
 }

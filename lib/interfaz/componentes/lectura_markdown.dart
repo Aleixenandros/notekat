@@ -11,8 +11,10 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../dominio/casillas.dart';
+import '../../dominio/coloreado_codigo.dart';
 import '../../dominio/formatos_markdown.dart';
 import '../../idiomas/gestor_idiomas.dart';
+import '../tema_aplicacion.dart';
 import 'elementos_comunes.dart';
 
 /// Pinta el Markdown de una nota, como `MarkdownBody`, pero analizado con
@@ -45,6 +47,10 @@ class _EstadoCuerpoLectura extends State<CuerpoLectura>
     implements MarkdownBuilderDelegate {
   final _enlaces = <GestureRecognizer>[];
 
+  /// Los enlaces de cada destino, en el orden del texto. Así una nota al pie
+  /// encuentra su llamada y la llamada, su nota.
+  final _porDestino = <String, List<GestureRecognizer>>{};
+
   /// Los constructores que crean sus propios enlaces al componer: se sueltan
   /// con los de aquí.
   final _marcados = <TextoMarcado>{};
@@ -75,6 +81,7 @@ class _EstadoCuerpoLectura extends State<CuerpoLectura>
       enlace.dispose();
     }
     _enlaces.clear();
+    _porDestino.clear();
     for (final marcado in _marcados) {
       marcado.soltarEnlaces();
     }
@@ -109,10 +116,48 @@ class _EstadoCuerpoLectura extends State<CuerpoLectura>
 
   @override
   GestureRecognizer createLink(String text, String? href, String title) {
+    final alPie = href != null && NotasAlPie.esEnlace(href);
     final enlace = TapGestureRecognizer()
-      ..onTap = () => widget.alAbrirEnlace?.call(href);
+      ..onTap = alPie
+          ? () => _irANotaAlPie(href)
+          : () => widget.alAbrirEnlace?.call(href);
     _enlaces.add(enlace);
+    if (href != null) (_porDestino[href] ??= []).add(enlace);
     return enlace;
+  }
+
+  /// De una llamada `[^1]` a su nota, al final, o de la flecha de la nota a
+  /// la llamada. Se busca el párrafo que lleva el enlace de vuelta.
+  void _irANotaAlPie(String href) {
+    final destino = NotasAlPie.destino(href, _porDestino);
+    if (destino == null) return;
+    Element? hallado;
+    void visitar(Element elemento) {
+      if (hallado != null) return;
+      final caja = elemento.renderObject;
+      if (elemento is RenderObjectElement && caja is RenderParagraph) {
+        var lleva = false;
+        caja.text.visitChildren((tramo) {
+          lleva = tramo is TextSpan && identical(tramo.recognizer, destino);
+          return !lleva;
+        });
+        if (lleva) {
+          hallado = elemento;
+          return;
+        }
+      }
+      elemento.visitChildElements(visitar);
+    }
+
+    context.visitChildElements(visitar);
+    final parrafo = hallado;
+    if (parrafo == null) return;
+    Scrollable.ensureVisible(
+      parrafo,
+      alignment: .3,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -227,9 +272,17 @@ class CodigoCopiable extends MarkdownElementBuilder {
   /// El `code` de un bloque ya lo pinta [visitText].
   bool _enBloque = false;
 
+  /// El lenguaje escrito tras las comillas del bloque que se está pintando.
+  String? _lenguaje;
+
   @override
   void visitElementBefore(md.Element element) {
-    if (element.tag == 'pre') _enBloque = true;
+    if (element.tag == 'pre') {
+      _enBloque = true;
+      _lenguaje = null;
+    } else if (element.tag == 'code' && _enBloque) {
+      _lenguaje = ColoreadoCodigo.lenguaje(element.attributes['class']);
+    }
   }
 
   @override
@@ -237,6 +290,7 @@ class CodigoCopiable extends MarkdownElementBuilder {
     codigo: text.text.endsWith('\n')
         ? text.text.substring(0, text.text.length - 1)
         : text.text,
+    lenguaje: _lenguaje,
     estilo: estiloBloque,
     alCopiar: alCopiar,
   );
@@ -273,8 +327,12 @@ class BloqueCodigo extends StatefulWidget {
     required this.codigo,
     required this.estilo,
     required this.alCopiar,
+    this.lenguaje,
   });
   final String codigo;
+
+  /// Con un lenguaje que Notekat conoce, el código se lee en colores.
+  final String? lenguaje;
   final TextStyle estilo;
   final ValueChanged<String> alCopiar;
 
@@ -289,6 +347,25 @@ class _EstadoBloqueCodigo extends State<BloqueCodigo> {
   void dispose() {
     _toques.liberar();
     super.dispose();
+  }
+
+  /// Las fichas solo se recalculan si cambia el código o su lenguaje.
+  List<Ficha>? _fichas;
+  (String, String?)? _de;
+
+  TextSpan _coloreado(BuildContext context) {
+    final clave = (widget.codigo, widget.lenguaje);
+    if (_de != clave) {
+      _de = clave;
+      _fichas = ColoreadoCodigo.fichas(widget.codigo, widget.lenguaje);
+    }
+    final estilos = TemaAplicacion.estilosCodigo(context);
+    return TextSpan(
+      children: [
+        for (final ficha in _fichas!)
+          TextSpan(text: ficha.texto, style: estilos[ficha.tipo]),
+      ],
+    );
   }
 
   @override
@@ -317,7 +394,7 @@ class _EstadoBloqueCodigo extends State<BloqueCodigo> {
               child: SizedBox(
                 width: double.infinity,
                 // Se selecciona con el resto de la nota.
-                child: Text(codigo, style: widget.estilo),
+                child: Text.rich(_coloreado(context), style: widget.estilo),
               ),
             ),
           ),

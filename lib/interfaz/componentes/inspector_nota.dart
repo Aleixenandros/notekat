@@ -141,6 +141,18 @@ class InspectorNota extends StatelessWidget {
                 ),
               ),
             ),
+          SizedBox(height: 6),
+          _MencionesSinEnlazar(
+            controller: controller,
+            nota: nota,
+            encabezado: _encabezado(
+              context,
+              'MENCIONES SIN ENLAZAR',
+              Icons.link_off_rounded,
+            ),
+            alMencion: alMencion,
+            mencion: _mencion,
+          ),
           SizedBox(height: 14),
           Divider(),
           SizedBox(height: 22),
@@ -204,10 +216,15 @@ class InspectorNota extends StatelessWidget {
       MencionEnlace.extraer(origen.contenido, offset),
   ];
 
-  Widget _mencion(BuildContext context, Nota origen, MencionEnlace mencion) {
+  Widget _mencion(
+    BuildContext context,
+    Nota origen,
+    MencionEnlace mencion, {
+    Widget? accion,
+  }) {
     final tenue = TemaAplicacion.tenue(context);
     final estilo = TextStyle(fontSize: 11.5, height: 1.5, color: tenue);
-    return Padding(
+    final extracto = Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Semantics(
         button: true,
@@ -238,6 +255,14 @@ class InspectorNota extends StatelessWidget {
         ),
       ),
     );
+    if (accion == null) return extracto;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        extracto,
+        Align(alignment: AlignmentDirectional.centerEnd, child: accion),
+      ],
+    );
   }
 
   Widget _encabezado(BuildContext context, String title, IconData icon) => Row(
@@ -258,4 +283,153 @@ class InspectorNota extends StatelessWidget {
       color: TemaAplicacion.tenue(context),
     ),
   );
+}
+
+/// Las notas que nombran a esta sin enlazarla, con un botón para enlazar cada
+/// mención. Empieza plegada: buscarlas recorre todas las notas del espacio.
+class _MencionesSinEnlazar extends StatefulWidget {
+  const _MencionesSinEnlazar({
+    required this.controller,
+    required this.nota,
+    required this.encabezado,
+    required this.mencion,
+    this.alMencion,
+  });
+  final ControladorBoveda controller;
+  final Nota nota;
+  final Widget encabezado;
+  final void Function(String nota, int offset)? alMencion;
+  final Widget Function(
+    BuildContext context,
+    Nota origen,
+    MencionEnlace mencion, {
+    Widget? accion,
+  })
+  mencion;
+
+  @override
+  State<_MencionesSinEnlazar> createState() => _EstadoMencionesSinEnlazar();
+}
+
+class _EstadoMencionesSinEnlazar extends State<_MencionesSinEnlazar> {
+  var _abierta = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme;
+    final encontradas = _abierta
+        ? widget.controller.mencionesSinEnlazar(widget.nota)
+        : const <({Nota nota, List<int> posiciones})>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _abierta,
+          child: InkWell(
+            key: const Key('menciones-sin-enlazar'),
+            onTap: () => setState(() => _abierta = !_abierta),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(child: widget.encabezado),
+                  Icon(
+                    _abierta
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 18,
+                    color: TemaAplicacion.tenue(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_abierta && encontradas.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: Text(
+              t('Ninguna otra nota nombra a esta sin enlazarla.'),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.6,
+                color: TemaAplicacion.tenue(context),
+              ),
+            ),
+          ),
+        for (final (:nota, :posiciones) in encontradas)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+            decoration: BoxDecoration(
+              color: color.surface,
+              border: Border.all(color: Theme.of(context).dividerColor),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  onTap: () => widget.controller.seleccionarNota(nota.id),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Text(
+                    nota.titulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color.primary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                for (final offset in posiciones.take(3))
+                  widget.mencion(
+                    context,
+                    nota,
+                    MencionEnlace.extraer(
+                      nota.contenido,
+                      offset,
+                      longitud: widget.nota.titulo.trim().length,
+                    ),
+                    accion: TextButton(
+                      onPressed: () => _enlazar(nota, offset),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        textStyle: const TextStyle(fontSize: 12),
+                      ),
+                      child: Text(t('Enlazar')),
+                    ),
+                  ),
+                if (posiciones.length > 3)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      t('Y {cantidad} más en esta nota.', {
+                        'cantidad': posiciones.length - 3,
+                      }),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: TemaAplicacion.tenue(context),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _enlazar(Nota origen, int offset) {
+    final hecho = widget.controller.enlazarMencion(
+      origen.id,
+      offset,
+      widget.nota,
+    );
+    if (!hecho) setState(() {});
+  }
 }

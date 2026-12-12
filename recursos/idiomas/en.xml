@@ -1044,4 +1044,24 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Color del espacio">Space color</texto>
   <texto clave="Líneas del árbol">Tree lines</texto>
   <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Connects each folder to what it contains, in its color if it has one.</texto>
+  <texto clave="{titulo} (cambio externo)">{titulo} (external change)</texto>
+  <texto clave="«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.">“{titulo}” changed here and in another app at the same time: you have both versions.</texto>
+  <texto clave="{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.">{cantidad} notes changed here and in another app at the same time: you have both versions of each.</texto>
+  <texto clave="El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.">The file for “{titulo}” was deleted outside Notekat: the note is in the trash.</texto>
+  <texto clave="Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.">The files for {cantidad} notes were deleted outside Notekat: they are in the trash.</texto>
+  <texto clave="Ver papelera">View trash</texto>
+  <texto clave="MENCIONES SIN ENLAZAR">UNLINKED MENTIONS</texto>
+  <texto clave="Ninguna otra nota nombra a esta sin enlazarla.">No other note mentions this one without linking it.</texto>
+  <texto clave="Enlazar">Link</texto>
+  <texto clave="Y {cantidad} más en esta nota.">And {cantidad} more in this note.</texto>
+  <texto clave="«{titulo}» no existe todavía.">“{titulo}” does not exist yet.</texto>
+  <texto clave="No hay ninguna sección «{seccion}» en esta nota.">There is no “{seccion}” section in this note.</texto>
+  <texto clave="Ya se muestra más arriba.">Already shown above.</texto>
+  <texto clave="Hay demasiadas notas incrustadas una dentro de otra.">Too many notes embedded inside one another.</texto>
+  <texto clave="La nota está vacía.">The note is empty.</texto>
+  <texto clave="Abrir {titulo}">Open {titulo}</texto>
+  <texto clave="Imagen de cada espacio">Image for each space</texto>
+  <texto clave="Las notas de un espacio con imagen propia se exportan con la suya; las demás, con la general.">Notes from a space with its own image are exported with it; the rest, with the general one.</texto>
+  <texto clave="Usa la imagen general">Uses the general image</texto>
+  <texto clave="Sin imagen">No image</texto>
 </idioma>

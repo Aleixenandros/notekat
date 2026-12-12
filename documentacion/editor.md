@@ -18,7 +18,7 @@ El botón del calendario, junto al de nueva nota, **Ctrl/Cmd+D** o el comando **
 
 ## Sugerencias al escribir
 
-Al escribir `[[`, el editor propone las notas del espacio, las más recientes primero, y las va filtrando con lo que se escribe; al elegir una, cierra el enlace. Tras `#` y una letra propone las etiquetas que ya se usan. Las flechas eligen, **Intro** o **Tab** insertan y **Esc** cierra la lista para seguir escribiendo. Dentro del código no se sugiere nada. Se desactivan en **Opciones → Escritura**.
+Al escribir `[[`, el editor propone las notas del espacio, las más recientes primero, y las va filtrando con lo que se escribe; al elegir una, cierra el enlace. Tras `[[Nota#` propone los encabezados de esa nota, y tras `[[#` los de la propia. Tras `#` y una letra propone las etiquetas que ya se usan. Las flechas eligen, **Intro** o **Tab** insertan y **Esc** cierra la lista para seguir escribiendo. Dentro del código no se sugiere nada. Se desactivan en **Opciones → Escritura**.
 
 ## Copiar código
 
@@ -27,6 +27,18 @@ En la lectura, un doble clic o un doble toque sobre un texto marcado como códig
 ## Código y HTML
 
 El botón **Código** y **Ctrl/Cmd+E** rodean lo seleccionado con comillas invertidas. Si la selección abarca varias líneas crean un bloque de código, que es lo que conserva cada línea al leer; con el bloque seleccionado, lo quitan. **Bloque de código** hace lo mismo con la línea en la que estás.
+
+Tras las comillas de apertura se puede indicar el lenguaje, y en la lectura el bloque sale en colores: palabras clave, cadenas, números, comentarios, funciones y tipos.
+
+````markdown
+```javascript
+const saludo = () => console.log("Hola Markdown");
+```
+````
+
+Conoce JavaScript y TypeScript (`js`, `ts`), Python (`py`), Dart, Java y Kotlin, C y C++, C#, Go, Rust, Swift, PHP, Ruby, Bash (`sh`), PowerShell, SQL, JSON, YAML, CSS y HTML/XML. Con otro lenguaje, o sin él, el bloque se lee sin colores. La exportación HTML conserva los colores; el PDF, no.
+
+Las **notas al pie** se escriben `texto[^1]` y, en cualquier otro sitio de la nota, `[^1]: La nota.`. En la lectura la llamada sale como superíndice y las notas, numeradas al final; pulsar la llamada lleva a su nota y la flecha **↩** vuelve. La exportación HTML conserva los superíndices y los saltos; el PDF, los superíndices y la lista.
 
 Notekat no interpreta HTML: lo muestra escrito, dentro o fuera del código, y así sale también al exportar. Hay tres excepciones: `<u>texto</u>` subraya, `<br>` salta de línea (útil dentro de una tabla) y un comentario `<!-- … -->` en una línea propia no se ve en la lectura ni se exporta.
 
@@ -102,11 +114,21 @@ La búsqueda es literal: puntos, corchetes y otros símbolos no se interpretan c
 
 Los **enlaces entrantes** del panel de detalles muestran la frase de cada nota que enlaza a la abierta, con la mención resaltada; hasta tres por nota. Pulsar una abre esa nota justo en la mención.
 
+**Menciones sin enlazar**, debajo, busca las notas del espacio que escriben el título de la abierta sin enlazarlo: como palabra suelta, sin distinguir mayúsculas ni tildes, y fuera de enlaces y de código. Empieza plegada, porque recorre todas las notas. **Enlazar** convierte esa mención en `[[Título]]`; si estaba escrita de otra forma, la conserva como texto del enlace (`[[Diario|diario]]`). Los títulos de menos de tres letras no se buscan.
+
+### Enlaces a una sección
+
+Al pulsarlo en la lectura o en la vista dividida, `[[Nota#Sección]]` abre la nota en ese encabezado; `[[#Sección]]` lleva a uno de la misma nota. La sección se reconoce sin mayúsculas, tildes ni marcas: `[[Nota#plan de accion]]` encuentra `## **Plan de acción**`. Si no la encuentra, la nota se abre al principio. Un título que lleva «#», como «C#», se sigue enlazando con `[[C#]]`. Al renombrar una nota, sus enlaces con sección cambian y conservan la sección; los enlaces a una sección cuentan como entrantes y en el mapa.
+
+### Notas incrustadas
+
+`![[Nota]]` en una línea propia muestra en la lectura el contenido de esa nota dentro de un recuadro, y `![[Nota#Sección]]`, solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel. El recuadro sigue los cambios de la incrustada y su título la abre. Sus casillas se ven, pero se marcan en su nota. Una nota no se incrusta dentro de sí misma ni en un círculo (A dentro de B y B dentro de A): la segunda vez sale un aviso. Al exportar, el recuadro queda como un enlace a la nota.
+
 **Ver alrededor en el mapa**, en el menú de la nota y en la paleta, muestra solo esa nota con las que enlaza y las que la enlazan. Con el botón derecho o una pulsación larga sobre otra nota del mapa, se centra en ella; **Ver el mapa completo** vuelve al espacio entero.
 
 ## Formato y deshacer
 
-El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado `==texto==`. **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
+El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado, el fondo amarillo de un rotulador, `==texto==` (botón **Resaltado** o **Ctrl/Cmd+Mayús+H**). **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
 
 En pantallas estrechas la barra ocupa una sola línea, sin desplazarse: deshacer, rehacer y el menú **T** están siempre, después van las acciones más usadas (lista, enlace web, negrita, cursiva, tarea…) que quepan, y el resto está en **Más** (**⋯**), en el mismo orden que en la barra ancha. Con más anchura caben más botones; cuando caben todos, **Más** desaparece.
 
@@ -141,6 +163,18 @@ En Linux y en Windows instalado, **Opciones → Almacenamiento → Carpeta de ca
 ## Abrir la ubicación del archivo
 
 **Abrir ubicación del archivo**, en el menú de cada nota y en la paleta de comandos, abre en el gestor de archivos la carpeta que contiene su `.md`, con el archivo seleccionado cuando el sistema lo permite. Está en Linux, Windows y macOS. Si el gestor de archivos o el aislamiento de la aplicación no permiten seleccionarlo, se abre la carpeta. No está en la web ni en el móvil.
+
+## Editar las notas con otra aplicación
+
+En escritorio y móvil cada nota es un archivo `.md` que se puede abrir con cualquier editor. Mientras Notekat está abierto vigila las carpetas de `notes/`, también las de los espacios con carpeta propia, y al volver a su ventana repasa todos los archivos, así que lo que se cambia fuera aparece sin reiniciar, también en la nota abierta. La versión que había queda en el [historial](#historial-de-versiones).
+
+- **Cambios a la vez.** Si la nota tenía en Notekat cambios que aún no se habían guardado, se conservan las dos: la de Notekat sigue igual y la otra llega como «Título (cambio externo)». Un aviso lo indica.
+- **Archivo borrado.** Su nota va a la papelera, de donde se recupera con su archivo. Si desaparecen todos a la vez, como al desconectar la unidad, no se toca nada.
+- **Nombre y carpeta.** Los decide Notekat: renombrar o mover el archivo fuera no cambia el título ni la carpeta de la nota, y Notekat puede devolverlo a su sitio al guardarla. Un `title:` nuevo en la cabecera sí renombra la nota si no coincide con otra.
+- **Cabecera.** Las líneas entre `---` del principio identifican la nota; conviene no tocar el `id:`. Si se borra la cabecera, todo el texto pasa a ser la nota y Notekat la vuelve a escribir.
+- **Archivos nuevos.** Una nota copiada de otra bóveda de Notekat, con su cabecera, aparece en la lista. Un `.md` cualquiera sin cabecera no se incorpora solo: usa [Importar una carpeta](#importar-una-carpeta).
+
+En la web las notas se guardan en el navegador y no hay archivos que editar.
 
 ## Importar una carpeta
 

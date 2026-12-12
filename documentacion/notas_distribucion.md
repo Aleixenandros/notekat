@@ -1,21 +1,20 @@
-## Novedades de la 0.9.2
+## Novedades de la 0.9.3
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+
+- **Las notas que cambias con otra aplicación se ponen al día solas**, sin reiniciar Notekat, también la que tienes abierta. Si cambian a la vez aquí y fuera, conservas las dos versiones; si borras el archivo, la nota va a la papelera.
+- **Enlaces a una sección** (`[[Nota#Sección]]`), **notas incrustadas** (`![[Nota]]`) y **menciones sin enlazar** en los detalles, para enlazarlas con un clic.
+- **Notas al pie** que llevan a su nota y vuelven, también al exportar, y **un logo de marca de agua por espacio**.
+- **Los bloques de código se leen en colores** según su lenguaje (` ```javascript `, ` ```python `…), también al exportar a HTML.
+
+### De la 0.9.2
 
 - **Soltar imágenes, PDF u otros archivos en la columna de notas** los adjunta en una nota nueva.
 - **Carpetas y espacios con color**, desde su menú, y **líneas en el árbol** que unen cada carpeta con lo que contiene.
 - Al sincronizar a mano se reponen los archivos que falten en la copia sincronizada, si este dispositivo los tiene.
 - Marcar casillas en notas con cientos de ellas y los números de línea en notas de miles de líneas ya no se atascan.
 
-### De la 0.9.1
-
-- **Sincronización que solo envía lo que cambia**: cada nota y cada adjunto viajan aparte. Editar una nota de una bóveda grande ya no vuelve a subirla entera, y los adjuntos se suben una sola vez. En WebDAV, Google Drive y Carpeta / NAS.
-- **Notas con nombre legible en disco**: `notes/<espacio>/<carpeta>/<título>.md`, con el árbol de carpetas. Las bóvedas existentes se ordenan solas, sin perder nada.
-- **Escribir es más fluido**: la pantalla ya no se reconstruye entera en cada pulsación, y en web cada nota se guarda por separado.
-- **El árbol muestra la nota abierta** y los resultados de búsqueda dicen en qué carpeta está cada una.
-- **Pestañas avanzadas** pasa a ser un plugin; quien ya usaba grupos o fijadas lo encuentra activado.
-- En pantallas estrechas, la barra de formato cabe en una línea, con el resto en **Más**.
-- Web: lo que se escribe en una pestaña que pierde el control ya no se pierde.
+De la 0.9.1: sincronización que solo envía lo que cambia, notas con nombre legible en disco, escritura más fluida y **Pestañas avanzadas** como plugin.
 
 De la 0.9.0: grupos y fijado de pestañas, copia de seguridad completa, resolución de conflictos, importación de carpetas y PDF con imágenes.
 

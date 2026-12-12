@@ -1044,4 +1044,24 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Color del espacio">Farbe des Bereichs</texto>
   <texto clave="Líneas del árbol">Baumlinien</texto>
   <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Verbindet jeden Ordner mit seinem Inhalt, in seiner Farbe, falls er eine hat.</texto>
+  <texto clave="{titulo} (cambio externo)">{titulo} (externe Änderung)</texto>
+  <texto clave="«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.">„{titulo}“ wurde gleichzeitig hier und in einer anderen App geändert: Du hast beide Versionen.</texto>
+  <texto clave="{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.">{cantidad} Notizen wurden gleichzeitig hier und in einer anderen App geändert: Du hast von jeder beide Versionen.</texto>
+  <texto clave="El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.">Die Datei von „{titulo}“ wurde außerhalb von Notekat gelöscht: Die Notiz liegt im Papierkorb.</texto>
+  <texto clave="Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.">Die Dateien von {cantidad} Notizen wurden außerhalb von Notekat gelöscht: Sie liegen im Papierkorb.</texto>
+  <texto clave="Ver papelera">Papierkorb öffnen</texto>
+  <texto clave="MENCIONES SIN ENLAZAR">UNVERLINKTE ERWÄHNUNGEN</texto>
+  <texto clave="Ninguna otra nota nombra a esta sin enlazarla.">Keine andere Notiz erwähnt diese, ohne sie zu verlinken.</texto>
+  <texto clave="Enlazar">Verlinken</texto>
+  <texto clave="Y {cantidad} más en esta nota.">Und {cantidad} weitere in dieser Notiz.</texto>
+  <texto clave="«{titulo}» no existe todavía.">„{titulo}“ existiert noch nicht.</texto>
+  <texto clave="No hay ninguna sección «{seccion}» en esta nota.">In dieser Notiz gibt es keinen Abschnitt „{seccion}“.</texto>
+  <texto clave="Ya se muestra más arriba.">Wird bereits weiter oben angezeigt.</texto>
+  <texto clave="Hay demasiadas notas incrustadas una dentro de otra.">Zu viele ineinander eingebettete Notizen.</texto>
+  <texto clave="La nota está vacía.">Die Notiz ist leer.</texto>
+  <texto clave="Abrir {titulo}">{titulo} öffnen</texto>
+  <texto clave="Imagen de cada espacio">Bild für jeden Bereich</texto>
+  <texto clave="Las notas de un espacio con imagen propia se exportan con la suya; las demás, con la general.">Notizen aus einem Bereich mit eigenem Bild werden mit diesem exportiert, die übrigen mit dem allgemeinen.</texto>
+  <texto clave="Usa la imagen general">Verwendet das allgemeine Bild</texto>
+  <texto clave="Sin imagen">Kein Bild</texto>
 </idioma>

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import '../dominio/boveda.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
 import '../dominio/version_nota.dart';
+import 'bovedas_en_disco.dart';
 import 'repositorio_boveda.dart';
 import 'rutas_notas.dart';
 import 'ubicacion_boveda.dart';
@@ -79,7 +81,7 @@ Future<Directory?> directorioBovedaPortable(
 /// `notes/<espacio>/<carpeta>/<título>.md` (ver [RutasNotas]). La nota se
 /// reconoce por el identificador de su cabecera, no por el nombre del archivo.
 /// Las notas eliminadas se conservan en la papelera y pueden restaurarse.
-class RepositorioBovedaNativo implements RepositorioBoveda {
+class RepositorioBovedaNativo implements RepositorioBoveda, BovedaEnDisco {
   RepositorioBovedaNativo(
     this.directorio, {
     this.exigirExistente = false,
@@ -148,6 +150,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
     final carpetaNotas = Directory(p.join(directorio.path, RutasNotas.raiz));
     final purgadas = (opciones['purged'] as Map? ?? {}).keys.toSet();
     _ignorados.clear();
+    _marcas.clear();
     _rutas.clear();
     _sobrantes.clear();
     _carpetasConocidas.clear();
@@ -172,6 +175,7 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         // Un archivo ilegible no impide abrir las demás notas. Se deja como
         // está y su ruta no se usa para otra nota.
         try {
+          _marcas[ruta] = _marca(await entry.stat());
           fuente = await entry.readAsString();
           nota = _leerNota(fuente);
         } catch (_) {
@@ -483,6 +487,8 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
         await _archivo(destino).parent.create(recursive: true);
         await _escribirAtomico(_archivo(destino), fuente);
       }
+      await _marcar(destino);
+      if (actual != null && actual != destino) _marcas.remove(actual);
       if (pendienteDeBorrar != null) await _borrar(_archivo(pendienteDeBorrar));
       if (actual != null) ocupantes.remove(RutasNotas.clave(actual));
       ocupantes[RutasNotas.clave(destino)] = nota.id;
@@ -576,5 +582,276 @@ class RepositorioBovedaNativo implements RepositorioBoveda {
   }
 
   @override
-  Future<void> cerrar() async {}
+  Future<void> cerrar() async => _dejarDeVigilar();
+
+  // ---------------------------------------------------------------------
+  // Cambios hechos fuera de Notekat.
+
+  /// Fecha y tamaño de cada archivo de nota tal como se leyó o se escribió:
+  /// si no cambian, no hace falta volver a leerlo.
+  final Map<String, ({DateTime fecha, int tamano})> _marcas = {};
+
+  static ({DateTime fecha, int tamano}) _marca(FileStat estado) =>
+      (fecha: estado.modified, tamano: estado.size);
+
+  Future<void> _marcar(String ruta) async {
+    try {
+      _marcas[ruta] = _marca(await _archivo(ruta).stat());
+    } on FileSystemException {
+      _marcas.remove(ruta);
+    }
+  }
+
+  /// Archivos de los que el sistema ha avisado desde la última lectura.
+  final Set<String> _tocadas = {};
+
+  /// Ha desaparecido o llegado una carpeta entera: hay que repasarlo todo.
+  bool _repasarTodo = false;
+  final Map<String, StreamSubscription<FileSystemEvent>> _vigilancias = {};
+  StreamController<void>? _avisos;
+  Timer? _agrupar;
+
+  /// Espera tras el último aviso: un editor que guarda escribe varias veces.
+  static const esperaAvisos = Duration(milliseconds: 400);
+
+  @override
+  Stream<void> get avisosDisco => (_avisos ??= StreamController.broadcast(
+    onListen: () => unawaited(_vigilar()),
+    onCancel: _dejarDeVigilar,
+  )).stream;
+
+  String _relativa(String ruta) =>
+      p.relative(ruta, from: directorio.path).replaceAll(r'\', '/');
+
+  bool _enNotas(String relativa) =>
+      relativa == RutasNotas.raiz || relativa.startsWith('${RutasNotas.raiz}/');
+
+  /// Solo los Markdown de las notas: ni los temporales ni los apartados
+  /// durante un traslado, que empiezan por punto.
+  static bool _esNota(String relativa) {
+    final nombre = p.posix.basename(relativa);
+    return nombre.endsWith('.md') && !nombre.startsWith('.');
+  }
+
+  /// La vigilancia recursiva no avisa en Linux de lo que pasa en las
+  /// subcarpetas: se vigila cada carpeta por separado.
+  Future<void> _vigilar() async {
+    if (!FileSystemEntity.isWatchSupported) return;
+    // La raíz, para ver nacer `notes/` en una bóveda nueva.
+    _vigilarCarpeta(directorio.path);
+    await _vigilarArbol(p.join(directorio.path, RutasNotas.raiz));
+  }
+
+  Future<void> _vigilarArbol(String ruta) async {
+    if (_avisos == null || !await Directory(ruta).exists()) return;
+    _vigilarCarpeta(ruta);
+    try {
+      await for (final entrada in Directory(
+        ruta,
+      ).list(recursive: true, followLinks: false)) {
+        if (entrada is Directory) {
+          _vigilarCarpeta(entrada.path);
+        } else if (entrada is File) {
+          // Lo que ya traía una carpeta llegada de golpe.
+          final relativa = _relativa(entrada.path);
+          if (_esNota(relativa) && !_conocida(relativa)) {
+            _tocadas.add(relativa);
+            _anunciar();
+          }
+        }
+      }
+    } on FileSystemException {
+      _repasarTodo = true;
+      _anunciar();
+    }
+  }
+
+  bool _conocida(String relativa) => _rutas.containsValue(relativa);
+
+  void _vigilarCarpeta(String ruta) {
+    if (_vigilancias.containsKey(ruta)) return;
+    try {
+      _vigilancias[ruta] = Directory(ruta).watch().listen(
+        _alCambiarDisco,
+        onError: (_) => _vigilancias.remove(ruta)?.cancel(),
+        onDone: () => _vigilancias.remove(ruta),
+      );
+    } on FileSystemException {
+      // Demasiadas carpetas vigiladas: lo demás se ve al volver a la ventana.
+    }
+  }
+
+  void _alCambiarDisco(FileSystemEvent evento) {
+    final rutas = [
+      evento.path,
+      if (evento is FileSystemMoveEvent && evento.destination != null)
+        evento.destination!,
+    ];
+    for (final (indice, ruta) in rutas.indexed) {
+      final relativa = _relativa(ruta);
+      if (!_enNotas(relativa)) continue;
+      if (evento.isDirectory) {
+        final llega =
+            evento is FileSystemCreateEvent ||
+            (evento is FileSystemMoveEvent && indice == 1);
+        if (llega) {
+          unawaited(_vigilarArbol(ruta));
+        } else if (evento is FileSystemDeleteEvent ||
+            evento is FileSystemMoveEvent) {
+          _vigilancias.remove(ruta)?.cancel();
+          _repasarTodo = true;
+        }
+        continue;
+      }
+      if (_esNota(relativa)) _tocadas.add(relativa);
+    }
+    _anunciar();
+  }
+
+  void _anunciar() {
+    if (_tocadas.isEmpty && !_repasarTodo) return;
+    _agrupar?.cancel();
+    _agrupar = Timer(esperaAvisos, () => _avisos?.add(null));
+  }
+
+  void _dejarDeVigilar() {
+    _agrupar?.cancel();
+    for (final vigilancia in _vigilancias.values) {
+      unawaited(vigilancia.cancel());
+    }
+    _vigilancias.clear();
+  }
+
+  /// Compara cada archivo con lo que Notekat leyó o escribió en él: lo que
+  /// guarda la propia aplicación no cuenta como cambio.
+  @override
+  Future<CambiosExternos> leerCambiosExternos({bool completo = false}) async {
+    final todo = completo || _repasarTodo;
+    final tocadas = {..._tocadas};
+    _tocadas.clear();
+    _repasarTodo = false;
+    if (!todo && tocadas.isEmpty) return const CambiosExternos();
+    // Un disco desconectado no ha borrado nada: se mira al volver.
+    if (!await File(p.join(directorio.path, 'workspace.json')).exists()) {
+      _tocadas.addAll(tocadas);
+      return const CambiosExternos();
+    }
+    final porRuta = {
+      for (final MapEntry(:key, :value) in _rutas.entries) value: key,
+    };
+    final Set<String> presentes;
+    final Iterable<String> revisar;
+    if (todo) {
+      presentes = await _archivosNotas();
+      revisar = presentes;
+    } else {
+      presentes = {
+        for (final ruta in {...tocadas, ..._rutas.values})
+          if (await _archivo(ruta).exists()) ruta,
+      };
+      revisar = tocadas.where(presentes.contains);
+    }
+    final perdidas = {
+      for (final MapEntry(:key, :value) in _rutas.entries)
+        if (!presentes.contains(value) && (todo || tocadas.contains(value)))
+          key,
+    };
+    final modificadas = <String, Nota>{};
+    for (final ruta in revisar.toList()..sort()) {
+      final FileStat estado;
+      final String fuente;
+      try {
+        estado = await _archivo(ruta).stat();
+        if (estado.type != FileSystemEntityType.file) continue;
+        final marca = _marcas[ruta];
+        if (marca != null &&
+            marca.fecha == estado.modified &&
+            marca.tamano == estado.size &&
+            porRuta.containsKey(ruta)) {
+          continue;
+        }
+        fuente = await _archivo(ruta).readAsString();
+      } on FileSystemException {
+        continue;
+      } on FormatException {
+        // No es texto: se deja como está.
+        _ignorados.add(ruta);
+        continue;
+      }
+      _marcas[ruta] = _marca(estado);
+      final idRuta = porRuta[ruta];
+      if (idRuta != null && fuente == _archivosGuardados[idRuta]) continue;
+      Nota nota;
+      try {
+        nota = _leerNota(fuente);
+      } catch (_) {
+        // Otro editor ha quitado o estropeado la cabecera: el texto entero
+        // es la nota, y la cabecera vuelve al guardarla.
+        final anterior = idRuta == null ? null : _archivosGuardados[idRuta];
+        Nota? conocida;
+        try {
+          conocida = anterior == null ? null : _leerNota(anterior);
+        } catch (_) {
+          conocida = null;
+        }
+        if (conocida == null) {
+          _ignorados.add(ruta);
+          continue;
+        }
+        nota = conocida.copiar(contenido: fuente.replaceAll('\r\n', '\n'));
+      }
+      _ignorados.remove(ruta);
+      final suya = _rutas[nota.id];
+      // Una copia del archivo de una nota que sigue en su sitio: no se toca.
+      if (suya != null && suya != ruta && presentes.contains(suya)) {
+        if (fuente != _archivosGuardados[nota.id]) _ignorados.add(ruta);
+        continue;
+      }
+      perdidas.remove(nota.id);
+      final escrita = _archivosGuardados[nota.id];
+      _rutas[nota.id] = ruta;
+      porRuta[ruta] = nota.id;
+      _archivosGuardados[nota.id] = fuente;
+      // Movido sin cambiar nada más.
+      if (escrita == fuente) continue;
+      modificadas[nota.id] = nota.copiar(modificadaEl: estado.modified);
+    }
+    if (perdidas.isNotEmpty && !todo) {
+      // Quizá se ha movido adonde no se vigilaba: se mira todo.
+      final resto = await leerCambiosExternos(completo: true);
+      return CambiosExternos(
+        modificadas: [...modificadas.values, ...resto.modificadas],
+        desaparecidas: resto.desaparecidas,
+      );
+    }
+    // Si faltan todas a la vez, lo más probable es que la carpeta no esté
+    // disponible (otro programa la está sincronizando, por ejemplo).
+    if (perdidas.length > 1 && perdidas.length == _rutas.length) {
+      perdidas.clear();
+    }
+    for (final id in perdidas) {
+      _marcas.remove(_rutas.remove(id));
+      _archivosGuardados.remove(id);
+      _notasEscritas.remove(id);
+    }
+    return CambiosExternos(
+      modificadas: modificadas.values.toList(),
+      desaparecidas: perdidas,
+    );
+  }
+
+  /// Los Markdown de las notas que hay ahora en la carpeta.
+  Future<Set<String>> _archivosNotas() async {
+    final carpeta = Directory(p.join(directorio.path, RutasNotas.raiz));
+    final archivos = <String>{};
+    if (!await carpeta.exists()) return archivos;
+    await for (final entrada in carpeta.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      final relativa = _relativa(entrada.path);
+      if (entrada is File && _esNota(relativa)) archivos.add(relativa);
+    }
+    return archivos;
+  }
 }

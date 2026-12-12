@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// La frase en la que una nota enlaza a otra, para enseñarla sin el
 /// Markdown: los enlaces internos se leen por su texto y la mención queda
 /// señalada entre [inicio] y [fin].
@@ -17,8 +19,14 @@ class MencionEnlace {
   );
 
   /// Fragmento de la línea de [fuente] que contiene el enlace de [offset],
-  /// de unos [largo] caracteres como mucho.
-  static MencionEnlace extraer(String fuente, int offset, {int largo = 160}) {
+  /// de unos [largo] caracteres como mucho. Con [longitud], la mención no es
+  /// un enlace sino ese trozo de texto suelto.
+  static MencionEnlace extraer(
+    String fuente,
+    int offset, {
+    int largo = 160,
+    int? longitud,
+  }) {
     final desde = offset == 0 ? 0 : fuente.lastIndexOf('\n', offset - 1) + 1;
     final salto = fuente.indexOf('\n', offset);
     final linea = fuente.substring(desde, salto < 0 ? fuente.length : salto);
@@ -26,20 +34,29 @@ class MencionEnlace {
     final texto = StringBuffer();
     var inicio = 0, fin = 0;
     var cursor = _marcaLinea.firstMatch(linea)?.end ?? 0;
+    void escribir(int de, int hasta) {
+      final global = desde + de;
+      if (longitud != null && offset >= global && offset < desde + hasta) {
+        inicio = texto.length + offset - global;
+        fin = math.min(inicio + longitud, texto.length + hasta - de);
+      }
+      texto.write(linea.substring(de, hasta));
+    }
+
     for (final enlace in _enlace.allMatches(linea, cursor)) {
-      texto.write(linea.substring(cursor, enlace.start));
+      escribir(cursor, enlace.start);
       final partes = enlace[1]!.split('|');
       final visible =
           (partes.length > 1 ? partes.sublist(1).join('|') : partes.first)
               .trim();
-      if (desde + enlace.start == offset) {
+      if (longitud == null && desde + enlace.start == offset) {
         inicio = texto.length;
         fin = inicio + visible.length;
       }
       texto.write(visible);
       cursor = enlace.end;
     }
-    texto.write(linea.substring(cursor));
+    escribir(cursor, linea.length);
     final completo = texto.toString().trimRight();
     if (completo.length <= largo) {
       return MencionEnlace(completo, inicio, fin, offset);

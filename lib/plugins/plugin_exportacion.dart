@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
 import 'package:xml/xml.dart';
 
+import '../dominio/coloreado_codigo.dart';
 import '../dominio/formatos_markdown.dart';
 import '../dominio/nota.dart';
 import '../idiomas/gestor_idiomas.dart';
@@ -42,11 +43,12 @@ class PluginExportacion extends PluginNotekat {
   @override
   bool get tieneAjustes => true;
 
-  /// Sin la imagen de la marca, que es de cada cual y puede ser grande.
+  /// Sin las imágenes de la marca, que son de cada cual y pueden ser
+  /// grandes.
   @override
   Map<String, Object> get ajustesExportables => {
     for (final ajuste in AjustesExportacion.predeterminados.entries)
-      if (ajuste.key != 'exp_marca_imagen') ajuste.key: ajuste.value,
+      if (!ajuste.key.startsWith('exp_marca_imagen')) ajuste.key: ajuste.value,
   };
   @override
   String get tituloAjustes => 'Exportación';
@@ -209,8 +211,9 @@ class PluginExportacion extends PluginNotekat {
             '<title>${_escapar(nombre)}</title><style>body{font:16px/1.8 system-ui;max-width:850px;margin:48px auto;padding:24px;color:#262330}'
             'h1,h2,h3{line-height:1.3}article{margin-bottom:64px}pre,blockquote{padding:18px;background:#f5f2fa;border-radius:8px}'
             'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
+            '.notas-pie{margin-top:32px;padding-top:8px;border-top:1px solid #ddd;font-size:14px}sup a{text-decoration:none}'
             '${_estiloMarca(ajustes)}</style></head><body>${_marcaHtml(ajustes)}'
-            '${notas.map((nota) => '<article id="${_escapar(nota.id)}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${_htmlSeguro(_analizar(nota.contenido), anclas)}</article>').join()}'
+            '${notas.map((nota) => '<article id="${_escapar(nota.id)}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${_htmlSeguro(_analizar(nota.contenido), anclas, nota: nota.id)}</article>').join()}'
             '</body></html>';
         return ArchivoExportado(
           '$nombre.html',
@@ -240,16 +243,26 @@ class PluginExportacion extends PluginNotekat {
   /// Fuera del código, cada salto de línea se ve como en la lectura. Los
   /// enlaces `[[Título]]` a otra nota del archivo llevan a su `<article>`;
   /// [anclas] relaciona cada título, en minúsculas, con el id de su nota.
+  /// Las notas al pie de cada [nota] llevan su id delante, para que no se
+  /// crucen con las de otra del mismo archivo.
   String _htmlSeguro(
     List<md.Node> nodos,
     Map<String, String> anclas, {
     bool codigo = false,
+    String nota = '',
   }) => nodos.map((nodo) {
     if (nodo is md.Text) {
       final texto = _escapar(nodo.text);
       return codigo ? texto : texto.replaceAll('\n', '<br>');
     }
     if (nodo is! md.Element) return '';
+    // El código de un bloque con lenguaje sale en colores, como al leerlo.
+    final lenguaje = codigo && nodo.tag == 'code'
+        ? ColoreadoCodigo.lenguaje(nodo.attributes['class'])
+        : null;
+    if (ColoreadoCodigo.conoce(lenguaje)) {
+      return '<code>${_codigoEnColores(nodo.textContent, lenguaje!)}</code>';
+    }
     const permitidas = {
       'p',
       'h1',
@@ -280,7 +293,13 @@ class PluginExportacion extends PluginNotekat {
       'br',
       'input',
       'img',
+      'sup',
+      'section',
     };
+    // Una nota incrustada queda como un párrafo con su enlace.
+    if (nodo.tag == NotaIncrustada.etiqueta) {
+      return '<p>${_htmlSeguro(nodo.children ?? [], anclas, nota: nota)}</p>';
+    }
     if (!permitidas.contains(nodo.tag)) return _escapar(nodo.textContent);
     if (nodo.tag == 'input') {
       return nodo.attributes.containsKey('checked') ? '[x] ' : '[ ] ';
@@ -293,11 +312,24 @@ class PluginExportacion extends PluginNotekat {
           : _escapar(nodo.attributes['alt'] ?? '');
     }
     var atributos = '';
-    if (nodo.tag == 'a') {
+    // Las notas al pie: la lista del final y los enlaces de ida y vuelta.
+    String propio(String id) => _escapar('$nota-$id');
+    if (nodo.tag == 'section') atributos = ' class="notas-pie"';
+    final idPie = nodo.attributes['id'] ?? '';
+    if (nodo.tag == 'li' && idPie.startsWith('fn-')) {
+      atributos = ' id="${propio(idPie)}"';
+    }
+    final enlacePie = nodo.attributes['href'] ?? '';
+    if (nodo.tag == 'a' && NotasAlPie.esEnlace(enlacePie)) {
+      atributos = ' href="#${propio(enlacePie.substring(1))}"';
+      if (nodo.attributes['id'] case final id?) {
+        atributos += ' id="${propio(id)}"';
+      }
+    } else if (nodo.tag == 'a') {
       final enlace = nodo.attributes['href'] ?? '';
       final uri = Uri.tryParse(enlace);
       final interno = enlace.startsWith('notekat:')
-          ? anclas[destinoInterno(enlace).toLowerCase()]
+          ? anclaInterna(anclas, enlace)
           : null;
       if (interno != null) {
         atributos = ' href="#${_escapar(Uri.encodeComponent(interno))}"';
@@ -307,8 +339,29 @@ class PluginExportacion extends PluginNotekat {
         atributos = ' href="${_escapar(enlace)}" rel="noopener noreferrer"';
       }
     }
-    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], anclas, codigo: codigo || nodo.tag == 'pre')}</${nodo.tag}>';
+    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], anclas, codigo: codigo || nodo.tag == 'pre', nota: nota)}</${nodo.tag}>';
   }).join();
+
+  /// Los mismos colores que la lectura con el tema claro.
+  static const _coloresCodigo = {
+    TipoFicha.palabraClave: 'color:#cf222e',
+    TipoFicha.literal: 'color:#0550ae',
+    TipoFicha.cadena: 'color:#0a3069',
+    TipoFicha.numero: 'color:#0550ae',
+    TipoFicha.comentario: 'color:#6e7781;font-style:italic',
+    TipoFicha.funcion: 'color:#8250df',
+    TipoFicha.tipo: 'color:#953800',
+    TipoFicha.propiedad: 'color:#0550ae',
+    TipoFicha.etiqueta: 'color:#116329',
+  };
+
+  String _codigoEnColores(String codigo, String lenguaje) => [
+    for (final ficha in ColoreadoCodigo.fichas(codigo, lenguaje))
+      if (_coloresCodigo[ficha.tipo] case final estilo?)
+        '<span style="$estilo">${_escapar(ficha.texto)}</span>'
+      else
+        _escapar(ficha.texto),
+  ].join();
 
   bool _rutaAdjunto(String ruta) =>
       RegExp(r'^adjuntos/[a-f0-9]{64}/[^/]+$').hasMatch(ruta);

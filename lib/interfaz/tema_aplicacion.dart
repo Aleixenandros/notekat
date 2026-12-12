@@ -1,6 +1,8 @@
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
 
+import '../dominio/coloreado_codigo.dart';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
@@ -515,6 +517,26 @@ abstract final class TemaAplicacion {
   static Color elevada(BuildContext context) => _colores(context).elevada;
   static Color tenue(BuildContext context) => _colores(context).tenue;
   static Color exito(BuildContext context) => _colores(context).exito;
+
+  /// Color de cada parte del código al leerlo, legible en los dos temas.
+  static Map<TipoFicha, TextStyle> estilosCodigo(BuildContext context) {
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+    Color c(int claro, int noche) => Color(oscuro ? noche : claro);
+    return {
+      TipoFicha.palabraClave: TextStyle(color: c(0xFFCF222E, 0xFFFF7B72)),
+      TipoFicha.literal: TextStyle(color: c(0xFF0550AE, 0xFF79C0FF)),
+      TipoFicha.cadena: TextStyle(color: c(0xFF0A3069, 0xFFA5D6FF)),
+      TipoFicha.numero: TextStyle(color: c(0xFF0550AE, 0xFF79C0FF)),
+      TipoFicha.comentario: TextStyle(
+        color: c(0xFF6E7781, 0xFF8B949E),
+        fontStyle: FontStyle.italic,
+      ),
+      TipoFicha.funcion: TextStyle(color: c(0xFF8250DF, 0xFFD2A8FF)),
+      TipoFicha.tipo: TextStyle(color: c(0xFF953800, 0xFFFFA657)),
+      TipoFicha.propiedad: TextStyle(color: c(0xFF0550AE, 0xFF79C0FF)),
+      TipoFicha.etiqueta: TextStyle(color: c(0xFF116329, 0xFF7EE787)),
+    };
+  }
 
   /// Fondo del texto marcado con `==`.
   static Color resaltado(BuildContext context) =>

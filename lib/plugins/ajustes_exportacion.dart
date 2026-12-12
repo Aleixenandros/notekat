@@ -39,7 +39,8 @@ class AjustesExportacion {
   final String textoMarca;
   final TipoMarca tipoMarca;
 
-  /// PNG en base 64.
+  /// PNG en base 64: la del espacio de las notas, si tiene una propia, o la
+  /// general.
   final String imagenMarca;
   final TamanoMarca tamanoMarca;
 
@@ -64,6 +65,8 @@ class AjustesExportacion {
     'exp_marca_texto': '',
     'exp_marca_tipo': 'texto',
     'exp_marca_imagen': '',
+    // La imagen propia de cada espacio (id → PNG en base 64), si la tiene.
+    'exp_marca_imagenes': <String, String>{},
     'exp_marca_tamano': 'media',
     'exp_marca_girar': false,
     'exp_marca_intensidad': 'suave',
@@ -92,7 +95,20 @@ class AjustesExportacion {
     IntensidadMarca.intensa => .28,
   };
 
-  factory AjustesExportacion.desde(Map<String, dynamic> preferencias) {
+  /// Las imágenes propias de los espacios que tienen una.
+  static Map<String, String> imagenesEspacios(
+    Map<String, dynamic> preferencias,
+  ) => {
+    if (preferencias['exp_marca_imagenes'] case final Map guardadas)
+      for (final MapEntry(:key, :value) in guardadas.entries)
+        if (key is String && value is String && value.isNotEmpty) key: value,
+  };
+
+  /// Con [espacio], la imagen de la marca es la suya si tiene una propia.
+  factory AjustesExportacion.desde(
+    Map<String, dynamic> preferencias, {
+    String? espacio,
+  }) {
     T valor<T>(String clave) {
       final guardado = preferencias[clave];
       return guardado is T ? guardado : predeterminados[clave] as T;
@@ -105,7 +121,9 @@ class AjustesExportacion {
       marcaAgua: valor('exp_marca'),
       textoMarca: valor('exp_marca_texto'),
       tipoMarca: uno(TipoMarca.values, 'exp_marca_tipo'),
-      imagenMarca: valor('exp_marca_imagen'),
+      imagenMarca:
+          imagenesEspacios(preferencias)[espacio] ??
+          valor<String>('exp_marca_imagen'),
       tamanoMarca:
           TamanoMarca.values
               .where((v) => v.name == preferencias['exp_marca_tamano'])

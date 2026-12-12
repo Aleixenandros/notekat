@@ -1044,4 +1044,24 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Color del espacio">Couleur de l’espace</texto>
   <texto clave="Líneas del árbol">Lignes de l’arborescence</texto>
   <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Relie chaque dossier à son contenu, dans sa couleur s’il en a une.</texto>
+  <texto clave="{titulo} (cambio externo)">{titulo} (modification externe)</texto>
+  <texto clave="«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.">« {titulo} » a été modifiée ici et dans une autre application en même temps : vous avez les deux versions.</texto>
+  <texto clave="{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.">{cantidad} notes ont été modifiées ici et dans une autre application en même temps : vous avez les deux versions de chacune.</texto>
+  <texto clave="El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.">Le fichier de « {titulo} » a été supprimé en dehors de Notekat : la note est dans la corbeille.</texto>
+  <texto clave="Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.">Les fichiers de {cantidad} notes ont été supprimés en dehors de Notekat : elles sont dans la corbeille.</texto>
+  <texto clave="Ver papelera">Voir la corbeille</texto>
+  <texto clave="MENCIONES SIN ENLAZAR">MENTIONS NON LIÉES</texto>
+  <texto clave="Ninguna otra nota nombra a esta sin enlazarla.">Aucune autre note ne mentionne celle-ci sans lien.</texto>
+  <texto clave="Enlazar">Lier</texto>
+  <texto clave="Y {cantidad} más en esta nota.">Et {cantidad} de plus dans cette note.</texto>
+  <texto clave="«{titulo}» no existe todavía.">« {titulo} » n’existe pas encore.</texto>
+  <texto clave="No hay ninguna sección «{seccion}» en esta nota.">Il n’y a pas de section « {seccion} » dans cette note.</texto>
+  <texto clave="Ya se muestra más arriba.">Déjà affichée plus haut.</texto>
+  <texto clave="Hay demasiadas notas incrustadas una dentro de otra.">Trop de notes intégrées les unes dans les autres.</texto>
+  <texto clave="La nota está vacía.">La note est vide.</texto>
+  <texto clave="Abrir {titulo}">Ouvrir {titulo}</texto>
+  <texto clave="Imagen de cada espacio">Image de chaque espace</texto>
+  <texto clave="Las notas de un espacio con imagen propia se exportan con la suya; las demás, con la general.">Les notes d’un espace qui a sa propre image sont exportées avec celle-ci ; les autres, avec l’image générale.</texto>
+  <texto clave="Usa la imagen general">Utilise l’image générale</texto>
+  <texto clave="Sin imagen">Aucune image</texto>
 </idioma>

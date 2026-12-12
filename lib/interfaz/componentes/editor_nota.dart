@@ -25,6 +25,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/adjunto.dart';
 import '../../dominio/casillas.dart';
+import '../../dominio/destino_enlace.dart';
+import '../../dominio/formatos_markdown.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import 'apertura_rapida.dart';
@@ -32,6 +34,7 @@ import 'aviso_solo_lectura.dart';
 import 'dialogos_insercion.dart';
 import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
+import 'nota_incrustada.dart';
 import 'numeros_linea.dart';
 import 'selector_emoticonos.dart';
 import 'selector_espacio.dart';
@@ -911,7 +914,25 @@ class EstadoEditorNota extends State<EditorNota> {
       disparo = null;
     }
     var sugerencias = const <String>[];
-    if (disparo != null) {
+    // Tras `[[Nota#`, las secciones de esa nota, si existe y las tiene.
+    final enlace = disparo == null ? null : Autocompletado.seccion(disparo);
+    if (enlace != null) {
+      final nota = enlace.nota.isEmpty
+          ? _viva
+          : c.notaPorTitulo(enlace.nota, espacio: widget.nota.espacio);
+      final secciones = Autocompletado.filtrar(
+        {
+          for (final encabezado in nota?.encabezados ?? const [])
+            Autocompletado.textoSeccion(encabezado.text),
+        }.where((seccion) => seccion.isNotEmpty),
+        enlace.disparo.consulta,
+      );
+      if (secciones.isNotEmpty) {
+        disparo = enlace.disparo;
+        sugerencias = secciones;
+      }
+    }
+    if (disparo != null && sugerencias.isEmpty) {
       final consulta = disparo.consulta;
       sugerencias = switch (disparo.tipo) {
         TipoSugerencia.nota => Autocompletado.filtrar([
@@ -922,6 +943,7 @@ class EstadoEditorNota extends State<EditorNota> {
                 ..sort((a, b) => b.modificadaEl.compareTo(a.modificadaEl)))
             nota.titulo,
         ], consulta),
+        TipoSugerencia.seccion => const <String>[],
         // La etiqueta a medio escribir ya figura entre las de la bóveda.
         TipoSugerencia.etiqueta => Autocompletado.filtrar(
           c.etiquetas.where((etiqueta) => etiqueta != consulta),
@@ -1058,9 +1080,13 @@ class EstadoEditorNota extends State<EditorNota> {
                             child: Row(
                               children: [
                                 Icon(
-                                  disparo.tipo == TipoSugerencia.nota
-                                      ? Icons.description_outlined
-                                      : Icons.tag,
+                                  switch (disparo.tipo) {
+                                    TipoSugerencia.nota =>
+                                      Icons.description_outlined,
+                                    TipoSugerencia.seccion =>
+                                      Icons.subject_rounded,
+                                    TipoSugerencia.etiqueta => Icons.tag,
+                                  },
                                   size: 15,
                                   color: indice == _indiceSugerencia
                                       ? tema.colorScheme.primary
@@ -1330,7 +1356,8 @@ class EstadoEditorNota extends State<EditorNota> {
         .length;
     Element? hallado;
     void visitar(Element elemento) {
-      if (hallado != null) return;
+      // Los encabezados de una nota incrustada no son de esta.
+      if (hallado != null || elemento.widget is MarcoIncrustada) return;
       final render = elemento.renderObject;
       if (elemento is RenderObjectElement &&
           render is RenderParagraph &&
@@ -2368,8 +2395,6 @@ class EstadoEditorNota extends State<EditorNota> {
   }) {
     // Junto al editor, sin la fecha, el texto queda a la altura del suyo.
     final conDatos = !widget.sinDistracciones && !dividida;
-    final theme = Theme.of(context);
-    final color = theme.colorScheme;
     return SingleChildScrollView(
       key: PageStorageKey('preview-${widget.nota.id}'),
       // A solas, la lectura sigue con el desplazamiento del sistema.
@@ -2415,81 +2440,12 @@ class EstadoEditorNota extends State<EditorNota> {
               // pasa de un párrafo, una lista o una tabla a lo siguiente.
               SelectionArea(
                 child: LayoutBuilder(
-                  builder: (context, limites) {
-                    var casillas = 0;
-                    final hoja = _hojaLectura(theme, limites.maxWidth);
-                    final marcado = TextoMarcado({
-                      ...hoja.styles,
-                      'mark': TextStyle(
-                        backgroundColor: TemaAplicacion.resaltado(context),
-                        color: color.onSurface,
-                      ),
-                      'u': const TextStyle(
-                        decoration: TextDecoration.underline,
-                      ),
-                    }, _abrirEnlace);
-                    final codigo = CodigoCopiable(
-                      estiloBloque: TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 13.5,
-                        height: 1.6,
-                        letterSpacing: 0,
-                        color: color.onSurface,
-                      ),
-                      alCopiar: _copiarCodigo,
-                    );
-                    return CuerpoLectura(
-                      texto: _viva.contenido,
-                      constructores: {
-                        'mark': marcado,
-                        'u': marcado,
-                        'pre': codigo,
-                        'code': codigo,
-                      },
-                      casilla: (marcada) =>
-                          _casilla(context, marcada, casillas++),
-                      imagen: (uri, titulo, alternativa) {
-                        if (uri.scheme == 'adjunto') {
-                          final adjunto = widget.controller.adjuntoPorId(
-                            uri.path,
-                          );
-                          if (adjunto == null) {
-                            return Text(t('Adjunto no disponible.'));
-                          }
-                          return InkWell(
-                            onTap: () => mostrarAdjunto(context, adjunto),
-                            child: Image.memory(
-                              adjunto.bytes,
-                              fit: BoxFit.contain,
-                              semanticLabel: alternativa ?? adjunto.nombre,
-                              errorBuilder: (_, _, _) => TextButton.icon(
-                                onPressed: () =>
-                                    mostrarAdjunto(context, adjunto),
-                                icon: const Icon(Icons.image_outlined),
-                                label: Text(adjunto.nombre),
-                              ),
-                            ),
-                          );
-                        }
-                        if (uri.scheme == 'https' || uri.scheme == 'http') {
-                          return Image.network(
-                            uri.toString(),
-                            semanticLabel: alternativa,
-                            errorBuilder: (_, _, _) => Text(
-                              alternativa ??
-                                  t('No hay vista previa para este archivo.'),
-                            ),
-                          );
-                        }
-                        return Text(
-                          alternativa ??
-                              t('No hay vista previa para este archivo.'),
-                        );
-                      },
-                      alAbrirEnlace: _abrirEnlace,
-                      hoja: hoja,
-                    );
-                  },
+                  builder: (context, limites) => _cuerpoLectura(
+                    context,
+                    _viva.contenido,
+                    origen: _viva,
+                    ancho: limites.maxWidth,
+                  ),
                 ),
               ),
             ],
@@ -2497,6 +2453,202 @@ class EstadoEditorNota extends State<EditorNota> {
         ),
       ),
     );
+  }
+
+  /// El Markdown de [texto] tal como se lee. [origen] es la nota de la que
+  /// sale, para los enlaces `[[#Sección]]`; [cadena], las notas y secciones
+  /// que ya se están incrustando, para no repetirlas sin fin.
+  Widget _cuerpoLectura(
+    BuildContext context,
+    String texto, {
+    required Nota origen,
+    required double ancho,
+    Set<String> cadena = const {},
+  }) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme;
+    final principal = cadena.isEmpty;
+    void abrir(String? href) => _abrirEnlace(href, origen: origen);
+    var casillas = 0;
+    final hoja = _hojaLectura(theme, ancho);
+    final marcado = TextoMarcado({
+      ...hoja.styles,
+      'mark': TextStyle(
+        backgroundColor: TemaAplicacion.resaltado(context),
+        color: color.onSurface,
+      ),
+      'u': const TextStyle(decoration: TextDecoration.underline),
+    }, abrir);
+    final codigo = CodigoCopiable(
+      estiloBloque: TextStyle(
+        fontFamily: 'JetBrainsMono',
+        fontSize: 13.5,
+        height: 1.6,
+        letterSpacing: 0,
+        color: color.onSurface,
+      ),
+      alCopiar: _copiarCodigo,
+    );
+    return CuerpoLectura(
+      texto: texto,
+      constructores: {
+        'mark': marcado,
+        'u': marcado,
+        'pre': codigo,
+        'code': codigo,
+        ConstructorIncrustada.etiqueta: ConstructorIncrustada(
+          (destino) => _incrustacion(destino, origen, cadena),
+        ),
+      },
+      // Las casillas de una nota incrustada se marcan en la suya.
+      casilla: (marcada) => principal
+          ? _casilla(context, marcada, casillas++)
+          : _casillaAjena(context, marcada),
+      imagen: (uri, titulo, alternativa) {
+        if (uri.scheme == 'adjunto') {
+          final adjunto = widget.controller.adjuntoPorId(uri.path);
+          if (adjunto == null) {
+            return Text(t('Adjunto no disponible.'));
+          }
+          return InkWell(
+            onTap: () => mostrarAdjunto(context, adjunto),
+            child: Image.memory(
+              adjunto.bytes,
+              fit: BoxFit.contain,
+              semanticLabel: alternativa ?? adjunto.nombre,
+              errorBuilder: (_, _, _) => TextButton.icon(
+                onPressed: () => mostrarAdjunto(context, adjunto),
+                icon: const Icon(Icons.image_outlined),
+                label: Text(adjunto.nombre),
+              ),
+            ),
+          );
+        }
+        if (uri.scheme == 'https' || uri.scheme == 'http') {
+          return Image.network(
+            uri.toString(),
+            semanticLabel: alternativa,
+            errorBuilder: (_, _, _) => Text(
+              alternativa ?? t('No hay vista previa para este archivo.'),
+            ),
+          );
+        }
+        return Text(alternativa ?? t('No hay vista previa para este archivo.'));
+      },
+      alAbrirEnlace: abrir,
+      hoja: hoja,
+    );
+  }
+
+  /// Hasta cuántas notas, una dentro de otra, se incrustan.
+  static const _profundidadIncrustadas = 4;
+
+  /// `![[destino]]`: la nota o la sección enlazada, dentro de un recuadro.
+  /// Sigue a la bóveda, así que cambia si se edita la incrustada.
+  Widget _incrustacion(String destino, Nota origen, Set<String> cadena) {
+    final previa = cadena.isEmpty ? {origen.id} : cadena;
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final resuelto = widget.controller.resolverEnlace(
+          destino,
+          origen: origen,
+        );
+        if (resuelto == null) {
+          final titulo = DestinoEnlace.tituloNuevo(destino);
+          return MarcoIncrustada(
+            titulo: titulo,
+            aviso: t('«{titulo}» no existe todavía.', {'titulo': titulo}),
+            alAbrir: () => _abrirEnlace(
+              'notekat:${Uri.encodeComponent(destino)}',
+              origen: origen,
+            ),
+          );
+        }
+        final nota = resuelto.nota;
+        final seccion = resuelto.seccion;
+        final encabezado = seccion == null
+            ? null
+            : DestinoEnlace.encabezado(nota, seccion);
+        final clave = encabezado == null
+            ? nota.id
+            : '${nota.id}#${encabezado.offset}';
+        void abrirla() => _irANota(nota, encabezado?.offset);
+        MarcoIncrustada marco(String aviso) => MarcoIncrustada(
+          titulo: nota.titulo,
+          seccion: seccion,
+          alAbrir: abrirla,
+          aviso: aviso,
+        );
+        if (seccion != null && encabezado == null) {
+          return marco(
+            t('No hay ninguna sección «{seccion}» en esta nota.', {
+              'seccion': seccion,
+            }),
+          );
+        }
+        // Una nota no se incluye dentro de sí misma: solo otra sección suya.
+        final repetida = encabezado == null
+            ? previa.any((c) => c == nota.id || c.startsWith('${nota.id}#'))
+            : previa.contains(clave) ||
+                  previa.contains(nota.id) && cadena.isNotEmpty;
+        if (repetida) return marco(t('Ya se muestra más arriba.'));
+        if (previa.length >= _profundidadIncrustadas) {
+          return marco(
+            t('Hay demasiadas notas incrustadas una dentro de otra.'),
+          );
+        }
+        final texto = seccion == null
+            ? nota.contenido
+            : DestinoEnlace.textoSeccion(nota, seccion)!;
+        if (texto.trim().isEmpty) return marco(t('La nota está vacía.'));
+        return MarcoIncrustada(
+          titulo: nota.titulo,
+          seccion: seccion,
+          alAbrir: abrirla,
+          contenido: LayoutBuilder(
+            builder: (context, limites) => _cuerpoLectura(
+              context,
+              texto,
+              origen: nota,
+              ancho: limites.maxWidth,
+              cadena: {...previa, clave},
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Una casilla de otra nota: se ve, pero se marca en la suya.
+  Widget _casillaAjena(BuildContext context, bool marcada) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    widthFactor: 1,
+    heightFactor: 1,
+    child: Transform.translate(
+      offset: const Offset(0, 3),
+      child: Icon(
+        marcada ? Icons.check_box : Icons.check_box_outline_blank,
+        size: 20,
+        color: TemaAplicacion.tenue(context),
+      ),
+    ),
+  );
+
+  /// Abre [nota] y, si se da, la lleva al encabezado de [offset].
+  void _irANota(Nota nota, int? offset) {
+    if (nota.id != widget.nota.id) widget.controller.seleccionarNota(nota.id);
+    if (offset != null) _llevarA(offset);
+  }
+
+  /// Tras cambiar de nota y recuperar su sitio, lleva a [offset].
+  void _llevarA(int offset) {
+    void despues(VoidCallback accion) => WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) accion();
+      })
+      ..ensureVisualUpdate();
+    despues(() => despues(() => irAEncabezado(offset, enfocar: false)));
   }
 
   MarkdownStyleSheet _hojaLectura(ThemeData theme, double ancho) {
@@ -2639,7 +2791,9 @@ class EstadoEditorNota extends State<EditorNota> {
     _historial.separarGrupo();
   }
 
-  Future<void> _abrirEnlace(String? href) async {
+  /// [origen] es la nota en la que está el enlace: la abierta o una
+  /// incrustada en ella.
+  Future<void> _abrirEnlace(String? href, {Nota? origen}) async {
     if (href == null) return;
     if (href.startsWith('adjunto:')) {
       final adjunto = widget.controller.adjuntoPorId(href.substring(8));
@@ -2651,11 +2805,15 @@ class EstadoEditorNota extends State<EditorNota> {
       return;
     }
     if (href.startsWith('notekat:')) {
-      widget.controller.abrirEnlaceInterno(
+      final offset = widget.controller.abrirEnlaceInterno(
         Uri.decodeComponent(href.substring(8)),
+        origen: origen ?? _viva,
       );
+      if (offset != null) _llevarA(offset);
       return;
     }
+    // Las notas al pie las mueve la propia lectura.
+    if (NotasAlPie.esEnlace(href)) return;
     final uri = Uri.tryParse(href);
     if (uri == null || !{'https', 'http', 'mailto'}.contains(uri.scheme)) {
       _mensaje(

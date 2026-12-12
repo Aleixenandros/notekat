@@ -1044,4 +1044,24 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Color del espacio">Cor do espaço</texto>
   <texto clave="Líneas del árbol">Linhas da árvore</texto>
   <texto clave="Une cada carpeta con lo que contiene, con su color si lo tiene.">Liga cada pasta ao que contém, com a sua cor se tiver uma.</texto>
+  <texto clave="{titulo} (cambio externo)">{titulo} (alteração externa)</texto>
+  <texto clave="«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.">«{titulo}» foi alterada aqui e noutra aplicação ao mesmo tempo: tem as duas versões.</texto>
+  <texto clave="{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.">{cantidad} notas foram alteradas aqui e noutra aplicação ao mesmo tempo: tem as duas versões de cada uma.</texto>
+  <texto clave="El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.">O ficheiro de «{titulo}» foi eliminado fora do Notekat: a nota está no lixo.</texto>
+  <texto clave="Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.">Os ficheiros de {cantidad} notas foram eliminados fora do Notekat: estão no lixo.</texto>
+  <texto clave="Ver papelera">Ver lixo</texto>
+  <texto clave="MENCIONES SIN ENLAZAR">MENÇÕES SEM LIGAÇÃO</texto>
+  <texto clave="Ninguna otra nota nombra a esta sin enlazarla.">Nenhuma outra nota menciona esta sem a ligar.</texto>
+  <texto clave="Enlazar">Ligar</texto>
+  <texto clave="Y {cantidad} más en esta nota.">E mais {cantidad} nesta nota.</texto>
+  <texto clave="«{titulo}» no existe todavía.">«{titulo}» ainda não existe.</texto>
+  <texto clave="No hay ninguna sección «{seccion}» en esta nota.">Não há nenhuma secção «{seccion}» nesta nota.</texto>
+  <texto clave="Ya se muestra más arriba.">Já aparece mais acima.</texto>
+  <texto clave="Hay demasiadas notas incrustadas una dentro de otra.">Demasiadas notas incorporadas umas dentro das outras.</texto>
+  <texto clave="La nota está vacía.">A nota está vazia.</texto>
+  <texto clave="Abrir {titulo}">Abrir {titulo}</texto>
+  <texto clave="Imagen de cada espacio">Imagem de cada espaço</texto>
+  <texto clave="Las notas de un espacio con imagen propia se exportan con la suya; las demás, con la general.">As notas de um espaço com imagem própria são exportadas com essa; as restantes, com a geral.</texto>
+  <texto clave="Usa la imagen general">Usa a imagem geral</texto>
+  <texto clave="Sin imagen">Sem imagem</texto>
 </idioma>
