@@ -124,6 +124,33 @@ jobs:
           if (-not $descargaVerificada) { throw 'No se pudo descargar NSIS con el hash verificado' }
           Expand-Archive $archivoNsis $env:RUNNER_TEMP
           (Join-Path $env:RUNNER_TEMP 'nsis-3.13') >> $env:GITHUB_PATH
+      # La imagen de Windows no trae unzip en su Git Bash y flutter-action lo
+      # necesita al descargar una versión que no está en la caché. Se suple
+      # con el 7-Zip que sí trae, para los argumentos que usa la acción.
+      - name: Ofrecer unzip a flutter-action
+        if: matrix.plataforma == 'windows'
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null; then exit 0; fi
+          command -v 7z >/dev/null
+          carpeta="$RUNNER_TEMP/notekat-unzip"
+          mkdir -p "$carpeta"
+          cat > "$carpeta/unzip" <<'GUION'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          destino=.
+          archivo=
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) destino="$2"; shift 2 ;;
+              -*) shift ;;
+              *) archivo="$1"; shift ;;
+            esac
+          done
+          7z x -y -bso0 -bsp0 "$archivo" "-o$destino"
+          GUION
+          chmod +x "$carpeta/unzip"
+          echo "$carpeta" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
