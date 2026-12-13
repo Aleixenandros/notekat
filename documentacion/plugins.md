@@ -88,13 +88,34 @@ El formato se elige en cada exportación. En **Opciones → Exportación** se co
 ## Formatos
 
 - **Markdown:** contenido original en UTF-8. Una selección múltiple genera un ZIP con identificadores en los nombres para evitar colisiones.
-- **HTML:** documento independiente con estilos, títulos, listas, tablas, código y enlaces seguros. Se escapan los fragmentos HTML del contenido y se aplica una política de contenido sin scripts.
-- **PDF:** documento paginado, fuentes incluidas, con marcadores en los títulos, negrita, cursiva, código, resaltado, tachado, enlaces que se pueden pulsar (los `[[ ]]` llevan a la nota dentro del mismo PDF), listas anidadas, casillas, citas, tablas e imágenes PNG y JPEG incrustadas. Inter no tiene variantes de negrita ni cursiva para el PDF, así que se dibujan a partir de la normal; el texto se puede buscar y copiar. Los adjuntos que no se imprimen aparecen por su nombre y salen con el PDF en un ZIP.
+- **HTML:** documento independiente con estilos, títulos, listas, tablas, código y enlaces seguros. Se escapan los fragmentos HTML del contenido y se aplica una política de contenido sin scripts. Puede llevar dentro el contenido de las [notas incrustadas](#notas-incrustadas-incluir-contenido).
+- **PDF:** documento paginado, fuentes incluidas, con marcadores en los títulos, negrita, cursiva, código, resaltado, tachado, enlaces que se pueden pulsar (los `[[ ]]` llevan a la nota dentro del mismo PDF), listas anidadas, casillas, citas, tablas e imágenes PNG y JPEG incrustadas. Inter no tiene variantes de negrita ni cursiva para el PDF, así que se dibujan a partir de la normal; el texto se puede buscar y copiar. Los adjuntos que no se imprimen aparecen por su nombre y salen con el PDF en un ZIP. Puede llevar dentro el contenido de las [notas incrustadas](#notas-incrustadas-incluir-contenido).
 - **ODS:** libro OpenDocument con una hoja `Notas`. Cada nota ocupa una fila con título, carpeta, contenido Markdown, etiquetas y fecha de modificación. Las celdas son texto, no fórmulas.
 
 El selector nativo permite elegir el destino. En web inicia la descarga. Los archivos exportados son copias: exportar no mueve ni elimina las notas.
 
 Si las notas contienen adjuntos, cualquiera de los formatos se entrega en un ZIP con el documento y los archivos originales referenciados. Markdown y HTML usan rutas relativas; el HTML muestra las imágenes locales. Extrae el ZIP completo para conservar esos enlaces. Consulta [los detalles y límites de los adjuntos](editor.md#adjuntos).
+
+### Notas incrustadas: «Incluir contenido»
+
+Una [nota incrustada](editor.md#notas-incrustadas) (`![[Nota]]` o `![[Nota#Sección]]`) se exporta como un enlace: en el archivo solo entra lo que has elegido. Si al exportar a **HTML** o **PDF** alguna de las notas incrusta otras, antes de guardar aparece un cuadro con la casilla **Incluir contenido**, sin marcar, y lo que entraría en el archivo si la marcas:
+
+- **Notas que se incluirían**, y de cuáles solo una sección.
+- **Adjuntos que arrastran**: los de esas notas que no viajaban ya con las elegidas. Si con ellos el archivo pasa a ser un ZIP, lo dice.
+- **Avisos**: las incrustaciones que no se pueden incluir porque no existe la nota o la sección, y las que quedan como enlace de retorno.
+
+**Exportar** sin marcar la casilla hace lo de siempre: cada incrustada, un enlace. Marcándola, el documento lleva dentro ese contenido, y nada más que lo que el cuadro enseña. **Cancelar** o Escape no exportan nada. La casilla se decide en cada exportación y no se recuerda. Con el teclado: Intro exporta, y Tabulador lleva a la casilla, que se marca con Espacio.
+
+Con el contenido incluido:
+
+- Cada incrustada sale en su sitio, en un recuadro con su título («Nota» o «Nota › Sección»). `![[Nota#Sección]]` trae solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel.
+- Los encabezados llevan ancla: un enlace `[[Nota#Sección]]` salta a esa sección dentro del archivo si está en él, sea en una nota elegida o en un recuadro. Si la sección no está, el enlace queda como texto.
+- Las notas al pie de cada incrustada van dentro de su recuadro, con su propia numeración y, en HTML, sus saltos de ida y vuelta: dos notas que usan `[^1]` no se mezclan. Una sección se lleva las notas al pie que llama, aunque estén definidas al final de su nota.
+- Una nota no se repite dentro de sí misma. Si A incrusta B y B incrusta A, la segunda A queda como un enlace que vuelve a donde A ya está en el documento.
+- Lo que no se puede incluir queda como su enlace, seguido del motivo, y la exportación sigue.
+- Valen las reglas de la lectura: solo notas del mismo espacio y fuera de la papelera, y hasta cuatro notas una dentro de otra, contando la que se exporta. Un documento lleva dentro, como mucho, 200 incrustadas.
+
+Markdown y ODS no ofrecen la casilla y conservan `![[Nota]]` tal como está escrito. Compartir una nota como archivo tampoco la ofrece: cada incrustada sale como enlace.
 
 ## Añadir otro plugin
 

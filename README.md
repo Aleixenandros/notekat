@@ -48,7 +48,7 @@ Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android
 
 ## Ejecutar
 
-Requiere **Flutter 3.50.0 / Dart 3.14**. El CI utiliza la misma versión.
+Requiere **Flutter 3.50 / Dart 3.14** (como mínimo, Flutter 3.50.0). El CI utiliza Flutter 3.50.3 con Dart 3.14.3.
 
 Para compilar en Linux, instala las bibliotecas de desarrollo GTK 3, libmpv y libsecret (`libmpv-dev` y `libsecret-1-dev` en Debian/Ubuntu, `mpv-devel` y `libsecret-devel` en Fedora). La reproducción utiliza libmpv del sistema.
 
@@ -70,7 +70,7 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Código:** en la lectura, un doble clic o doble toque sobre un texto marcado como código lo copia; los bloques tienen además un botón de copiar.
 - **Historial:** hasta diez versiones anteriores de cada nota, con los cambios marcados por líneas y restauración reversible. [Cómo funciona](documentacion/editor.md#historial-de-versiones).
 - **Adjuntos:** imágenes con vista previa, reproductor de audio/vídeo y documentos que se abren o descargan desde el botón de clip. Copias locales, sincronización y exportación en ZIP con los originales; hasta 100 MB por archivo. [Uso y límites](documentacion/editor.md#adjuntos).
-- **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces entrantes con la frase de cada mención y mapa interactivo, completo o alrededor de una nota. Al renombrar una nota se actualizan sus enlaces internos. **Copiar enlace interno**, en el menú de cada nota, deja su `[[Título]]` listo para pegarlo en otra.
+- **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces a una sección (`[[Título#Sección]]`) y notas incrustadas (`![[Título]]`); enlaces entrantes con la frase de cada mención, menciones sin enlazar y mapa interactivo, completo o alrededor de una nota. Al renombrar una nota, en Notekat o cambiando su `title:` con otro editor, se actualizan sus enlaces internos. [Cómo funcionan](documentacion/editor.md#conexiones-y-mapa). **Copiar enlace interno**, en el menú de cada nota, deja su `[[Título]]` listo para pegarlo en otra.
 - **Compartir:** el botón de compartir de cada nota abre la hoja del sistema con su texto o con un archivo Markdown, HTML, PDF u ODS. En Linux copia el texto o lo lleva a un mensaje de correo. [Qué ofrece en cada plataforma](documentacion/editor.md#compartir-una-nota).
 - **Tareas:** tareas y subtareas anidadas, edición, eliminación con confirmación y filtros. Completar una tarea completa sus subtareas; los padres reflejan el estado de sus hijas.
 - **Idiomas:** español, inglés, francés, alemán y portugués. Selector en **Opciones → Idiomas** y editor XML con validación, importación y exportación. El contenido de las notas conserva su idioma original.
@@ -94,9 +94,11 @@ Consulta [los atajos y herramientas del editor](documentacion/editor.md). Las no
 
 ## Persistencia
 
-En Android, iOS y escritorio, cada nota es un `.md` con cabecera YAML dentro del directorio de soporte de la aplicación. La ruta se muestra en **Opciones → Almacenamiento → Ubicación de la bóveda**; en Linux y en Windows instalado se puede cambiar ahí. La bóveda se copia a la carpeta elegida y la anterior no se borra; si la carpeta ya contiene una bóveda, se abre o se sustituye, apartando sus archivos en una subcarpeta. Si la carpeta no está disponible al abrir (un disco sin conectar), Notekat avisa en lugar de crear otra bóveda. Si un archivo de nota o de adjunto está dañado, la bóveda se abre igualmente con el resto, avisa de cuántos archivos no se han podido leer y no toca los dañados. El portable guarda la suya junto al EXE, y en macOS el aislamiento de la aplicación no permite conservar el acceso a otra carpeta. Las notas se ordenan en disco como en la aplicación: `notes/<espacio>/<carpeta>/<título>.md`, con el árbol de carpetas aunque estén vacías. Renombrar o mover una nota mueve su archivo; la nota se reconoce por el identificador de su cabecera, no por el nombre. Las bóvedas anteriores se ordenan solas la primera vez que se guarda, sin reescribir el texto de las notas; después, una versión anterior de Notekat no las abre. **Opciones → Almacenamiento → Copia de seguridad** crea un ZIP con la bóveda entera, sin credenciales, y la restaura comprobándola antes. [Cómo funciona](documentacion/editor.md#copia-de-seguridad).
+En Android, iOS y escritorio, cada nota es un `.md` con cabecera YAML dentro del directorio de soporte de la aplicación. La ruta se muestra en **Opciones → Almacenamiento → Ubicación de la bóveda**; en Linux y en Windows instalado se puede cambiar ahí. La bóveda se copia a la carpeta elegida y la anterior no se borra; si la carpeta ya contiene una bóveda, se abre o se sustituye, apartando sus archivos en una subcarpeta. Si la carpeta no está disponible al abrir (un disco sin conectar), Notekat avisa en lugar de crear otra bóveda. Si un archivo de nota o de adjunto está dañado, la bóveda se abre igualmente con el resto, avisa de cuántos archivos no se han podido leer y no toca los dañados. El portable guarda la suya junto al EXE, y en macOS el aislamiento de la aplicación no permite conservar el acceso a otra carpeta. Las notas se ordenan en disco como en la aplicación: `notes/<espacio>/<carpeta>/<título>.md`, con el árbol de carpetas aunque estén vacías. Renombrar o mover una nota mueve su archivo; la nota se reconoce por el identificador de su cabecera, no por el nombre. Las bóvedas anteriores se ordenan solas la primera vez que se guarda, sin reescribir el texto de las notas; después, una versión anterior de Notekat no las abre. **Opciones → Almacenamiento → Copia de seguridad** crea un ZIP con la bóveda entera, sin credenciales, y antes de restaurarla enseña qué notas son nuevas, cuáles se sustituirán, cuáles cambiarán de título y cuáles quedan igual. [Cómo funciona](documentacion/editor.md#copia-de-seguridad).
 
-En web se utiliza **IndexedDB**. Si la misma bóveda se abre en dos pestañas del navegador, solo una edita; la otra queda en solo lectura y puede **Tomar el control**: lee la bóveda vigente, conserva como copia lo que no había podido guardar y la primera deja de escribir. Así una pestaña no borra lo que guardó la otra. Cada nota se guarda por separado: escribir solo vuelve a grabar la nota que cambia, por grande que sea la bóveda. Los datos pertenecen al navegador y al origen de la aplicación; borrar los datos del sitio también elimina la bóveda. Usa exportación o sincronización para conservar otra copia. No hay cuentas ni servicio central de almacenamiento.
+Los archivos se pueden editar con otra aplicación mientras Notekat está abierto: vigila sus carpetas, repasa el contenido al volver a la ventana y no escribe encima de un archivo que ha cambiado sin que lo haya leído. Si una nota cambia a la vez aquí y fuera se conservan las dos versiones, y lo que queda pendiente (copias por comparar, archivos borrados fuera, adjuntos cuyo archivo falta, archivos ilegibles) se reúne en **Cambios por revisar**, en la cabecera. [Qué se puede cambiar desde fuera](documentacion/editor.md#editar-las-notas-con-otra-aplicación).
+
+En web se utiliza **IndexedDB**. Si la misma bóveda se abre en dos pestañas del navegador, solo una edita; la otra queda en solo lectura y puede **Tomar el control**: lee la bóveda vigente, conserva como copia lo que no había podido guardar y la primera deja de escribir. Así una pestaña no borra lo que guardó la otra. Cada nota se guarda por separado: escribir solo vuelve a grabar la nota que cambia, por grande que sea la bóveda. Aquí no hay archivos que editar con otra aplicación ni vigilancia de cambios externos. Un registro dañado (una nota con campos no válidos, un adjunto que no cuadra con su ficha) se aparta sin impedir que se abra el resto y no se sobrescribe. Los datos pertenecen al navegador y al origen de la aplicación; borrar los datos del sitio también elimina la bóveda. Usa exportación o sincronización para conservar otra copia. No hay cuentas ni servicio central de almacenamiento.
 
 Las traducciones originales están en `recursos/idiomas/*.xml`. Las modificaciones hechas desde Opciones se guardan como preferencias locales y se pueden exportar como XML. No se modifica el catálogo instalado dentro del ejecutable. Al actualizar la aplicación se añaden las nuevas claves conservando las traducciones personales.
 
@@ -136,7 +138,7 @@ Las etiquetas `v*` repiten las verificaciones y publican automáticamente una Gi
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.9.3-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.9.4-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 
@@ -157,9 +159,15 @@ herramientas/        # Validación y empaquetado del CI
 
 Nuestros archivos y conceptos están en castellano. Los nombres exigidos por Flutter, Dart, GitHub Actions y las plataformas conservan su forma estándar. La carpeta local `memoria/` está expresamente excluida de Git.
 
-## Alcance de esta primera versión
+## Alcance y límites conocidos
 
-No incluye compatibilidad completa con una bóveda de Obsidian: no abre carpetas de Markdown ajenas ni ofrece observación de cambios externos en caliente, edición colaborativa, enlaces a bloques ni transclusiones. Markdown admite imágenes locales y por URL en lectura; el PDF incrusta las imágenes adjuntas, pero no descarga las que están en una URL. Las actualizaciones se consultan y descargan manualmente.
+Notekat no es compatible del todo con una bóveda de Obsidian. Las carpetas de Markdown ajenas no se abren tal cual: se [importan](documentacion/editor.md#importar-una-carpeta). No hay edición colaborativa ni enlaces a bloques.
+
+- **Edición con otra aplicación:** solo donde las notas son archivos (escritorio y móvil). Notekat decide el nombre y la carpeta de cada archivo; desde fuera se cambian el texto y el `title:` de la cabecera. Los archivos borrados fuera que se avisan en **Cambios por revisar** dejan de avisarse al cerrar la aplicación, aunque sus notas siguen en la papelera.
+- **Navegador:** la bóveda vive en IndexedDB, en una sola pestaña con permiso de escritura, y se pierde al borrar los datos del sitio.
+- **Notas incrustadas:** se ven en la lectura. Al exportar quedan como enlace, salvo que se pida incluir su contenido en HTML o PDF.
+- **Imágenes:** Markdown admite imágenes locales y por URL en lectura; el PDF incrusta las adjuntas, pero no descarga las que están en una URL.
+- **Actualizaciones:** se consultan y descargan manualmente.
 
 ## Privacidad
 

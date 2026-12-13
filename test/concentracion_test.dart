@@ -165,6 +165,12 @@ void main() {
       await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('salir-concentracion')));
       await probador.pumpAndSettle();
+      // Vuelve la cabecera; la navegación inferior espera a que se guarde el
+      // teclado, porque se sigue escribiendo.
+      expect(find.byTooltip('Abrir bóveda'), findsOneWidget);
+      expect(find.byTooltip('Módulos'), findsNothing);
+      probador.view.resetViewInsets();
+      await probador.pumpAndSettle();
       expect(find.byTooltip('Módulos'), findsOneWidget);
       expect(c.notaSeleccionada!.contenido, 'Nota desde el teléfono');
       expect(probador.takeException(), isNull);

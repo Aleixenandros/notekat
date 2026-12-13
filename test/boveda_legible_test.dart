@@ -50,6 +50,92 @@ void main() {
     expect(RutasNotas.segmento('x' * 300).length, 100);
   });
 
+  // AUD-36: los nombres caben también medidos en bytes.
+  test('El nombre se recorta por bytes sin partir un carácter', () {
+    int bytes(String texto) => utf8.encode(texto).length;
+    // Con «.md», « (99)» y el «.tmp» con que se escribe, menos de 255.
+    for (final titulo in [
+      '界' * 90,
+      'ñ' * 100,
+      '😀' * 60,
+      '👨‍👩‍👧‍👦' * 30,
+      'é' * 100,
+    ]) {
+      final nombre = RutasNotas.segmento(titulo);
+      expect(bytes('$nombre (99).md.tmp'), lessThanOrEqualTo(255));
+      expect(nombre.length, lessThanOrEqualTo(100));
+      // Lo que queda es un prefijo de caracteres enteros.
+      expect(titulo.startsWith(nombre), isTrue);
+      expect(nombre.runes.last, isNot(0x200D));
+      expect(utf8.decode(utf8.encode(nombre)), nombre);
+    }
+    expect(RutasNotas.segmento('界' * 90).runes.length, 80);
+    // Una familia son siete signos unidos: o entra entera o no entra.
+    expect(RutasNotas.segmento('👨‍👩‍👧‍👦' * 30).runes.length % 7, 0);
+    // El acento no se separa de su letra.
+    expect(RutasNotas.segmento('é' * 100).runes.length.isEven, isTrue);
+    // Lo que ya cabía no cambia.
+    expect(RutasNotas.segmento('x' * 300).length, 100);
+    expect(RutasNotas.segmento('ñ' * 100), 'ñ' * 100);
+  });
+
+  test('Títulos largos en alfabetos de varios bytes se guardan y se '
+      'reabren, también con el mismo prefijo', () async {
+    final largo = '界' * 90;
+    final notas = [
+      _nota('a1', largo, contenido: 'Uno'),
+      _nota('b2', '${'界' * 89}本', contenido: 'Dos', dia: 2),
+      _nota('c3', '👨‍👩‍👧‍👦' * 30, contenido: 'Tres', dia: 3),
+      _nota(
+        'd4',
+        'Dentro',
+        contenido: 'Cuatro',
+        carpeta: '${'文件夹' * 40}/${'子' * 95}',
+        dia: 4,
+      ),
+    ];
+    await RepositorioBovedaNativo(carpeta)
+        .guardar(Boveda(notas: notas, carpetas: ['${'文件夹' * 40}/${'子' * 95}']));
+
+    final boveda = await recargar();
+    expect(boveda.archivosIgnorados, isEmpty);
+    expect(
+      {for (final nota in boveda.notas) nota.id: nota.titulo},
+      {for (final nota in notas) nota.id: nota.titulo},
+    );
+    expect(
+      {for (final nota in boveda.notas) nota.id: nota.contenido},
+      {'a1': 'Uno', 'b2': 'Dos', 'c3': 'Tres', 'd4': 'Cuatro'},
+    );
+    final rutas = archivosNotas(carpeta.path);
+    expect(rutas, hasLength(4));
+    for (final ruta in rutas) {
+      for (final parte in ruta.split('/')) {
+        expect(utf8.encode('$parte.tmp').length, lessThanOrEqualTo(255));
+      }
+    }
+    // Las dos que comparten prefijo no se pisan.
+    expect(rutas.where((ruta) => ruta.endsWith(' (2).md')), hasLength(1));
+
+    // Reabrir, cambiar una y volver a guardar no mueve las demás.
+    final repositorio = RepositorioBovedaNativo(carpeta);
+    final abierta = (await repositorio.cargar())!;
+    await repositorio.guardar(
+      Boveda(
+        notas: [
+          for (final nota in abierta.notas)
+            nota.id == 'b2' ? nota.copiar(contenido: 'Dos y medio') : nota,
+        ],
+        carpetas: abierta.carpetas,
+      ),
+    );
+    expect(archivosNotas(carpeta.path), rutas);
+    expect(
+      (await recargar()).notas.firstWhere((nota) => nota.id == 'b2').contenido,
+      'Dos y medio',
+    );
+  });
+
   test('Una bóveda con notes/<id>.md se ordena sin perder nada', () async {
     // Como la dejaba Notekat 0.9.
     final notas = [

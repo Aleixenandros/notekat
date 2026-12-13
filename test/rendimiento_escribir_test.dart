@@ -225,6 +225,54 @@ void main() {
     );
   }
 
+  // AUD-40: el repaso completo, al volver a la ventana, lee todos los
+  // archivos para ver los cambios que conservan tamaño y fecha.
+  test('Escritorio: repasar todos los archivos', skip: !_medir, () async {
+    for (final cantidad in [..._tamanos, ..._tamanos]) {
+      final carpeta = await Directory.systemTemp.createTemp('aud40');
+      await RepositorioBovedaNativo(carpeta).guardar(_boveda(cantidad));
+      final repositorio = RepositorioBovedaNativo(carpeta);
+      await repositorio.cargar();
+      final tiempos = <int>[];
+      final reloj = Stopwatch();
+      for (var i = 0; i < 10; i++) {
+        reloj
+          ..reset()
+          ..start();
+        final cambios = await repositorio.leerCambiosExternos(completo: true);
+        reloj.stop();
+        expect(cambios.vacios, isTrue);
+        tiempos.add(reloj.elapsedMicroseconds);
+      }
+      // Con un archivo cambiado sin tocar su tamaño ni su fecha.
+      final archivo = File('${carpeta.path}/notes/Principal/Nota 0.md');
+      final fecha = await archivo.lastModified();
+      final texto = await archivo.readAsString();
+      await archivo.writeAsString(texto.replaceFirst('Línea 0', 'Linea_0'));
+      await archivo.setLastModified(fecha);
+      reloj
+        ..reset()
+        ..start();
+      final cambios = await repositorio.leerCambiosExternos(completo: true);
+      reloj.stop();
+      expect(cambios.modificadas.single.id, 'nota-0');
+      final bytes = carpeta
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.md'))
+          .fold(0, (suma, f) => suma + f.lengthSync());
+      // ignore: avoid_print
+      print(
+        'AUD-40 repaso completo de $cantidad notas '
+        '(${(bytes / 1024 / 1024).toStringAsFixed(1)} MiB): ${_ms(tiempos)} '
+        'sin cambios; ${(reloj.elapsedMicroseconds / 1000).toStringAsFixed(2)} '
+        'ms con una nota cambiada.',
+      );
+      await repositorio.cerrar();
+      await carpeta.delete(recursive: true);
+    }
+  });
+
   // Marcar una casilla en la lectura de una nota larga.
   test('Casillas: marcar en notas largas', skip: !_medir, () {
     for (final cantidad in [100, 1000, 100, 1000]) {

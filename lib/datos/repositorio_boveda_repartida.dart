@@ -51,6 +51,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda, BovedaEnDisco {
     final adjuntos = {for (final a in base.adjuntos) a.id: a};
     final historial = {...base.historial};
     final ignorados = [...base.archivosIgnorados];
+    final ausentes = {for (final a in base.adjuntosAusentes) a.id: a};
     for (final MapEntry(key: id, value: repositorio) in externos.entries) {
       if (!ids.contains(id)) continue;
       final Boveda? propia;
@@ -65,6 +66,9 @@ class RepositorioBovedaRepartida implements RepositorioBoveda, BovedaEnDisco {
       }
       _activos.add(id);
       ignorados.addAll(propia?.archivosIgnorados ?? const []);
+      for (final ausente in propia?.adjuntosAusentes ?? const []) {
+        ausentes[ausente.id] = ausente;
+      }
       for (final nota in propia?.notas ?? const <Nota>[]) {
         // Un cierre a medias puede dejarla en dos sitios.
         final otra = notas[nota.id];
@@ -80,6 +84,8 @@ class RepositorioBovedaRepartida implements RepositorioBoveda, BovedaEnDisco {
         adjuntos[adjunto.id] = adjunto;
       }
     }
+    // Lo que falta en una carpeta puede estar entero en otra.
+    ausentes.removeWhere((id, _) => adjuntos.containsKey(id));
     return Boveda(
       notas: [
         for (final nota in notas.values)
@@ -103,6 +109,7 @@ class RepositorioBovedaRepartida implements RepositorioBoveda, BovedaEnDisco {
       historial: historial,
       espaciosNoDisponibles: noDisponibles,
       archivosIgnorados: ignorados,
+      adjuntosAusentes: ausentes.values.toList(),
     );
   }
 
@@ -242,19 +249,30 @@ class RepositorioBovedaRepartida implements RepositorioBoveda, BovedaEnDisco {
   }
 
   @override
+  bool get hayCambiosSinLeer =>
+      _enUso.any((repositorio) => repositorio.hayCambiosSinLeer);
+
+  @override
   Future<CambiosExternos> leerCambiosExternos({bool completo = false}) async {
     final modificadas = <Nota>[];
     final desaparecidas = <String>{};
+    final enConflicto = <String>{};
+    final sinArchivo = <String>{};
     for (final repositorio in _enUso) {
       final cambios = await repositorio.leerCambiosExternos(completo: completo);
       modificadas.addAll(cambios.modificadas);
       desaparecidas.addAll(cambios.desaparecidas);
+      enConflicto.addAll(cambios.enConflicto);
+      sinArchivo.addAll(cambios.sinArchivo);
     }
     // Una nota que pasa de una carpeta a otra no ha desaparecido.
     desaparecidas.removeAll(modificadas.map((nota) => nota.id));
+    sinArchivo.removeAll(modificadas.map((nota) => nota.id));
     return CambiosExternos(
       modificadas: modificadas,
       desaparecidas: desaparecidas,
+      enConflicto: enConflicto,
+      sinArchivo: sinArchivo,
     );
   }
 }

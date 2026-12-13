@@ -101,6 +101,14 @@ Los espacios siguen las mismas reglas que las carpetas. Cuando existe más de un
 
  El renombrado y la eliminación de carpetas previamente sincronizadas también se propagan; al eliminar una carpeta, sus notas pasan a la raíz. Si una nota concurrente o en conflicto todavía utiliza una carpeta, esta se conserva. En la primera conexión se reúnen las carpetas existentes en ambos lados. No se sincronizan los eventos del calendario (tienen su propia sincronización), las preferencias, los plugins importados, catálogos personalizados ni credenciales. El transporte cifra en tránsito únicamente cuando se usa HTTPS; no hay cifrado de extremo a extremo del documento remoto.
 
+### Notas con el mismo título
+
+Los enlaces van por título, así que en cada espacio los títulos son únicos. Si dos dispositivos crean por separado una nota con el mismo título, al sincronizar se conservan las dos: mantiene el título la más antigua y la otra recibe el primer sufijo libre («Plan (2)»), sincronice antes quien sincronice. Los enlaces de cada dispositivo siguen llevando a su nota: donde hace falta, `[[Plan]]`, `[[Plan#Hoy|hoy]]` e `![[Plan]]` pasan a nombrar «Plan (2)» con la misma sección y el mismo alias. El código literal no se toca y el texto anterior queda en el historial de la nota. Lo mismo ocurre si un dispositivo cambia el título de una nota que otro acaba de enlazar con el título de antes. Un enlace a una nota que otro dispositivo ha eliminado o llevado a otro espacio sigue al título, como en un solo dispositivo.
+
+Hay un caso que no se puede decidir: una nota que ya estaba en los dos dispositivos enlaza un título que cada uno ha dado después a una nota distinta. Entonces el texto no se toca, el enlace queda en la más antigua y la otra lectura se guarda como copia en conflicto: cuenta en el aviso de la sincronización y se resuelve en **Revisar conflictos** como cualquier otra («Local» es la nota tal como queda y «Remota», la que enlaza la otra). Si el título nuevo de una nota no cabe en un enlace (lleva `|` o corchetes), el enlace se deja como estaba y la sincronización lo cuenta entre los conflictos.
+
+Para leer los enlaces que llegan de otro dispositivo sin descargar las notas que no han cambiado en la copia, cada dispositivo recuerda el título que tenía cada nota en la última sincronización. La primera sincronización tras actualizar desde una versión anterior aún no los tiene: si en este dispositivo se ha cambiado el título de una nota, los enlaces que otro haya escrito entretanto con el título de antes no la siguen.
+
 ### Tareas, proyectos e hitos
 
 Se comparten siempre, con o sin el plugin **Tareas avanzadas**. Se mezclan campo a campo: completar una tarea en un dispositivo y cambiar su fecha en otro conserva ambas cosas. Si los dos cambian el mismo campo prevalece el cambio más reciente, según el reloj de cada dispositivo; si es el título o la descripción de una tarea, se conserva además la otra versión como una tarea aparte.

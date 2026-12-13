@@ -15,12 +15,14 @@ const _anchoEstrecho = 700.0;
 
 /// Recorre las parejas pendientes: con una sola abre el comparador; con
 /// varias, la lista para elegir. Cancelar deja las dos notas como estaban.
+/// Con [externas] son las de los cambios hechos con otra aplicación.
 Future<void> revisarConflictos(
   BuildContext context,
-  ControladorBoveda controlador,
-) async {
+  ControladorBoveda controlador, {
+  bool externas = false,
+}) async {
   while (context.mounted) {
-    final parejas = conflictosPendientes(controlador);
+    final parejas = conflictosPendientes(controlador, externas: externas);
     if (parejas.isEmpty) return;
     final pareja = parejas.length == 1
         ? parejas.single
@@ -210,8 +212,14 @@ class ListaConflictos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estrecho = MediaQuery.sizeOf(context).width < _anchoEstrecho;
+    // La lista es de un solo origen: sincronización u otra aplicación.
+    final externas = parejas.isNotEmpty && parejas.first.externa;
     return _Marco(
-      titulo: t('Conflictos de sincronización'),
+      titulo: t(
+        externas
+            ? 'Cambios hechos con otra aplicación'
+            : 'Conflictos de sincronización',
+      ),
       ancho: 560,
       cuerpo: Column(
         mainAxisSize: MainAxisSize.min,
@@ -219,7 +227,9 @@ class ListaConflictos extends StatelessWidget {
         children: [
           Text(
             t(
-              'Cada nota tiene una copia con la versión que llegó de otro dispositivo. Elige una para compararlas.',
+              externas
+                  ? 'Cada nota tiene una copia con la versión que escribió otra aplicación. Elige una para compararlas.'
+                  : 'Cada nota tiene una copia con la versión que llegó de otro dispositivo. Elige una para compararlas.',
             ),
             style: TextStyle(
               fontSize: 13,
@@ -244,7 +254,7 @@ class ListaConflictos extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        t('Remota · {fecha}', {
+                        t(externas ? 'Externa · {fecha}' : 'Remota · {fecha}', {
                           'fecha': fechaVersion(
                             context,
                             pareja.copia.modificadaEl,
@@ -292,6 +302,11 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
   late final _local = widget.pareja.original.contenido;
   late final _remota = widget.pareja.copia.contenido;
   late final _diferencias = compararLineas(_local, _remota);
+
+  /// La otra versión llegó de otra aplicación de este equipo, no de otro
+  /// dispositivo: se nombra «externa».
+  bool get _externa => widget.pareja.externa;
+  String get _rotuloRemota => t(_externa ? 'Externa' : 'Remota');
   late final _combinacion = TextEditingController(text: _conMarcas());
   var _vista = _Vista.cambios;
 
@@ -299,7 +314,7 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
     _local,
     _remota,
     etiquetaLocal: t('Local'),
-    etiquetaRemota: t('Remota'),
+    etiquetaRemota: _rotuloRemota,
   );
 
   late bool _quedanMarcas = tieneMarcasDeConflicto(_combinacion.text);
@@ -362,7 +377,9 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
           OutlinedButton(
             key: const Key('conflicto-remota'),
             onPressed: () => _resolver(ResolucionConflicto.remota),
-            child: Text(t('Conservar la remota')),
+            child: Text(
+              t(_externa ? 'Conservar la externa' : 'Conservar la remota'),
+            ),
           ),
           FilledButton(
             key: const Key('conflicto-local'),
@@ -382,10 +399,20 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
         'Las dos versiones tienen el mismo texto.',
       ),
       _Vista.cambios => t(
-        'De la local a la remota: − solo en la local, + solo en la remota.',
+        _externa
+            ? 'De la local a la externa: − solo en la local, + solo en la externa.'
+            : 'De la local a la remota: − solo en la local, + solo en la remota.',
       ),
-      _Vista.local => t('La versión que había en este dispositivo.'),
-      _Vista.remota => t('La versión que llegó del otro dispositivo.'),
+      _Vista.local => t(
+        _externa
+            ? 'La versión que tenías en Notekat.'
+            : 'La versión que había en este dispositivo.',
+      ),
+      _Vista.remota => t(
+        _externa
+            ? 'La versión que escribió otra aplicación.'
+            : 'La versión que llegó del otro dispositivo.',
+      ),
       _Vista.combinar => t(
         'Edita el texto final. Las dos versiones anteriores pasarán al historial de la nota.',
       ),
@@ -402,7 +429,7 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
         const SizedBox(height: 4),
         Text(
           '${t('Local · {fecha}', {'fecha': fechaVersion(context, pareja.original.modificadaEl)})}'
-          '   ${t('Remota · {fecha}', {'fecha': fechaVersion(context, pareja.copia.modificadaEl)})}',
+          '   ${t(_externa ? 'Externa · {fecha}' : 'Remota · {fecha}', {'fecha': fechaVersion(context, pareja.copia.modificadaEl)})}',
           style: tenue,
         ),
         const SizedBox(height: 12),
@@ -413,7 +440,7 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
             for (final (vista, nombre) in [
               (_Vista.cambios, t('Cambios')),
               (_Vista.local, t('Local')),
-              (_Vista.remota, t('Remota')),
+              (_Vista.remota, _rotuloRemota),
               (_Vista.combinar, t('Combinar')),
             ])
               ChoiceChip(
@@ -475,7 +502,7 @@ class _EstadoDialogoConflicto extends State<DialogoConflicto> {
             TextButton(
               key: const Key('partir-remota'),
               onPressed: () => partirDe(_remota),
-              child: Text(t('Remota')),
+              child: Text(_rotuloRemota),
             ),
           ],
         ),

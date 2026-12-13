@@ -48,6 +48,94 @@ class _TransporteMemoria implements TransporteSincronizacion {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // AUD-37: la ficha de un adjunto ausente no se pierde al guardar.
+  test('Un adjunto cuyo archivo falta conserva su ficha y vuelve al '
+      'devolver el archivo, sin volver a adjuntarlo', () async {
+    final carpeta = await Directory.systemTemp.createTemp('notekat-ausente-');
+    addTearDown(() => carpeta.delete(recursive: true));
+    final adjunto = archivo('informe.txt', 'contenido del informe');
+    await RepositorioBovedaNativo(carpeta).guardar(
+      Boveda(notas: [nota('Mira ${adjunto.markdown}')], adjuntos: [adjunto]),
+    );
+    final binario = File('${carpeta.path}/attachments/${adjunto.id}');
+    final aparte = File('${carpeta.path}/aparte');
+    await binario.rename(aparte.path);
+    Future<List<dynamic>> fichas() async =>
+        (jsonDecode(await File('${carpeta.path}/workspace.json').readAsString())
+                as Map)['attachments']
+            as List? ??
+        const [];
+
+    final c = ControladorBoveda(RepositorioBovedaNativo(carpeta));
+    await c.inicializar();
+    expect(c.adjuntoPorId(adjunto.id), isNull);
+    expect(c.archivosIgnorados, hasLength(1));
+    expect(c.adjuntosAusentes.single.nombre, 'informe.txt');
+    expect(c.adjuntosAusentes.single.tamano, adjunto.bytes.length);
+    expect(c.adjuntosAusentes.single.incompleto, isFalse);
+    // Guardar cualquier otro cambio no borra la ficha.
+    c.alternarFavorita('nota');
+    await c.guardarPendientes();
+    expect((await fichas()).single['id'], adjunto.id);
+
+    // Una copia a medias se reconoce como tal y tampoco se da por buena.
+    await binario.writeAsBytes((await aparte.readAsBytes()).sublist(0, 5));
+    await c.recargar();
+    expect(c.adjuntoPorId(adjunto.id), isNull);
+    expect(c.adjuntosAusentes.single.incompleto, isTrue);
+    c.alternarFavorita('nota');
+    await c.guardarPendientes();
+    expect((await fichas()).single['id'], adjunto.id);
+    expect(await binario.length(), 5);
+
+    // Vuelve el mismo archivo: el enlace funciona otra vez.
+    await aparte.copy(binario.path);
+    await c.recargar();
+    expect(c.adjuntoPorId(adjunto.id)!.bytes, adjunto.bytes);
+    expect(c.adjuntosAusentes, isEmpty);
+    expect(c.archivosIgnorados, isEmpty);
+    expect(c.notaPorId('nota')!.contenido, contains(adjunto.enlace));
+    c.alternarFavorita('nota');
+    await c.guardarPendientes();
+    expect(await fichas(), hasLength(1));
+    c.dispose();
+  });
+
+  test('La ficha de un adjunto retirado a propósito sí deja de guardarse, '
+      'y la de uno ausente sigue', () async {
+    final carpeta = await Directory.systemTemp.createTemp('notekat-ausente-');
+    addTearDown(() => carpeta.delete(recursive: true));
+    final presente = archivo('uno.txt', 'uno');
+    final ausente = archivo('dos.txt', 'dos');
+    final notas = [nota('${presente.markdown} ${ausente.markdown}')];
+    await RepositorioBovedaNativo(carpeta)
+        .guardar(Boveda(notas: notas, adjuntos: [presente, ausente]));
+    await File('${carpeta.path}/attachments/${ausente.id}').delete();
+
+    final repositorio = RepositorioBovedaNativo(carpeta);
+    final boveda = (await repositorio.cargar())!;
+    expect(boveda.adjuntos.single.id, presente.id);
+    // Se libera el que está: se guarda la bóveda sin él.
+    await repositorio.guardar(Boveda(notas: boveda.notas));
+
+    final opciones = jsonDecode(
+      await File('${carpeta.path}/workspace.json').readAsString(),
+    ) as Map;
+    expect((opciones['attachments'] as List).map((ficha) => ficha['id']), [
+      ausente.id,
+    ]);
+    expect(
+      await File('${carpeta.path}/attachments/${presente.id}').exists(),
+      isFalse,
+    );
+    // Si llega de nuevo (al sincronizar, por ejemplo), se escribe y deja de
+    // constar como ausente.
+    await repositorio.guardar(Boveda(notas: boveda.notas, adjuntos: [ausente]));
+    final otra = (await RepositorioBovedaNativo(carpeta).cargar())!;
+    expect(otra.adjuntos.single.id, ausente.id);
+    expect(otra.adjuntosAusentes, isEmpty);
+  });
+
   test(
     'Los adjuntos son inmutables, verificables y no colisionan por nombre',
     () {

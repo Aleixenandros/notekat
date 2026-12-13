@@ -129,7 +129,12 @@ class _EstadoVistaMapa extends State<VistaMapa> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, hueco) => _mapa(context, hueco.maxHeight),
+  );
+
+  /// El mapa en un hueco de [alto] puntos.
+  Widget _mapa(BuildContext context, double alto) {
     final centroNota = _centro;
     if (centroNota?.id != _centroAnterior) {
       _centroAnterior = centroNota?.id;
@@ -145,6 +150,13 @@ class _EstadoVistaMapa extends State<VistaMapa> {
         ? 1200.0
         : math.max(700.0, math.sqrt(notas.length) * 280 + 200);
     final center = Offset(side / 2, side / 2);
+    // El nodo crece hacia abajo con la letra: con el texto del sistema
+    // ampliado siguen cabiendo las dos líneas de su rótulo.
+    final altoNodo = math.max(
+      76.0,
+      32 +
+          (MediaQuery.textScalerOf(context).scale(12) * 1.4 * 2).ceilToDouble(),
+    );
     final posiciones = <String, Offset>{...?alrededor?.posiciones};
     var contenido = Rect.fromCenter(center: center, width: 200, height: 140);
     for (var i = 0; i < notas.length; i++) {
@@ -154,9 +166,10 @@ class _EstadoVistaMapa extends State<VistaMapa> {
           posiciones[notas[i].id] ??
           center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
       posiciones[notas[i].id] = posicion;
-      // Cada nodo ocupa 144 × 76; se deja un margen alrededor.
+      // Cada nodo ocupa 144 × 76, o más alto con la letra ampliada; se deja
+      // un margen alrededor.
       contenido = contenido.expandToInclude(
-        Rect.fromLTWH(posicion.dx - 88, posicion.dy - 52, 176, 116),
+        Rect.fromLTWH(posicion.dx - 88, posicion.dy - 52, 176, altoNodo + 40),
       );
     }
     final aristas = <(Offset, Offset)>[];
@@ -183,77 +196,87 @@ class _EstadoVistaMapa extends State<VistaMapa> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LayoutBuilder(
-          builder: (context, cabecera) => Padding(
-            padding: EdgeInsets.fromLTRB(28, 32, 28, 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        centroNota == null
-                            ? t('Tus ideas, conectadas.')
-                            : t('Alrededor de «{titulo}»', {
-                                'titulo': centroNota.titulo,
-                              }),
-                        style: TemaAplicacion.tituloPagina.copyWith(
-                          color: color.onSurface,
-                        ),
+        // Con poco alto (el teclado en pantalla y la letra muy ampliada) la
+        // cabecera se desplaza en lo suyo y deja sitio al mapa.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: math.max(alto - 120, alto / 2),
+          ),
+          child: SingleChildScrollView(
+            child: LayoutBuilder(
+              builder: (context, cabecera) => Padding(
+                padding: EdgeInsets.fromLTRB(28, 32, 28, 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            centroNota == null
+                                ? t('Tus ideas, conectadas.')
+                                : t('Alrededor de «{titulo}»', {
+                                    'titulo': centroNota.titulo,
+                                  }),
+                            style: TemaAplicacion.tituloPagina.copyWith(
+                              color: color.onSurface,
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            alrededor == null
+                                ? t(
+                                    '{notas} notas · {enlaces} enlaces. Toca una nota para abrirla.',
+                                    {
+                                      'notas': notas.length,
+                                      'enlaces': aristas.length,
+                                    },
+                                  )
+                                : t(
+                                    '{entrantes} la enlazan · enlaza a {salientes}. Con el botón derecho o una pulsación larga, centra el mapa en otra nota.',
+                                    {
+                                      'entrantes': alrededor.entrantes,
+                                      'salientes': alrededor.salientes,
+                                    },
+                                  ),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: TemaAplicacion.tenue(context),
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(height: 6),
-                      Text(
-                        alrededor == null
-                            ? t(
-                                '{notas} notas · {enlaces} enlaces. Toca una nota para abrirla.',
-                                {
-                                  'notas': notas.length,
-                                  'enlaces': aristas.length,
-                                },
-                              )
-                            : t(
-                                '{entrantes} la enlazan · enlaza a {salientes}. Con el botón derecho o una pulsación larga, centra el mapa en otra nota.',
-                                {
-                                  'entrantes': alrededor.entrantes,
-                                  'salientes': alrededor.salientes,
-                                },
-                              ),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: TemaAplicacion.tenue(context),
-                        ),
+                    ),
+                    if (centroNota != null)
+                      _accion(
+                        estrecho: cabecera.maxWidth < 640,
+                        clave: const Key('mapa-completo'),
+                        icono: Icons.hub_outlined,
+                        texto: t('Ver el mapa completo'),
+                        alPulsar: () => controller.mostrarMapa(true),
+                      )
+                    else if (controller.notaSeleccionada case final elegida?
+                        when !elegida.eliminada)
+                      _accion(
+                        estrecho: cabecera.maxWidth < 640,
+                        clave: const Key('mapa-alrededor-seleccionada'),
+                        icono: Icons.filter_center_focus,
+                        texto: t('Alrededor de «{titulo}»', {
+                          'titulo': elegida.titulo,
+                        }),
+                        alPulsar: () =>
+                            controller.mostrarMapaAlrededor(elegida.id),
                       ),
-                    ],
-                  ),
+                    IconButton(
+                      key: const Key('encuadrar-mapa'),
+                      tooltip: t('Ver todo el mapa'),
+                      onPressed: notas.isEmpty ? null : _encuadrar,
+                      icon: const Icon(Icons.fit_screen_outlined, size: 20),
+                    ),
+                  ],
                 ),
-                if (centroNota != null)
-                  _accion(
-                    estrecho: cabecera.maxWidth < 640,
-                    clave: const Key('mapa-completo'),
-                    icono: Icons.hub_outlined,
-                    texto: t('Ver el mapa completo'),
-                    alPulsar: () => controller.mostrarMapa(true),
-                  )
-                else if (controller.notaSeleccionada case final elegida?
-                    when !elegida.eliminada)
-                  _accion(
-                    estrecho: cabecera.maxWidth < 640,
-                    clave: const Key('mapa-alrededor-seleccionada'),
-                    icono: Icons.filter_center_focus,
-                    texto: t('Alrededor de «{titulo}»', {
-                      'titulo': elegida.titulo,
-                    }),
-                    alPulsar: () => controller.mostrarMapaAlrededor(elegida.id),
-                  ),
-                IconButton(
-                  key: const Key('encuadrar-mapa'),
-                  tooltip: t('Ver todo el mapa'),
-                  onPressed: notas.isEmpty ? null : _encuadrar,
-                  icon: const Icon(Icons.fit_screen_outlined, size: 20),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -292,7 +315,7 @@ class _EstadoVistaMapa extends State<VistaMapa> {
                                 left: posiciones[nota.id]!.dx - 72,
                                 top: posiciones[nota.id]!.dy - 32.5,
                                 width: 144,
-                                height: 76,
+                                height: altoNodo,
                                 child: InkWell(
                                   key: ValueKey('nodo-${nota.id}'),
                                   onTap: () =>

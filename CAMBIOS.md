@@ -1,5 +1,56 @@
 # Historial de cambios
 
+## [0.9.4] — 2026-12-13
+
+### Proteger lo que se escribe
+- **Guardar ya no pisa lo que otra aplicación acaba de escribir.** Antes de sustituir un archivo, Notekat comprueba que sigue como lo leyó o lo guardó por última vez. Si cambió, se conservan las dos versiones: la de aquí en su nota y la de fuera como «Título (cambio externo)». Antes, una edición externa hecha justo antes de un guardado se perdía sin aviso. El mismo texto de fuera no deja dos copias, y lo mismo vale para dos Notekat abiertos sobre la misma carpeta.
+- Una nota nueva, renombrada o movida no ocupa el sitio de un archivo ajeno que acaba de aparecer con ese nombre: se guarda con otro.
+- **Cerrar espera a que lo escrito esté en el disco.** Si no se puede guardar, Notekat no se cierra: dice el motivo y ofrece **Reintentar** o **Seguir en Notekat**.
+- El repaso al volver a la ventana compara el texto de cada archivo, así que ve también un cambio que conserva la fecha y el tamaño.
+- Si falta la carpeta de las notas (una unidad desconectada), la única nota de un espacio ya no va a la papelera: el borrado solo se da por bueno si la carpeta sigue ahí pasados unos segundos.
+- Un adjunto cuyo archivo falta conserva su ficha y vuelve cuando el archivo reaparece; antes dejaba de estar adjunto al guardar.
+- Los títulos largos en alfabetos de varios bytes (chino, japonés, emojis) ya se guardan: el nombre del archivo se acorta sin partir caracteres y el título queda entero.
+- Restaurar una copia mientras se repasa el disco ya no deja la aplicación bloqueada.
+- En la web, un registro dañado se aparta sin impedir que se abra el resto de la bóveda ni sobrescribirse.
+
+### Cambios por revisar
+- **Acceso en la cabecera** con el número de asuntos pendientes, que sigue ahí cuando el aviso temporal desaparece. Reúne las notas que cambiaron aquí y fuera a la vez (**Comparar**), las que se borraron fuera (**Ver papelera**), los adjuntos cuyo archivo falta y los archivos que no se pudieron leer (**Reintentar**), y, aparte, los conflictos de la copia remota.
+- Las copias «(cambio externo)» se comparan y se resuelven como los conflictos de la sincronización: quedarse con una, con las dos o con una mezcla.
+- El aviso de cambios externos ya no esconde los borrados cuando llegan junto a una copia.
+- El indicador de la cabecera dice **Guardado en este dispositivo**: una nota guardada aquí puede seguir pendiente de sincronizar.
+
+### Copia de seguridad
+- **Restaurar enseña antes qué va a cambiar**, en cuatro grupos: notas nuevas, las que se sustituirán, las que cambiarán de título y las que quedan igual, con la comparación de cada texto y **Guardar copia previa**. Cancelar no cambia nada.
+- El texto que una restauración sustituye queda siempre en el historial, aunque el de la copia esté lleno o los relojes no coincidan.
+- Si la copia trae una nota distinta con el mismo título que una de aquí, se separan con un número y los enlaces de cada bóveda siguen llegando a su nota. Restaurar el mismo ZIP otra vez no crea más copias.
+- Restaurar y sincronizar ya no se cruzan: la sincronización automática espera a que termine la restauración.
+
+### Enlaces
+- Renombrar una nota cambiando su `title:` con otro editor actualiza los enlaces `[[Título]]`, `[[Título#Sección]]` y `![[Título]]` del espacio, igual que al renombrarla en Notekat.
+- Con una nota «Plan» y otra «Plan#Hoy», renombrar «Plan» ya no cambia los enlaces que iban a «Plan#Hoy».
+- Los títulos subrayados con `===` y `---` cuentan como secciones en el índice, en lo que se propone tras `[[Nota#` y en las notas incrustadas, igual que en la lectura. Una cabecera entre `---` al principio del texto se lee como código y no como título.
+- Al sincronizar dos dispositivos que crearon por separado una nota con el mismo título, cada enlace sigue llegando a la nota a la que iba; si no se puede saber a cuál, se guarda una copia en conflicto en lugar de reescribirlo.
+- **Revisar los enlaces del espacio**, desde los detalles de la nota: reúne los enlaces a notas que no existen, a secciones que no existen y los que se pueden leer de dos maneras, con la frase donde están y destinos parecidos. Antes de reparar uno se ve cómo quedará y se puede ir a su nota o cancelar; se conservan el alias, la sección y la incrustación, y se deshace con **Ctrl/Cmd+Z**.
+
+### Leer y editar
+- **Buscar y seguir leyendo.** Al abrir un resultado de la búsqueda mientras se lee, la nota sigue en Leer: va a la primera coincidencia y las señala todas, también en tablas y código y sin distinguir tildes ni mayúsculas. Una barra permite pasar a la anterior y a la siguiente (también con **F3** y **Mayús+F3**) y **Volver a resultados** con la consulta, los filtros y el desplazamiento como estaban. Antes pasaba a Editar.
+- **Búsquedas guardadas por espacio.** Una búsqueda o un filtro de la columna de notas (texto, carpeta, etiqueta o favoritas, con su orden) se guarda con un nombre en el panel lateral y se abre también desde la paleta de comandos y la apertura rápida. Guarda los criterios, no una lista: incorpora las notas nuevas que los cumplen. Sobrevive al reinicio, sigue a su carpeta si se renombra o se mueve, y eliminarla no toca ninguna nota.
+- **Vista dividida con una sola cabecera**: el título, la carpeta y la favorita aparecen una vez sobre dos mitades rotuladas **Markdown** y **Vista previa**, y se distingue la que tiene el foco. Deja más sitio al texto al abrir la nota y conserva el punto en que se estaba al cambiar entre Editar, Dividir y Leer.
+- **Detalles de la nota**: el índice, los enlaces entrantes y las menciones se pliegan desde su título, que dice cuántos hay; **Ver más** enseña el resto, sin el tope de veinte notas y tres extractos, y cada espacio recuerda qué apartados tenía abiertos. Un enlace con un alias muy largo ya no rompe el panel.
+- **Exportar con las notas incrustadas dentro.** Al exportar a HTML o PDF una nota que incrusta otras con `![[Nota]]`, un diálogo enseña qué notas y adjuntos entrarían y permite marcar **Incluir contenido**. Con la casilla, cada incrustada sale en su sitio dentro de un recuadro con su título, `![[Nota#Sección]]` lleva solo esa sección, los enlaces a una sección saltan dentro del archivo y cada nota conserva sus notas al pie. Sin marcarla todo sale como hasta ahora, con un enlace.
+
+### Teléfono
+- La navegación inferior crece con el texto ampliado en lugar de desbordarse, se recorre en orden con el teclado y dice el nombre de cada botón al lector de pantalla.
+- Al escribir con el teclado en pantalla, la barra de formato baja hasta él y se apartan el pie y la navegación; sus menús caben sobre el teclado y la vista va al cursor tras dar formato o deshacer.
+- **Buscar notas** y el mapa caben con el texto al 200 % y con el teclado abierto.
+
+### Rendimiento
+- Marcar una casilla en una nota con 2.000 casillas tarda unas tres veces menos.
+- Los detalles de la nota no vuelven a leer todas las notas del espacio cada vez que se redibujan: solo la que cambia.
+
+### Componentes
+- Actualizados `flutter_markdown_plus` 1.1.0, `markdown` 7.4.0, `idb_shim` 2.11.5, `uuid` 4.7.0, `xml` 7.2.0 y `file_picker` 13.6.1, con sus dependencias. Las compilaciones pasan a Flutter 3.50.3.
+
 ## [0.9.3] — 2026-12-12
 
 ### Bóveda en disco

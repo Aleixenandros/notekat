@@ -112,6 +112,27 @@ class Adjunto {
   }
 }
 
+/// Un adjunto que figura en la bóveda pero cuyo archivo no se ha podido
+/// cargar. Su ficha se conserva: si el archivo vuelve, el adjunto también.
+class AdjuntoAusente {
+  const AdjuntoAusente({
+    required this.id,
+    required this.nombre,
+    required this.tamano,
+    this.incompleto = false,
+  });
+
+  final String id;
+  final String nombre;
+
+  /// Bytes que debería tener.
+  final int tamano;
+
+  /// Hay un archivo en su sitio, pero no coincide con el que se adjuntó: una
+  /// copia a medias, por ejemplo. Si es falso, falta.
+  final bool incompleto;
+}
+
 /// Evita concatenar los archivos grandes para calcular su huella.
 class _ReceptorHuella<T> implements Sink<T> {
   final valores = <T>[];

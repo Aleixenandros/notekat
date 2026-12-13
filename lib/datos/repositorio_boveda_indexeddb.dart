@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../dominio/adjunto.dart';
 import '../dominio/boveda.dart';
+import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/version_nota.dart';
 import '../idiomas/gestor_idiomas.dart';
@@ -70,6 +71,10 @@ class RepositorioBovedaWeb extends ChangeNotifier
   /// Notas del almacén que no se han podido leer: no se tocan.
   final Set<String> _notasIlegibles = {};
 
+  /// Fichas de los adjuntos que no se han podido leer, tal como estaban: se
+  /// vuelven a escribir en `vault` hasta que el adjunto se lea de nuevo.
+  final List<Object?> _fichasApartadas = [];
+
   /// Identificador de la copia de cada nota apartada, para no repetirla.
   final Map<String, String> _idsCopias = {};
   int _revisionCargada = 0;
@@ -110,7 +115,8 @@ class RepositorioBovedaWeb extends ChangeNotifier
         : Map<String, dynamic>.from(jsonDecode(fuente as String) as Map);
     final ignorados = <String>[];
     final almacenNotas = transaccion.objectStore('notes');
-    final enAlmacen = (await almacenNotas.getAllKeys()).cast<String>();
+    final claves = await almacenNotas.getAllKeys();
+    final enAlmacen = claves.whereType<String>().toList();
     _notasIlegibles.clear();
     if (json['notes'] is! List) {
       // El almacén las da por identificador; la bóveda recuerda su orden.
@@ -124,34 +130,53 @@ class RepositorioBovedaWeb extends ChangeNotifier
               (orden[a] ?? orden.length).compareTo(orden[b] ?? orden.length),
         );
       final notas = <Object?>[];
-      for (final id in porOrden) {
-        final valor = await almacenNotas.getObject(id);
+      // Una clave que no es un texto no la ha escrito Notekat.
+      final ajenas = claves.where((clave) => clave is! String);
+      for (final clave in [...porOrden, ...ajenas]) {
+        final leido = _json(await almacenNotas.getObject(clave));
         try {
-          notas.add(jsonDecode(valor as String) as Map);
+          notas.add(_notaEntera(leido, clave: clave));
         } catch (_) {
-          // Una nota ilegible no impide abrir las demás y no se sobrescribe.
-          _notasIlegibles.add(id);
-          ignorados.add('notes/$id');
+          // Una nota dañada no impide abrir las demás y no se sobrescribe.
+          if (clave is String) _notasIlegibles.add(clave);
+          ignorados.add(_senalar('notes/$clave', leido, 'title'));
         }
       }
       json['notes'] = notas;
     }
-    _sumarApartadas(json, apartadas);
-    final adjuntos = <Adjunto>[];
-    for (final valor in json['attachments'] as List? ?? []) {
-      final metadatos = Map<String, dynamic>.from(valor as Map);
-      final bytes = await transaccion
-          .objectStore('attachments')
-          .getObject(metadatos['id']);
-      // Sin sus datos, la nota lo enseña como no disponible.
-      if (bytes is! List<int>) {
-        ignorados.add('attachments/${metadatos['id']}');
-        continue;
+    ignorados.addAll(_sumarApartadas(json, apartadas));
+    final adjuntos = <String, Adjunto>{};
+    final sinLeer = <Object?>[];
+    final almacenAdjuntos = transaccion.objectStore('attachments');
+    for (final ficha in json['attachments'] as List? ?? []) {
+      try {
+        final metadatos = Map<String, dynamic>.from(ficha as Map);
+        final id = metadatos['id'] as String;
+        Adjunto.validarId(id);
+        if (adjuntos.containsKey(id)) continue;
+        final bytes = await almacenAdjuntos.getObject(id);
+        adjuntos[id] = Adjunto.desdeJson(
+          metadatos,
+          bytes: Uint8List.fromList(bytes as List<int>),
+        );
+      } catch (_) {
+        // Sin sus datos, o si no son los suyos, la nota lo enseña como no
+        // disponible. No impide abrir lo demás y su ficha se conserva.
+        sinLeer.add(ficha);
       }
-      adjuntos.add(
-        Adjunto.desdeJson(metadatos, bytes: Uint8List.fromList(bytes)),
-      );
     }
+    final fichasApartadas = [
+      for (final ficha in sinLeer)
+        if (ficha is! Map || !adjuntos.containsKey(ficha['id'])) ficha,
+    ];
+    ignorados.addAll({
+      for (final ficha in fichasApartadas)
+        _senalar(
+          'attachments/${(ficha is Map ? ficha['id'] : null) ?? '?'}',
+          ficha,
+          'name',
+        ),
+    });
     final historial = <String, List<VersionNota>>{};
     for (final valor in json['notes'] as List? ?? []) {
       final id = (valor as Map)['id'] as String;
@@ -166,7 +191,7 @@ class RepositorioBovedaWeb extends ChangeNotifier
     await transaccion.completed;
     final boveda = Boveda.desdeJson(
       json,
-      adjuntosCargados: adjuntos,
+      adjuntosCargados: adjuntos.values.toList(),
       historialCargado: historial,
       archivosIgnorados: ignorados,
     );
@@ -178,9 +203,43 @@ class RepositorioBovedaWeb extends ChangeNotifier
       ..addAll(enAlmacen);
     _adjuntosGuardados
       ..clear()
-      ..addAll(adjuntos.map((a) => a.id));
+      ..addAll(adjuntos.keys);
+    _fichasApartadas
+      ..clear()
+      ..addAll(fichasApartadas);
     _alCargar(revision, boveda);
     return boveda;
+  }
+
+  /// El JSON de un registro, o nada si no se puede leer.
+  static Object? _json(Object? registro) {
+    if (registro is! String) return null;
+    try {
+      return jsonDecode(registro);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// La nota de un registro si está entera; si no, lanza. En el almacén cada
+  /// una va bajo su identificador: con otra [clave] no es la suya.
+  static Map<String, dynamic> _notaEntera(Object? json, {Object? clave}) {
+    final campos = Map<String, dynamic>.from(json as Map);
+    final nota = Nota.desdeJson(campos);
+    Espacio.validarId(nota.espacio);
+    if (clave != null && nota.id != clave) {
+      throw const FormatException('La nota no es la de su registro.');
+    }
+    return campos;
+  }
+
+  /// La ruta de un registro apartado y, si aún se lee, el título o el nombre
+  /// con el que reconocerlo en el aviso.
+  static String _senalar(String ruta, Object? json, String campo) {
+    final nombre = json is Map ? json[campo] : null;
+    return nombre is String && nombre.trim().isNotEmpty
+        ? '$ruta · ${nombre.trim()}'
+        : ruta;
   }
 
   /// Lo leído es lo último: esta pestaña vuelve a poder escribir.
@@ -193,26 +252,45 @@ class RepositorioBovedaWeb extends ChangeNotifier
   }
 
   /// Añade a la bóveda leída las notas apartadas que aún no están en ella.
-  static void _sumarApartadas(
+  /// Devuelve las copias que no se pueden leer: siguen apartadas.
+  static List<String> _sumarApartadas(
     Map<String, dynamic> json,
     Map<String, dynamic> apartadas,
   ) {
-    if (apartadas.isEmpty) return;
+    if (apartadas.isEmpty) return const [];
     final notas = [...json['notes'] as List? ?? []];
     final metadatos = [...json['attachments'] as List? ?? []];
     final ids = {for (final nota in notas) (nota as Map)['id']};
-    final idsAdjuntos = {for (final a in metadatos) (a as Map)['id']};
-    for (final entrada in apartadas.values) {
-      if (entrada is! Map || entrada['note'] is! Map) continue;
-      final nota = entrada['note'] as Map;
+    final idsAdjuntos = {
+      for (final adjunto in metadatos)
+        if (adjunto is Map) adjunto['id'],
+    };
+    final danadas = <String>[];
+    for (final MapEntry(key: clave, value: entrada) in apartadas.entries) {
+      final Map<String, dynamic> nota;
+      final List<Map> suyos;
+      try {
+        nota = _notaEntera((entrada as Map)['note']);
+        suyos = (entrada['attachments'] as List? ?? []).cast<Map>().toList();
+      } catch (_) {
+        danadas.add(
+          _senalar(
+            'workspace/$_claveApartadas/$clave',
+            entrada is Map ? entrada['note'] : null,
+            'title',
+          ),
+        );
+        continue;
+      }
       if (!ids.add(nota['id'])) continue;
       notas.add(nota);
-      for (final adjunto in entrada['attachments'] as List? ?? []) {
-        if (idsAdjuntos.add((adjunto as Map)['id'])) metadatos.add(adjunto);
+      for (final adjunto in suyos) {
+        if (idsAdjuntos.add(adjunto['id'])) metadatos.add(adjunto);
       }
     }
     json['notes'] = notas;
     if (metadatos.isNotEmpty) json['attachments'] = metadatos;
+    return danadas;
   }
 
   @override
@@ -236,20 +314,29 @@ class RepositorioBovedaWeb extends ChangeNotifier
     final nuevos = boveda.adjuntos
         .where((a) => !_adjuntosGuardados.contains(a.id))
         .toList();
+    final idsAdjuntos = {for (final adjunto in boveda.adjuntos) adjunto.id};
     // Los que ya no están en la bóveda, como los liberados en Almacenamiento,
     // se borran en la misma transacción que deja de mencionarlos. Los de una
     // copia apartada esperan a que la copia entre en la bóveda.
     final sobrantes = _adjuntosGuardados.difference({
-      for (final adjunto in boveda.adjuntos) adjunto.id,
+      ...idsAdjuntos,
       for (final copia in apartadas.values)
-        if (copia is Map)
-          for (final adjunto in copia['attachments'] as List? ?? [])
+        if (copia case {'attachments': final List suyos})
+          for (final adjunto in suyos)
             if (adjunto is Map) adjunto['id'],
     });
+    // Un adjunto apartado al leer no se ha liberado: su ficha sigue en la
+    // bóveda hasta que vuelva, y sus datos no se tocan.
+    final fichasApartadas = [
+      for (final ficha in _fichasApartadas)
+        if (ficha is! Map || !idsAdjuntos.contains(ficha['id'])) ficha,
+    ];
     final escrituras = <Future<dynamic>>[completada];
     for (final adjunto in nuevos) {
       escrituras.add(
-        transaccion.objectStore('attachments').put(adjunto.bytes, adjunto.id),
+        transaccion
+            .objectStore('attachments')
+            .put(_bytesParaGuardar(adjunto), adjunto.id),
       );
     }
     for (final id in sobrantes) {
@@ -290,19 +377,21 @@ class RepositorioBovedaWeb extends ChangeNotifier
     for (final id in retiradas) {
       escrituras.add(almacenNotas.delete(id));
     }
-    escrituras.add(
-      espacio.put(
-        jsonEncode({
-          ...boveda.aJson(
-            incluirNotas: false,
-            incluirDatosAdjuntos: false,
-            incluirHistorial: false,
-          ),
-          _claveOrden: [for (final nota in boveda.notas) nota.id],
-        }),
-        'vault',
-      ),
+    final vault = boveda.aJson(
+      incluirNotas: false,
+      incluirDatosAdjuntos: false,
+      incluirHistorial: false,
     );
+    if (fichasApartadas.isNotEmpty) {
+      vault['attachments'] = [
+        ...?vault['attachments'] as List?,
+        ...fichasApartadas,
+      ];
+      // Con adjuntos, el formato es al menos el 2.
+      if (vault['version'] == 1) vault['version'] = 2;
+    }
+    vault[_claveOrden] = [for (final nota in boveda.notas) nota.id];
+    escrituras.add(espacio.put(jsonEncode(vault), 'vault'));
     escrituras.add(espacio.put(vigente + 1, _claveRevision));
     // Las apartadas que ya van en la bóveda, o que se han borrado, sobran.
     final cantidad = apartadas.length;
@@ -326,6 +415,9 @@ class RepositorioBovedaWeb extends ChangeNotifier
     _adjuntosGuardados
       ..addAll(nuevos.map((a) => a.id))
       ..removeAll(sobrantes);
+    _fichasApartadas
+      ..clear()
+      ..addAll(fichasApartadas);
     _historialGuardado
       ..addEntries(historial)
       ..removeWhere((id, _) => purgadas.contains(id));
@@ -394,7 +486,9 @@ class RepositorioBovedaWeb extends ChangeNotifier
           continue;
         }
         escrituras.add(
-          transaccion.objectStore('attachments').put(adjunto.bytes, adjunto.id),
+          transaccion
+              .objectStore('attachments')
+              .put(_bytesParaGuardar(adjunto), adjunto.id),
         );
       }
       final entrada = {
@@ -458,6 +552,12 @@ class RepositorioBovedaWeb extends ChangeNotifier
     _soloLectura = true;
     notifyListeners();
   }
+
+  /// Los bytes de un adjunto tal como los admite IndexedDB. El compilador web
+  /// de desarrollo no sabe entregarle una vista de solo lectura, que es como
+  /// los guarda el adjunto: allí va una copia.
+  static Uint8List _bytesParaGuardar(Adjunto adjunto) =>
+      kIsWeb && kDebugMode ? Uint8List.fromList(adjunto.bytes) : adjunto.bytes;
 
   static int _comoRevision(Object? valor) => valor is int ? valor : 0;
 

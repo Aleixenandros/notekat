@@ -306,11 +306,21 @@ void main() {
     );
     await p.pumpAndSettle();
     final lectura = find.byType(CuerpoLectura);
-    final titulos = find.byWidgetPredicate(
-      (w) => w is Text && w.data == nota.titulo && w.style?.fontSize == 30,
+    // El título va una vez, en la cabecera común (DIS-02), y el texto de
+    // las dos mitades empieza a la misma altura.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('herramientas-nota')),
+        matching: find.text(nota.titulo),
+      ),
+      findsOneWidget,
     );
-    expect(titulos, findsNWidgets(2));
-    expect(p.getTopLeft(titulos.at(0)).dy, p.getTopLeft(titulos.at(1)).dy);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.data == nota.titulo && w.style?.fontSize == 30,
+      ),
+      findsNothing,
+    );
     expect(
       p.getTopLeft(lectura).dy,
       closeTo(p.getTopLeft(find.byKey(const Key('markdown-editor'))).dy, 1),

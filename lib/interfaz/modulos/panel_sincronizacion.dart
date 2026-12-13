@@ -1,5 +1,4 @@
 // ignore_for_file: deprecated_member_use
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -10,6 +9,7 @@ import '../../sincronizacion/cuenta_google.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../componentes/pie_sincronizacion.dart';
 import '../componentes/resolver_conflictos.dart';
+import '../componentes/selector_carpeta.dart';
 import '../tema_aplicacion.dart';
 
 class PanelSincronizacion extends StatefulWidget {
@@ -229,7 +229,7 @@ class _EstadoPanelSincronizacion extends State<PanelSincronizacion> {
           onPressed: ocupado
               ? null
               : () async {
-                  final ruta = await FilePicker.getDirectoryPath();
+                  final ruta = await seleccionarCarpeta();
                   if (ruta != null && mounted) {
                     _gestor.configurar('carpeta_sincronizacion', ruta);
                   }

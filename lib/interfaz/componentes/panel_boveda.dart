@@ -30,6 +30,12 @@ typedef ArchivoSoltado = ({
   Future<Uint8List> Function() leer,
 });
 
+/// Pide a la lista de notas que lleve el foco a la nota abierta: así se
+/// vuelve de una nota a su sitio entre los resultados de una búsqueda.
+class VueltaALista extends ChangeNotifier {
+  void pedir() => notifyListeners();
+}
+
 class PanelBoveda extends StatefulWidget {
   const PanelBoveda({
     super.key,
@@ -44,6 +50,9 @@ class PanelBoveda extends StatefulWidget {
     required this.accionesNotas,
     required this.accionesCarpeta,
     required this.accionesColumna,
+    required this.accionesBusqueda,
+    required this.alGuardarBusqueda,
+    this.vueltaALista,
     required this.alMoverCarpeta,
     required this.alVaciarPapelera,
     required this.sincronizacion,
@@ -70,6 +79,15 @@ class PanelBoveda extends StatefulWidget {
 
   /// Acciones del botón derecho fuera de las filas.
   final List<Widget> accionesColumna;
+
+  /// Acciones de una búsqueda guardada.
+  final List<Widget> Function(BusquedaGuardada) accionesBusqueda;
+
+  /// Pide un nombre para guardar lo que la columna tiene puesto.
+  final VoidCallback alGuardarBusqueda;
+
+  /// Cuando lo pide, la fila de la nota abierta recibe el foco.
+  final VueltaALista? vueltaALista;
   final void Function(String carpeta, String destino) alMoverCarpeta;
   final VoidCallback alVaciarPapelera;
   final GestorSincronizacion sincronizacion;
@@ -87,18 +105,89 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
   bool _modoSeleccion = false;
   bool _carpetasAbiertas = true;
   bool _etiquetasAbiertas = false;
+  bool _busquedasAbiertas = true;
+
+  /// Alto de la fila de una búsqueda guardada, y cuántas se ven sin
+  /// desplazar: la siguiente asoma para que se sepa que hay más.
+  static const _altoBusqueda = 42.0;
+  static const _busquedasVistas = 3.5;
+
+  /// El de su botón de guardar, para que se pueda pulsar entero con el dedo.
+  static const _altoCabeceraBusquedas = 40.0;
   final _desplazamientoArbol = ScrollController();
   final _claveSeleccionada = GlobalKey(debugLabel: 'nota-seleccionada');
 
   /// Última nota que se ha llevado a la vista en el árbol.
   String? _revelada;
 
+  /// El de la fila de la nota abierta, para devolverle el foco.
+  final _focoAbierta = FocusNode(debugLabel: 'nota-abierta');
+
+  /// Dentro de la lista de notas, para llegar a su desplazamiento.
+  BuildContext? _contextoLista;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.vueltaALista?.addListener(_enfocarAbierta);
+  }
+
+  @override
+  void didUpdateWidget(covariant PanelBoveda anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.vueltaALista != widget.vueltaALista) {
+      anterior.vueltaALista?.removeListener(_enfocarAbierta);
+      widget.vueltaALista?.addListener(_enfocarAbierta);
+    }
+  }
+
   @override
   void dispose() {
+    widget.vueltaALista?.removeListener(_enfocarAbierta);
     _buscador.dispose();
     _focoBuscador.dispose();
+    _focoAbierta.dispose();
     _desplazamientoArbol.dispose();
     super.dispose();
+  }
+
+  /// Lleva el foco a la fila de la nota abierta, si está en la lista. Solo
+  /// se desplaza si no se veía entera.
+  void _enfocarAbierta({bool reintento = false}) {
+    if (!mounted) return;
+    // El foco recuerda la fila aunque ya no exista por haber quedado lejos.
+    final contexto = _focoAbierta.context;
+    if (contexto != null && contexto.mounted) {
+      for (final politica in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(contexto, alignmentPolicy: politica);
+      }
+      _focoAbierta.requestFocus();
+      return;
+    }
+    // Lejos de lo que se ve su fila no existe: se acerca la lista, a ojo
+    // por su lugar entre las demás, y se prueba otra vez.
+    final lista = _contextoLista;
+    if (reintento || lista == null || !lista.mounted) return;
+    final c = widget.controller;
+    final visibles = c.notasVisibles;
+    final indice = visibles.indexWhere(
+      (nota) => nota.id == c.notaSeleccionada?.id,
+    );
+    final posicion = Scrollable.maybeOf(lista)?.position;
+    if (indice < 0 || posicion == null) return;
+    final largo = posicion.maxScrollExtent + posicion.viewportDimension;
+    posicion.jumpTo(
+      (largo * indice / visibles.length - posicion.viewportDimension / 2).clamp(
+        0,
+        posicion.maxScrollExtent,
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _enfocarAbierta(reintento: true),
+    );
   }
 
   /// Lleva la nota abierta a la vista del árbol, también si no estaba
@@ -228,6 +317,9 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     final marcadas = c.notasMarcadas;
     final eliminadas = c.notas.where((n) => n.eliminada).length;
     final seleccionando = _modoSeleccion || marcadas.isNotEmpty;
+    final guardadas = c.busquedasGuardadas;
+    final abierta = c.busquedaAbierta;
+    final guardable = c.busquedaGuardable;
     if (_buscador.text != c.busqueda) {
       _buscador.value = TextEditingValue(
         text: c.busqueda,
@@ -341,6 +433,41 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                     ),
                   ),
           ),
+          if (guardadas.isNotEmpty || guardable) ...[
+            _cabeceraSeccion(
+              t('BÚSQUEDAS GUARDADAS'),
+              _busquedasAbiertas,
+              () => setState(() => _busquedasAbiertas = !_busquedasAbiertas),
+              alto: _altoCabeceraBusquedas,
+              accion: !guardable
+                  ? null
+                  : IconButton(
+                      key: const Key('guardar-busqueda'),
+                      tooltip: t('Guardar búsqueda'),
+                      onPressed: widget.alGuardarBusqueda,
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 17),
+                      visualDensity: VisualDensity.compact,
+                    ),
+            ),
+            if (_busquedasAbiertas && guardadas.isNotEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxHeight: _altoBusqueda * _busquedasVistas,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final guardada in guardadas)
+                        _filaBusqueda(
+                          context,
+                          guardada,
+                          abierta: guardada.id == abierta?.id,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
           if (!c.listadoEnArbol) ...[
             _destino(
               '',
@@ -433,7 +560,9 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   ] else ...[
                     Expanded(
                       child: Text(
-                        c.busqueda.isNotEmpty
+                        abierta != null
+                            ? abierta.nombre
+                            : c.busqueda.isNotEmpty
                             ? t('RESULTADOS')
                             : c.tag != null
                             ? '#${c.tag}'
@@ -598,6 +727,13 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
         (_buscadorVisible ? 350.0 : 302.0) +
         (widget.mostrarCabecera ? 48 : 0) +
         (c.etiquetas.isEmpty ? 0 : (_etiquetasAbiertas ? 76 : 38)) +
+        (guardadas.isEmpty && !guardable
+            ? 0
+            : _altoCabeceraBusquedas +
+                  (_busquedasAbiertas
+                      ? _altoBusqueda *
+                            math.min(guardadas.length, _busquedasVistas)
+                      : 0)) +
         (c.listadoEnArbol ? 0 : (_carpetasAbiertas ? 200 : 40));
     final primario = theme.colorScheme.primary;
     return DropTarget(
@@ -756,18 +892,30 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
           arbol: arbol,
           sangria: sangria,
         );
+    final abierta = c.busquedaAbierta;
     final vacio = EstadoVacio(
       icono: c.busqueda.isEmpty
           ? Icons.description_outlined
           : Icons.search_off_rounded,
-      mensaje: t('No hay notas aquí.\nPrueba otra búsqueda o crea una nueva.'),
+      mensaje: abierta != null && c.sinCarpeta(abierta)
+          ? _avisoSinCarpeta(abierta)
+          : t('No hay notas aquí.\nPrueba otra búsqueda o crea una nueva.'),
     );
     if (!c.arbolVisible) {
       if (visibles.isEmpty) return vacio;
       return ListView.builder(
+        // Cada lista recuerda por dónde iba: al volver a unos resultados en
+        // el móvil, donde el cajón se rehace, siguen en el mismo punto.
+        key: PageStorageKey(
+          'lista-${c.espacioActivo}-${c.filtro.name}-${c.carpeta}-${c.tag}-'
+          '${c.busqueda}',
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         itemCount: visibles.length,
-        itemBuilder: (context, indice) => fila(visibles[indice]),
+        itemBuilder: (context, indice) {
+          _contextoLista = context;
+          return fila(visibles[indice]);
+        },
       );
     }
     final entradas = c.arbol;
@@ -1076,6 +1224,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(arbol ? 7 : 8),
               child: InkWell(
+                focusNode: selected ? _focoAbierta : null,
                 borderRadius: BorderRadius.circular(arbol ? 7 : 8),
                 onTap: () {
                   final teclado = HardwareKeyboard.instance;
@@ -1180,13 +1329,70 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
     );
   }
 
+  String _avisoSinCarpeta(BusquedaGuardada guardada) => t(
+    'La carpeta «{carpeta}» ya no existe.',
+    {'carpeta': RutaCarpeta.legible(guardada.carpeta)},
+  );
+
+  /// Una búsqueda guardada: se abre al pulsarla y avisa si le falta su
+  /// carpeta.
+  Widget _filaBusqueda(
+    BuildContext context,
+    BusquedaGuardada guardada, {
+    required bool abierta,
+  }) {
+    final c = widget.controller;
+    final aviso = c.sinCarpeta(guardada) ? _avisoSinCarpeta(guardada) : null;
+    return MenuContextual(
+      key: ValueKey('busqueda-${guardada.id}'),
+      descripcion: t('Acciones de {titulo}', {'titulo': guardada.nombre}),
+      acciones: widget.accionesBusqueda(guardada),
+      construir: (boton) => RevelarAlPasar(
+        construir: (context, visible) => Semantics(
+          button: true,
+          selected: abierta,
+          child: _navegacion(
+            context,
+            abierta ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+            guardada.nombre,
+            abierta,
+            () => c.abrirBusquedaGuardada(guardada.id),
+            compacto: true,
+            adicional: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (aviso != null)
+                  Tooltip(
+                    message: aviso,
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      semanticLabel: aviso,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                // Oculto a la vista, no al lector de pantalla ni al teclado.
+                Opacity(
+                  alwaysIncludeSemantics: true,
+                  opacity: visible || abierta ? 1 : 0,
+                  child: boton,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _cabeceraSeccion(
     String titulo,
     bool abierta,
     VoidCallback alternar, {
     Widget? accion,
+    double alto = 34,
   }) => SizedBox(
-    height: 34,
+    height: alto,
     child: Row(
       children: [
         Expanded(

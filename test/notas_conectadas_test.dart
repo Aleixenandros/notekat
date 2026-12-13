@@ -13,6 +13,7 @@ import 'package:notekat/dominio/formatos_markdown.dart';
 import 'package:notekat/dominio/mencion_enlace.dart';
 import 'package:notekat/dominio/nota.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
+import 'package:notekat/interfaz/componentes/inspector_nota.dart';
 import 'package:notekat/interfaz/componentes/lectura_markdown.dart';
 import 'package:notekat/interfaz/componentes/nota_incrustada.dart';
 import 'package:notekat/interfaz/edicion/autocompletado.dart';
@@ -104,6 +105,27 @@ void main() {
       expect(DestinoEnlace.textoSeccion(n, 'No está'), isNull);
     });
 
+    test('Una sección subrayada se encuentra y acaba en la siguiente', () {
+      final n = nota(
+        'n',
+        'N',
+        'Inicio\n======\nuno\n\nTema\n----\ndos\n\n---\n\n### Detalle\ntres\n\n'
+            'Otro tema\n---------\ncuatro\n',
+      );
+      expect(DestinoEnlace.encabezado(n, 'tema')?.level, 2);
+      expect(
+        DestinoEnlace.textoSeccion(n, 'Tema'),
+        'Tema\n----\ndos\n\n---\n\n### Detalle\ntres',
+      );
+      expect(
+        DestinoEnlace.textoSeccion(n, 'otro tema'),
+        'Otro tema\n---------\ncuatro',
+      );
+      expect(DestinoEnlace.textoSeccion(n, 'Inicio'), n.contenido.trimRight());
+      // El texto bajo una línea divisoria no es una sección.
+      expect(DestinoEnlace.encabezado(n, 'dos'), isNull);
+    });
+
     test('Renombrar conserva la sección y el alias', () {
       expect(
         SintaxisEnlaceInterno.renombrarDestinos(
@@ -119,6 +141,211 @@ void main() {
         SintaxisEnlaceInterno.menciones('[[Nota#A]] y [[Otra#Nota]]', 'nota'),
         [0],
       );
+    });
+  });
+
+  group('Renombrar con títulos que llevan «#»', () {
+    bool Function(String) hay(Iterable<String> titulos) {
+      final claves = {for (final titulo in titulos) titulo.toLowerCase()};
+      return (titulo) => claves.contains(titulo.toLowerCase());
+    }
+
+    String renombrar(
+      String fuente,
+      Map<String, String> cambios,
+      List<String> titulos,
+    ) => SintaxisEnlaceInterno.renombrarDestinos(
+      fuente,
+      cambios,
+      existe: hay(titulos),
+    );
+
+    test('Con la nota «Plan#Hoy», el enlace es suyo y no cambia', () {
+      expect(
+        renombrar(
+          '[[Plan#Hoy|Lista]], [[plan#hoy]], [[Plan#Mañana]] y [[Plan]]',
+          {'Plan': 'Agenda'},
+          ['Plan', 'Plan#Hoy'],
+        ),
+        '[[Plan#Hoy|Lista]], [[plan#hoy]], [[Agenda#Mañana]] y [[Agenda]]',
+      );
+      // Si la que cambia es ella, el enlace la sigue.
+      expect(
+        renombrar(
+          '[[Plan#Hoy|Lista]], [[Plan#Hoy#Tarde]] y [[Plan]]',
+          {'Plan#Hoy': 'Hoy'},
+          ['Plan', 'Plan#Hoy'],
+        ),
+        '[[Hoy|Lista]], [[Hoy#Tarde]] y [[Plan]]',
+      );
+    });
+
+    test('Sin ella, es una sección de «Plan» y sigue al título', () {
+      expect(
+        renombrar(
+          '[[Plan#Hoy|Lista]] y [[ plan # Hoy ]]',
+          {'Plan': 'Agenda'},
+          ['Plan'],
+        ),
+        '[[Agenda#Hoy|Lista]] y [[Agenda#Hoy]]',
+      );
+    });
+
+    test('«C» y «C#» no se confunden', () {
+      const fuente = '[[C]], [[C#]], [[C#|do]], [[C#Clases]] y [[C##Clases|x]]';
+      expect(
+        renombrar(fuente, {'C': 'Lenguaje C'}, ['C', 'C#']),
+        '[[Lenguaje C]], [[C#]], [[C#|do]], [[Lenguaje C#Clases]] '
+        'y [[C##Clases|x]]',
+      );
+      expect(
+        renombrar(fuente, {'C#': 'CSharp'}, ['C', 'C#']),
+        '[[C]], [[CSharp]], [[CSharp|do]], [[C#Clases]] y [[CSharp#Clases|x]]',
+      );
+      // Solo con «C#», lo que sigue al primer «#» no es una sección de «C».
+      expect(
+        renombrar(
+          '[[C#]], [[C#Clases]] y [[C##Clases]]',
+          {'C#': 'CSharp'},
+          ['C#'],
+        ),
+        '[[CSharp]], [[C#Clases]] y [[CSharp#Clases]]',
+      );
+    });
+
+    test('Con varios «#» manda el título más largo que exista', () {
+      const fuente = '[[A#B#C]], [[A#B]], [[A#X#Y|alias]] y [[A]]';
+      expect(
+        renombrar(fuente, {'A': 'Z'}, ['A', 'A#B']),
+        '[[A#B#C]], [[A#B]], [[Z#X#Y|alias]] y [[Z]]',
+      );
+      expect(
+        renombrar(fuente, {'A#B': 'Z'}, ['A', 'A#B']),
+        '[[Z#C]], [[Z]], [[A#X#Y|alias]] y [[A]]',
+      );
+      expect(
+        renombrar(fuente, {'A': 'Z'}, ['A']),
+        '[[Z#B#C]], [[Z#B]], [[Z#X#Y|alias]] y [[Z]]',
+      );
+    });
+
+    test(
+      'Las secciones propias y el código se quedan; la incrustada sigue',
+      () {
+        expect(
+          renombrar(
+            '[[#Hoy]], `[[Plan#Hoy]]`, ![[Plan#Hoy]]\n'
+            '```\n[[Plan]]\n```\n',
+            {'Plan': 'Agenda'},
+            ['Plan', 'Hoy'],
+          ),
+          '[[#Hoy]], `[[Plan#Hoy]]`, ![[Agenda#Hoy]]\n'
+          '```\n[[Plan]]\n```\n',
+        );
+        // Una nota puede llamarse «#Hoy»: entonces el enlace es suyo.
+        expect(
+          renombrar('[[#Hoy]] y [[#Hoy#Tarde|t]]', {'#Hoy': 'Hoy'}, ['#Hoy']),
+          '[[Hoy]] y [[Hoy#Tarde|t]]',
+        );
+      },
+    );
+
+    test('Cada enlace lleva a la misma nota antes y después', () {
+      const titulos = ['Plan', 'Plan#Hoy', 'C', 'C#', 'A', 'A#B', 'Origen'];
+      const fuente =
+          '[[Plan]] [[Plan#Hoy|Lista]] [[plan#Mañana]] ![[Plan#Hoy#Tarde]] '
+          '[[C]] [[C#]] [[C#Clases]] [[C##Clases|x]] [[A#B#C]] [[A#B]] '
+          '[[A#X#Y]] [[A]] [[#Hoy]] [[Nada#Hoy]]';
+      const cambios = <Map<String, String>>[
+        {'Plan': 'Agenda'},
+        {'Plan#Hoy': 'Hoy'},
+        {'C': 'Lenguaje C'},
+        {'C#': 'CSharp'},
+        {'A': 'Z'},
+        {'A#B': 'Z'},
+        // Encadenados e intercambiados: se cambian a la vez.
+        {'Plan#Hoy': 'Hoy', 'Plan': 'Plan#Hoy'},
+        {'A': 'A#B', 'A#B': 'A'},
+        {'C': 'C#', 'C#': 'C##'},
+      ];
+      List<(String?, String?)> destinos(String texto, Map<String, Nota> notas) {
+        Nota? buscar(String titulo) => notas[titulo.toLowerCase()];
+        return [
+          for (final enlace in RegExp(r'\[\[([^\]|]+)').allMatches(texto))
+            switch (DestinoEnlace.resolver(
+              enlace[1]!,
+              buscar,
+              origen: notas.values.firstWhere((n) => n.id == 'Origen'),
+            )) {
+              null => (null, null),
+              final resuelto => (resuelto.nota.id, resuelto.seccion),
+            },
+        ];
+      }
+
+      for (final cambio in cambios) {
+        // El identificador de cada nota es su título de antes.
+        final antes = {
+          for (final titulo in titulos)
+            titulo.toLowerCase(): nota(titulo, titulo, ''),
+        };
+        final despues = {
+          for (final titulo in titulos)
+            (cambio[titulo] ?? titulo).toLowerCase(): nota(
+              titulo,
+              cambio[titulo] ?? titulo,
+              '',
+            ),
+        };
+        final renombrada = renombrar(fuente, cambio, titulos);
+        expect(
+          destinos(renombrada, despues),
+          destinos(fuente, antes),
+          reason: '$cambio → $renombrada',
+        );
+        // Da igual que se pregunte por los títulos de antes o por los de
+        // después: los que cambian se cuentan aparte.
+        expect(
+          SintaxisEnlaceInterno.renombrarDestinos(
+            fuente,
+            cambio,
+            existe: hay(despues.keys),
+          ),
+          renombrada,
+          reason: '$cambio',
+        );
+      }
+    });
+
+    test('Si otra nota se quedaría con el enlace, no se toca', () {
+      // «Agenda#Hoy» ya existe: `[[Agenda#Hoy]]` sería suyo, no la sección.
+      expect(
+        renombrar(
+          '[[Plan#Hoy|Lista]] y [[Plan]]',
+          {'Plan': 'Agenda'},
+          ['Plan', 'Agenda#Hoy'],
+        ),
+        '[[Plan#Hoy|Lista]] y [[Agenda]]',
+      );
+    });
+
+    test('La lectura que vale es la primera cuya nota existe', () {
+      final existe = hay(['Plan', 'Plan#Hoy', 'C#']);
+      expect(DestinoEnlace.lectura('Plan#Hoy', existe), (
+        nota: 'Plan#Hoy',
+        seccion: null,
+      ));
+      expect(DestinoEnlace.lectura('Plan#Hoy#Tarde', existe), (
+        nota: 'Plan#Hoy',
+        seccion: 'Tarde',
+      ));
+      expect(DestinoEnlace.lectura('plan#Mañana', existe), (
+        nota: 'plan',
+        seccion: 'Mañana',
+      ));
+      expect(DestinoEnlace.lectura('C#', existe), (nota: 'C#', seccion: null));
+      expect(DestinoEnlace.lectura('#Hoy', existe), (nota: '', seccion: 'Hoy'));
+      expect(DestinoEnlace.lectura('Nada#Hoy', existe), isNull);
     });
   });
 
@@ -216,6 +443,26 @@ void main() {
       expect(c.notaSeleccionada!.titulo, 'Nueva');
     });
 
+    test('Un enlace a una sección subrayada devuelve dónde empieza', () async {
+      const origen = '[[Plan#Tema]] y [[#Aquí]]\n\nAquí\n====\nFin';
+      const plan = 'Inicio\n======\n\nIntro\n\n---\n\nTema\n----\nAlgo';
+      final c = await controlador([
+        nota('o', 'Origen', origen),
+        nota('d', 'Plan', plan),
+      ]);
+      expect(
+        c.abrirEnlaceInterno('#aquí', origen: c.notaPorId('o')),
+        origen.indexOf('Aquí\n'),
+      );
+      expect(c.notaSeleccionada!.id, 'o');
+      expect(
+        c.abrirEnlaceInterno('Plan#Tema', origen: c.notaPorId('o')),
+        plan.indexOf('Tema'),
+      );
+      expect(c.notaSeleccionada!.id, 'd');
+      expect(c.abrirEnlaceInterno('Plan#Intro'), isNull);
+    });
+
     test('Renombrar una nota cambia los enlaces a sus secciones', () async {
       final c = await controlador([
         nota('d', 'Destino', '# Plan'),
@@ -224,6 +471,45 @@ void main() {
       expect(c.renombrarNota('d', 'Meta'), isNull);
       expect(c.notaPorId('o')!.contenido, '[[Meta#Plan]] y [[Meta]]');
     });
+
+    test('Renombrar «Plan» no toca el enlace a la nota «Plan#Hoy»', () async {
+      final c = await controlador([
+        nota('p', 'Plan', '# Hoy\n# Mañana'),
+        nota('h', 'Plan#Hoy', 'Otra nota'),
+        nota('l', 'Lista', '[[Plan#Hoy|Lista]] y ![[Plan#Mañana]]'),
+      ]);
+      Nota lista() => c.notaPorId('l')!;
+      String? destino(String enlace) =>
+          c.resolverEnlace(enlace, origen: lista())?.nota.id;
+      expect(destino('Plan#Hoy'), 'h');
+      expect(destino('Plan#Mañana'), 'p');
+
+      expect(c.renombrarNota('p', 'Agenda'), isNull);
+      expect(lista().contenido, '[[Plan#Hoy|Lista]] y ![[Agenda#Mañana]]');
+      expect(destino('Plan#Hoy'), 'h');
+      expect(destino('Agenda#Mañana'), 'p');
+      expect(c.enlacesEntrantes(c.notaPorId('h')!).map((n) => n.id), ['l']);
+
+      // Al renombrar la otra, el enlace la sigue y conserva el alias.
+      expect(c.renombrarNota('h', 'Hoy'), isNull);
+      expect(lista().contenido, '[[Hoy|Lista]] y ![[Agenda#Mañana]]');
+      expect(destino('Hoy'), 'h');
+    });
+
+    test(
+      'Sin la nota «Plan#Hoy», el enlace sigue a «Plan» con su sección',
+      () async {
+        final c = await controlador([
+          nota('p', 'Plan', '# Hoy'),
+          nota('l', 'Lista', '[[Plan#Hoy|Lista]]'),
+        ]);
+        expect(c.renombrarNota('p', 'Agenda'), isNull);
+        final lista = c.notaPorId('l')!;
+        expect(lista.contenido, '[[Agenda#Hoy|Lista]]');
+        final resuelto = c.resolverEnlace('Agenda#Hoy', origen: lista)!;
+        expect((resuelto.nota.id, resuelto.seccion), ('p', 'Hoy'));
+      },
+    );
   });
 
   group('Notas incrustadas', () {
@@ -296,6 +582,129 @@ void main() {
       await p.pumpAndSettle();
       expect(enMarco('Cambiado'), findsOneWidget);
     });
+
+    testWidgets('Una sección subrayada se incrusta hasta la siguiente', (
+      p,
+    ) async {
+      await abrir(p, [
+        nota('o', 'Origen', '![[Plan#Tema]]\n\n![[Plan#Código]]'),
+        nota(
+          'd',
+          'Plan',
+          'Inicio\n======\nFuera\n\nTema\n----\nDentro del tema\n\n'
+              'Otro\n----\nAparte\n\n```\nCódigo\n------\n```\n',
+        ),
+      ]);
+      expect(enMarco('Dentro del tema'), findsOneWidget);
+      expect(enMarco('Fuera'), findsNothing);
+      expect(enMarco('Aparte'), findsNothing);
+      // Lo subrayado dentro de un bloque de código no es una sección.
+      expect(
+        find.text('No hay ninguna sección «Código» en esta nota.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('El índice de los detalles lleva a un título subrayado', (
+      p,
+    ) async {
+      const contenido =
+          'Inicio\n======\n\nTexto\n\n---\n\nTema\n----\nAlgo\n\n'
+          '```\nCódigo\n------\n```\n';
+      await abrir(p, [nota('d', 'Plan', contenido)], modo: ModoEditor.editar);
+      if (find.text('ENLACES ENTRANTES').evaluate().isEmpty) {
+        await p.tap(find.byTooltip('Mostrar detalles'));
+        await p.pumpAndSettle();
+      }
+      expect(find.text('Inicio'), findsOneWidget);
+      expect(find.text('Código'), findsNothing);
+      await p.tap(find.text('Tema'));
+      await p.pumpAndSettle();
+      final campo = p.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const Key('markdown-editor')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(campo.controller.selection.baseOffset, contenido.indexOf('Tema'));
+    });
+
+    testWidgets('Una cabecera YAML se lee como código y no sale en el índice', (
+      p,
+    ) async {
+      await abrir(p, [
+        nota(
+          'd',
+          'Plan',
+          '---\ntitle: Plan\ntags: [a, b]\n---\n\nTema\n====\n',
+        ),
+      ]);
+      final bloque = p.widget<BloqueCodigo>(find.byType(BloqueCodigo));
+      expect(bloque.codigo, 'title: Plan\ntags: [a, b]');
+      expect(bloque.lenguaje, 'yaml');
+      if (find.text('ENLACES ENTRANTES').evaluate().isEmpty) {
+        await p.tap(find.byTooltip('Mostrar detalles'));
+        await p.pumpAndSettle();
+      }
+      // En el índice, solo el título de verdad.
+      Finder enDetalles(String texto) => find.descendant(
+        of: find.byType(InspectorNota),
+        matching: find.textContaining(texto),
+      );
+      expect(enDetalles('Tema'), findsOneWidget);
+      expect(enDetalles('title'), findsNothing);
+      expect(enDetalles('tags'), findsNothing);
+    });
+
+    testWidgets('Tras [[Nota# se ofrecen también los títulos subrayados', (
+      p,
+    ) async {
+      final c = await abrir(p, [
+        nota('o', 'Origen', ''),
+        nota('d', 'Plan', 'Inicio\n======\n\n---\n\n**Tema**\n----\nAlgo'),
+      ], modo: ModoEditor.editar);
+      final editor = find.byKey(const Key('markdown-editor'));
+      await p.tap(editor);
+      await p.pumpAndSettle();
+      await p.enterText(editor, 'Ver [[Plan#te');
+      await p.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('sugerencias-editor')),
+          matching: find.text('Tema'),
+        ),
+        findsOneWidget,
+      );
+      await p.sendKeyEvent(LogicalKeyboardKey.enter);
+      await p.pumpAndSettle();
+      expect(c.notaPorId('o')!.contenido, 'Ver [[Plan#Tema]]');
+    });
+
+    testWidgets(
+      'Un enlace a un título subrayado lleva hasta él en la lectura',
+      (p) async {
+        final relleno = List.generate(80, (i) => 'Párrafo $i.').join('\n\n');
+        final c = await abrir(p, [
+          nota('o', 'Origen', '[[Plan#Tema]]'),
+          nota('d', 'Plan', '$relleno\n\nTema\n----\n\nAquí.\n\n$relleno'),
+        ]);
+        final lectura = find.byType(CuerpoLectura);
+        await p.tap(
+          find.descendant(
+            of: lectura,
+            matching: find.text('Plan#Tema', findRichText: true),
+          ),
+        );
+        await p.pumpAndSettle();
+        expect(c.notaSeleccionada!.id, 'd');
+        final tema = find.descendant(
+          of: lectura,
+          matching: find.text('Tema', findRichText: true),
+        );
+        final alto = p.view.physicalSize.height;
+        expect(p.getTopLeft(tema).dy, inInclusiveRange(0, alto / 2));
+      },
+    );
 
     testWidgets('Una nota que se incluye a sí misma no se repite sin fin', (
       p,

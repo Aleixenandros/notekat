@@ -15,6 +15,7 @@ import '../idiomas/gestor_idiomas.dart';
 import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
 import 'exportacion_pdf.dart';
+import 'incrustaciones_exportacion.dart';
 import 'plugin_notekat.dart';
 
 export 'plugin_notekat.dart';
@@ -27,6 +28,14 @@ class ArchivoExportado {
   final String tipoMime;
   final Uint8List bytes;
 }
+
+/// Por dónde va el recorrido de un documento que lleva dentro el contenido
+/// de sus notas incrustadas.
+typedef _Compuesto = ({
+  PlanIncrustaciones plan,
+  ContenidoExportado contenido,
+  Map<String, Adjunto> adjuntos,
+});
 
 class PluginExportacion extends PluginNotekat {
   const PluginExportacion();
@@ -61,15 +70,24 @@ class PluginExportacion extends PluginNotekat {
       ? 'Markdown'
       : formato.name.toUpperCase();
 
+  /// Los formatos que pueden llevar dentro el contenido de las notas
+  /// incrustadas. Markdown conserva lo escrito y el ODS, también.
+  static bool incluyeContenido(FormatoExportacion formato) =>
+      formato == FormatoExportacion.html || formato == FormatoExportacion.pdf;
+
   /// Si [exportar] entregará un ZIP. Con adjuntos, casi siempre: el
   /// documento los enlaza y viajan a su lado. El PDF es la excepción cuando
-  /// todos son imágenes PNG o JPEG que ya lleva dentro.
+  /// todos son imágenes PNG o JPEG que ya lleva dentro. Con [incrustadas]
+  /// cuentan también los adjuntos del contenido que se incluye.
   bool saleComoZip(
     List<Nota> notas,
     FormatoExportacion formato, {
     List<Adjunto> adjuntos = const [],
+    PlanIncrustaciones? incrustadas,
   }) {
-    final ids = notas.expand((nota) => nota.idsAdjuntos).toSet();
+    final plan = incluyeContenido(formato) ? incrustadas : null;
+    final ids =
+        plan?.idsAdjuntos ?? notas.expand((nota) => nota.idsAdjuntos).toSet();
     if (ids.isEmpty) {
       return formato == FormatoExportacion.markdown && notas.length > 1;
     }
@@ -79,10 +97,17 @@ class PluginExportacion extends PluginNotekat {
         if (MaquetaPdf.esImprimible(adjunto)) adjunto.id,
     };
     if (!ids.every(imprimibles.contains)) return true;
+    final pintados = plan != null
+        ? [
+            for (final contenido in plan.contenidos)
+              if (contenido.idsAdjuntos.isNotEmpty) contenido.nodos,
+          ]
+        : [
+            for (final nota in notas)
+              if (nota.idsAdjuntos.isNotEmpty) _analizar(nota.contenido),
+          ];
     final incrustables = {
-      for (final nota in notas)
-        if (nota.idsAdjuntos.isNotEmpty)
-          ...MaquetaPdf.imagenesIncrustables(_analizar(nota.contenido)),
+      for (final nodos in pintados) ...MaquetaPdf.imagenesIncrustables(nodos),
     };
     return !ids.every(incrustables.contains);
   }
@@ -93,25 +118,41 @@ class PluginExportacion extends PluginNotekat {
     FormatoExportacion formato,
     List<Nota> notas, {
     List<Adjunto> adjuntos = const [],
+    PlanIncrustaciones? incrustadas,
   }) {
     final nombre = nombreFormato(formato);
-    if (!saleComoZip(notas, formato, adjuntos: adjuntos)) return nombre;
+    if (!saleComoZip(
+      notas,
+      formato,
+      adjuntos: adjuntos,
+      incrustadas: incrustadas,
+    )) {
+      return nombre;
+    }
+    final plan = incluyeContenido(formato) ? incrustadas : null;
     return t(
-      notas.any((nota) => nota.idsAdjuntos.isNotEmpty)
+      plan?.idsAdjuntos.isNotEmpty ??
+              notas.any((nota) => nota.idsAdjuntos.isNotEmpty)
           ? '{formato} (ZIP con adjuntos)'
           : '{formato} (ZIP)',
       {'formato': nombre},
     );
   }
 
+  /// Sin [incrustadas], cada `![[Nota]]` sale como un enlace. Con el plan
+  /// compuesto para estas mismas [notas], el HTML y el PDF llevan dentro lo
+  /// que el plan dice, y nada más; los demás formatos no cambian.
   Future<ArchivoExportado> exportar(
     List<Nota> notas,
     FormatoExportacion formato, {
     List<Adjunto> adjuntos = const [],
     AjustesExportacion ajustes = const AjustesExportacion(),
+    PlanIncrustaciones? incrustadas,
   }) async {
     if (notas.isEmpty) throw ArgumentError(t('Selecciona al menos una nota.'));
-    final ids = notas.expand((n) => n.idsAdjuntos).toSet();
+    final plan = incluyeContenido(formato) ? incrustadas : null;
+    assert(plan == null || plan.raices.length == notas.length);
+    final ids = plan?.idsAdjuntos ?? notas.expand((n) => n.idsAdjuntos).toSet();
     final archivos = {
       for (final a in adjuntos)
         if (ids.contains(a.id)) a.id: a,
@@ -123,7 +164,7 @@ class PluginExportacion extends PluginNotekat {
     if (formato == FormatoExportacion.pdf) {
       // El PDF lleva dentro las imágenes que puede imprimir. Si están todos
       // los adjuntos, sobra el ZIP; si no, el resto viaja a su lado.
-      final (bytes, incrustados) = await _pdf(notas, ajustes, archivos);
+      final (bytes, incrustados) = await _pdf(notas, ajustes, archivos, plan);
       documento = ArchivoExportado(
         '${_nombreArchivo(notas)}.pdf',
         'application/pdf',
@@ -131,7 +172,17 @@ class PluginExportacion extends PluginNotekat {
       );
       if (ids.every(incrustados.contains)) return documento;
     } else if (ids.isEmpty) {
-      return _documento(notas, formato, ajustes);
+      return _documento(notas, formato, ajustes, plan: plan);
+    } else if (plan != null) {
+      // Los enlaces a los adjuntos se cambian al pintar y no en el texto:
+      // así cada encabezado sigue donde el plan lo tiene anotado.
+      documento = await _documento(
+        notas,
+        formato,
+        ajustes,
+        plan: plan,
+        adjuntos: archivos,
+      );
     } else {
       final portables = notas.map((nota) {
         var texto = nota.contenido;
@@ -171,12 +222,15 @@ class PluginExportacion extends PluginNotekat {
       ? notas.first.titulo.replaceAll(_noPermitidos, '_')
       : 'Notekat';
 
-  /// El documento sin adjuntos aparte: sus enlaces ya son relativos.
+  /// El documento sin adjuntos aparte: sus enlaces ya son relativos. Con
+  /// [plan] los hace relativos aquí, con los [adjuntos] que viajan.
   Future<ArchivoExportado> _documento(
     List<Nota> notas,
     FormatoExportacion formato,
-    AjustesExportacion ajustes,
-  ) async {
+    AjustesExportacion ajustes, {
+    PlanIncrustaciones? plan,
+    Map<String, Adjunto> adjuntos = const {},
+  }) async {
     final nombre = _nombreArchivo(notas);
     switch (formato) {
       case FormatoExportacion.markdown:
@@ -204,6 +258,22 @@ class PluginExportacion extends PluginNotekat {
           notas.map((nota) => (id: nota.id, titulo: nota.titulo)),
         );
         final idioma = _escapar(GestorIdiomas.instancia.actual);
+        String cuerpo(int indice, Nota nota) => plan == null
+            ? _htmlSeguro(_analizar(nota.contenido), anclas, nota: nota.id)
+            : _htmlSeguro(
+                plan.raices[indice].nodos,
+                anclas,
+                nota: nota.id,
+                en: (
+                  plan: plan,
+                  contenido: plan.raices[indice],
+                  adjuntos: adjuntos,
+                ),
+              );
+        final articulos = [
+          for (final (indice, nota) in notas.indexed)
+            '<article id="${_escapar(nota.id)}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${cuerpo(indice, nota)}</article>',
+        ];
         final contenido =
             '<!doctype html><html lang="$idioma"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -212,8 +282,9 @@ class PluginExportacion extends PluginNotekat {
             'h1,h2,h3{line-height:1.3}article{margin-bottom:64px}pre,blockquote{padding:18px;background:#f5f2fa;border-radius:8px}'
             'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
             '.notas-pie{margin-top:32px;padding-top:8px;border-top:1px solid #ddd;font-size:14px}sup a{text-decoration:none}'
+            '${plan == null ? '' : _estiloIncrustadas}'
             '${_estiloMarca(ajustes)}</style></head><body>${_marcaHtml(ajustes)}'
-            '${notas.map((nota) => '<article id="${_escapar(nota.id)}">${ajustes.titulo ? '<h1>${_escapar(nota.titulo)}</h1>' : ''}${ajustes.datos ? '<p class="datos">${_escapar(_datos(nota))}</p>' : ''}${_htmlSeguro(_analizar(nota.contenido), anclas, nota: nota.id)}</article>').join()}'
+            '${articulos.join()}'
             '</body></html>';
         return ArchivoExportado(
           '$nombre.html',
@@ -224,7 +295,7 @@ class PluginExportacion extends PluginNotekat {
         return ArchivoExportado(
           '$nombre.pdf',
           'application/pdf',
-          (await _pdf(notas, ajustes, const {})).$1,
+          (await _pdf(notas, ajustes, const {}, plan)).$1,
         );
       case FormatoExportacion.ods:
         return ArchivoExportado(
@@ -240,16 +311,27 @@ class PluginExportacion extends PluginNotekat {
 
   String _escapar(String texto) => const HtmlEscape().convert(texto);
 
+  /// El recuadro de una nota incrustada y el aviso de la que no entra.
+  static const _estiloIncrustadas =
+      '.incrustada{margin:16px 0;padding:8px 16px;border-left:3px solid #7051b8;background:rgba(112,81,184,.05);border-radius:4px}'
+      '.incrustada-titulo{margin:0 0 4px;font-size:13px;font-weight:600;color:#7051b8}'
+      '.incrustada-aviso{font-style:italic;color:#6b6573}';
+
   /// Fuera del código, cada salto de línea se ve como en la lectura. Los
   /// enlaces `[[Título]]` a otra nota del archivo llevan a su `<article>`;
   /// [anclas] relaciona cada título, en minúsculas, con el id de su nota.
   /// Las notas al pie de cada [nota] llevan su id delante, para que no se
   /// crucen con las de otra del mismo archivo.
+  ///
+  /// Con [en], el documento lleva dentro sus notas incrustadas: cada una
+  /// sale en su recuadro, los encabezados tienen ancla y los enlaces a una
+  /// sección llevan a ella.
   String _htmlSeguro(
     List<md.Node> nodos,
     Map<String, String> anclas, {
     bool codigo = false,
     String nota = '',
+    _Compuesto? en,
   }) => nodos.map((nodo) {
     if (nodo is md.Text) {
       final texto = _escapar(nodo.text);
@@ -298,6 +380,7 @@ class PluginExportacion extends PluginNotekat {
     };
     // Una nota incrustada queda como un párrafo con su enlace.
     if (nodo.tag == NotaIncrustada.etiqueta) {
+      if (en != null) return _incrustada(nodo, anclas, nota, en);
       return '<p>${_htmlSeguro(nodo.children ?? [], anclas, nota: nota)}</p>';
     }
     if (!permitidas.contains(nodo.tag)) return _escapar(nodo.textContent);
@@ -306,12 +389,15 @@ class PluginExportacion extends PluginNotekat {
     }
     if (nodo.tag == 'br' || nodo.tag == 'hr') return '<${nodo.tag}>';
     if (nodo.tag == 'img') {
-      final origen = nodo.attributes['src'] ?? '';
+      final origen = _relativo(nodo.attributes['src'] ?? '', en);
       return _rutaAdjunto(origen)
           ? '<img src="${_escapar(origen)}" alt="${_escapar(nodo.attributes['alt'] ?? '')}">'
           : _escapar(nodo.attributes['alt'] ?? '');
     }
     var atributos = '';
+    if (en?.contenido.anclaTitulo(nodo) case final ancla?) {
+      atributos = ' id="${_escapar(ancla)}"';
+    }
     // Las notas al pie: la lista del final y los enlaces de ida y vuelta.
     String propio(String id) => _escapar('$nota-$id');
     if (nodo.tag == 'section') atributos = ' class="notas-pie"';
@@ -326,11 +412,13 @@ class PluginExportacion extends PluginNotekat {
         atributos += ' id="${propio(id)}"';
       }
     } else if (nodo.tag == 'a') {
-      final enlace = nodo.attributes['href'] ?? '';
+      final enlace = _relativo(nodo.attributes['href'] ?? '', en);
       final uri = Uri.tryParse(enlace);
-      final interno = enlace.startsWith('notekat:')
+      final interno = !enlace.startsWith('notekat:')
+          ? null
+          : en == null
           ? anclaInterna(anclas, enlace)
-          : null;
+          : en.plan.ancla(destinoInterno(enlace), en.contenido);
       if (interno != null) {
         atributos = ' href="#${_escapar(Uri.encodeComponent(interno))}"';
       } else if (uri != null &&
@@ -339,8 +427,40 @@ class PluginExportacion extends PluginNotekat {
         atributos = ' href="${_escapar(enlace)}" rel="noopener noreferrer"';
       }
     }
-    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], anclas, codigo: codigo || nodo.tag == 'pre', nota: nota)}</${nodo.tag}>';
+    return '<${nodo.tag}$atributos>${_htmlSeguro(nodo.children ?? [], anclas, codigo: codigo || nodo.tag == 'pre', nota: nota, en: en)}</${nodo.tag}>';
   }).join();
+
+  /// Con el contenido incluido, el enlace a un adjunto se hace relativo aquí
+  /// y no en el texto de la nota.
+  String _relativo(String ruta, _Compuesto? en) =>
+      en != null && ruta.startsWith('adjunto:')
+      ? en.adjuntos[ruta.substring(8)]?.enlaceExportado ?? ruta
+      : ruta;
+
+  /// `![[Nota]]` con el contenido incluido: la nota, o su sección, en un
+  /// recuadro con su título. La que no entra queda como su enlace y el
+  /// porqué; la que ya está más arriba, como un enlace que vuelve a ella.
+  String _incrustada(
+    md.Element nodo,
+    Map<String, String> anclas,
+    String nota,
+    _Compuesto en,
+  ) {
+    final enlace = _htmlSeguro(nodo.children ?? [], anclas, nota: nota, en: en);
+    final incrustacion = en.plan.de(nodo);
+    if (incrustacion == null) return '<p>$enlace</p>';
+    final dentro = incrustacion.contenido;
+    if (dentro == null) {
+      final vuelta = incrustacion.ancla;
+      return '<p class="incrustada-aviso">'
+          '${vuelta == null ? enlace : '<a href="#${_escapar(Uri.encodeComponent(vuelta))}">${_escapar(nodo.textContent)}</a>'}'
+          ' · ${_escapar(incrustacion.aviso ?? '')}</p>';
+    }
+    return '<section class="incrustada" id="${_escapar(dentro.ancla)}">'
+        '<p class="incrustada-titulo">${_escapar(incrustacion.titulo)}</p>'
+        '${dentro.vacio ? '<p class="incrustada-aviso">${_escapar(t('La nota está vacía.'))}</p>' : _htmlSeguro(dentro.nodos, anclas, nota: dentro.ancla, en: (plan: en.plan, contenido: dentro, adjuntos: en.adjuntos))}'
+        '</section>';
+  }
 
   /// Los mismos colores que la lectura con el tema claro.
   static const _coloresCodigo = {
@@ -403,6 +523,7 @@ class PluginExportacion extends PluginNotekat {
     List<Nota> notas,
     AjustesExportacion ajustes,
     Map<String, Adjunto> adjuntos,
+    PlanIncrustaciones? plan,
   ) async {
     final fuentes = await FuentesPdf.obtener();
     final fuente = fuentes.texto;
@@ -430,10 +551,11 @@ class PluginExportacion extends PluginNotekat {
       },
       // Deja sitio al pie y a algo de texto en la misma página.
       altoImagen: (pagina.height - 2 * margen) * .7,
+      plan: plan,
     );
     final bytes = ajustes.imagen;
     final imagen = bytes == null ? null : pdf.MemoryImage(bytes);
-    for (final nota in notas) {
+    for (final (indice, nota) in notas.indexed) {
       documento.addPage(
         pdf.MultiPage(
           pageTheme: pdf.PageTheme(
@@ -477,7 +599,10 @@ class PluginExportacion extends PluginNotekat {
               ),
             ],
             if (ajustes.titulo || ajustes.datos) pdf.SizedBox(height: 20),
-            ...maqueta.bloques(_analizar(nota.contenido)),
+            if (plan == null)
+              ...maqueta.bloques(_analizar(nota.contenido))
+            else
+              ...maqueta.contenido(plan.raices[indice]),
           ],
         ),
       );

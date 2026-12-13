@@ -1,5 +1,4 @@
 // ignore_for_file: deprecated_member_use
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
@@ -8,6 +7,7 @@ import '../../dominio/espacio.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 import '../componentes/icono_espacio.dart';
+import '../componentes/selector_carpeta.dart';
 import '../componentes/selector_espacio.dart';
 import '../tema_aplicacion.dart';
 
@@ -43,8 +43,7 @@ class _EstadoPanelUbicacion extends State<PanelUbicacion> {
   Future<void> _elegir([Espacio? espacio]) async {
     final String? carpeta;
     try {
-      carpeta =
-          await (widget.elegirCarpeta ?? () => FilePicker.getDirectoryPath())();
+      carpeta = await (widget.elegirCarpeta ?? seleccionarCarpeta)();
     } catch (error) {
       _informar('$error', fallo: true);
       return;

@@ -61,8 +61,9 @@ class MencionEnlace {
     if (completo.length <= largo) {
       return MencionEnlace(completo, inicio, fin, offset);
     }
-    // Una ventana alrededor de la mención, cortada por espacios.
-    var izquierda = (inicio - (largo - (fin - inicio)) ~/ 2).clamp(
+    // Una ventana alrededor de la mención, cortada por espacios. Si la
+    // mención no cabe, empieza en ella y se recorta con el texto.
+    var izquierda = (inicio - math.max(0, largo - (fin - inicio)) ~/ 2).clamp(
       0,
       completo.length - largo,
     );
@@ -75,14 +76,56 @@ class MencionEnlace {
       final espacio = completo.lastIndexOf(' ', derecha);
       if (espacio > fin) derecha = espacio;
     }
+    // Ningún corte parte un carácter: el de la izquierda lo deja fuera y el
+    // de la derecha también, salvo que no quedara nada que enseñar.
+    while (!_cortable(completo, izquierda)) {
+      izquierda++;
+    }
+    final tope = derecha;
+    while (!_cortable(completo, derecha)) {
+      derecha--;
+    }
+    if (derecha <= izquierda) {
+      derecha = tope;
+      while (!_cortable(completo, derecha)) {
+        derecha++;
+      }
+    }
     final antes = izquierda > 0 ? '…' : '';
     final despues = derecha < completo.length ? '…' : '';
     final corrimiento = antes.length - izquierda;
     return MencionEnlace(
       '$antes${completo.substring(izquierda, derecha)}$despues',
-      inicio + corrimiento,
-      fin + corrimiento,
+      inicio.clamp(izquierda, derecha) + corrimiento,
+      fin.clamp(izquierda, derecha) + corrimiento,
       offset,
     );
+  }
+
+  /// Lo que no se separa de lo anterior: las marcas que se combinan con una
+  /// letra o un emoji (tildes, selectores de variación, tonos de piel), lo que
+  /// sigue a un unificador y la segunda letra de una bandera.
+  ///
+  /// Tonos de piel y letras de bandera van por sus códigos y no por su
+  /// propiedad (`\p{Emoji_Modifier}`, `\p{Extended_Pictographic}`…): el motor
+  /// de Flutter no lleva los datos de emojis en todas las plataformas y allí
+  /// la expresión fallaría al crearse.
+  static final _pegado = RegExp(
+    r'[\p{Grapheme_Extend}\p{Mc}\u200D\u{1F3FB}-\u{1F3FF}]'
+    r'|(?<=\u200D)[\s\S]'
+    r'|(?<=(?<![\u{1F1E6}-\u{1F1FF}])(?:[\u{1F1E6}-\u{1F1FF}]{2})*'
+    r'[\u{1F1E6}-\u{1F1FF}])[\u{1F1E6}-\u{1F1FF}]',
+    unicode: true,
+  );
+
+  /// Si [texto] se puede cortar en [posicion] sin partir un carácter.
+  static bool _cortable(String texto, int posicion) {
+    if (posicion <= 0 || posicion >= texto.length) return true;
+    // La segunda mitad de un par sustituto.
+    if (texto.codeUnitAt(posicion) & 0xFC00 == 0xDC00 &&
+        texto.codeUnitAt(posicion - 1) & 0xFC00 == 0xD800) {
+      return false;
+    }
+    return _pegado.matchAsPrefix(texto, posicion) == null;
   }
 }

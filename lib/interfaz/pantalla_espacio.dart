@@ -25,6 +25,8 @@ import 'componentes/escucha_diferida.dart';
 import 'componentes/menu_color.dart';
 import 'edicion/adjuntos_entrantes.dart';
 import 'componentes/dialogo_importacion.dart';
+import 'componentes/dialogo_incrustadas.dart';
+import 'componentes/selector_carpeta.dart';
 import '../compartir/compartir.dart';
 import '../datos/ubicacion_boveda.dart';
 import 'tema_aplicacion.dart';
@@ -40,7 +42,9 @@ import 'componentes/pestanas_notas.dart';
 import 'componentes/grupos_pestanas.dart';
 import 'modulos/panel_pestanas.dart';
 import 'componentes/apertura_rapida.dart';
+import 'componentes/busqueda_en_lectura.dart';
 import 'componentes/aviso_solo_lectura.dart';
+import 'componentes/cambios_por_revisar.dart';
 import 'componentes/dialogo_ayuda.dart';
 import 'componentes/dialogo_historial.dart';
 import 'componentes/resolver_conflictos.dart';
@@ -57,6 +61,7 @@ import 'modulos/planificacion/panel_planificacion.dart';
 import 'modulos/panel_opciones.dart';
 import '../datos/notas_bienvenida.dart';
 import '../dominio/clave_busqueda.dart';
+import '../dominio/coincidencias_busqueda.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
@@ -74,6 +79,7 @@ import 'componentes/icono_espacio.dart';
 
 part 'pantalla_espacio/acciones_notas.dart';
 part 'pantalla_espacio/barras.dart';
+part 'pantalla_espacio/busquedas_guardadas.dart';
 part 'pantalla_espacio/comandos.dart';
 part 'pantalla_espacio/importacion.dart';
 
@@ -201,10 +207,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 control: true,
               ): () =>
             _editor.currentState?.abrirBusqueda(reemplazar: true),
-        const SingleActivator(LogicalKeyboardKey.f3): () =>
-            _editor.currentState?.siguienteCoincidencia(),
+        const SingleActivator(LogicalKeyboardKey.f3): _siguienteCoincidencia,
         const SingleActivator(LogicalKeyboardKey.f3, shift: true): () =>
-            _editor.currentState?.siguienteCoincidencia(anterior: true),
+            _siguienteCoincidencia(anterior: true),
       },
       con(LogicalKeyboardKey.keyS): () => unawaited(c.guardarPendientes()),
     };
@@ -263,46 +268,55 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   /// Lo que llega de otra aplicación se aplica solo; se avisa de lo que pide
-  /// atención: una nota cambiada en los dos sitios o un archivo borrado.
+  /// atención: una nota cambiada en los dos sitios o un archivo borrado. Si
+  /// llegan las dos cosas a la vez se dicen las dos. El aviso dura poco: lo
+  /// pendiente sigue en «Cambios por revisar», en la cabecera.
   void _avisarCambiosExternos() {
     final cambios = c.avisosDisco.value;
     if (cambios == null || !mounted) return;
     final copias = cambios.copias;
     final borradas = cambios.aPapelera;
-    if (copias.isNotEmpty) {
-      mostrarAviso(
-        context,
-        copias.length == 1
-            ? t(
-                '«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.',
-                {'titulo': copias.single},
-              )
-            : t(
-                '{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.',
-                {'cantidad': copias.length},
+    if (copias.isEmpty && borradas.isEmpty) return;
+    mostrarAviso(
+      context,
+      [
+        if (copias.length == 1)
+          t(
+            '«{titulo}» ha cambiado aquí y en otra aplicación a la vez: tienes las dos versiones.',
+            {'titulo': copias.single},
+          )
+        else if (copias.isNotEmpty)
+          t(
+            '{cantidad} notas han cambiado aquí y en otra aplicación a la vez: tienes las dos versiones de cada una.',
+            {'cantidad': copias.length},
+          ),
+        if (borradas.length == 1)
+          t(
+            'El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.',
+            {'titulo': borradas.single},
+          )
+        else if (borradas.isNotEmpty)
+          t(
+            'Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.',
+            {'cantidad': borradas.length},
+          ),
+      ].join(' '),
+      accion: copias.isEmpty
+          ? SnackBarAction(label: t('Ver papelera'), onPressed: _verPapelera)
+          : SnackBarAction(
+              label: t('Revisar'),
+              onPressed: () => mostrarCambiosPorRevisar(
+                context,
+                c,
+                alVerPapelera: _verPapelera,
               ),
-      );
-    } else if (borradas.isNotEmpty) {
-      mostrarAviso(
-        context,
-        borradas.length == 1
-            ? t(
-                'El archivo de «{titulo}» se ha borrado fuera de Notekat: la nota está en la papelera.',
-                {'titulo': borradas.single},
-              )
-            : t(
-                'Los archivos de {cantidad} notas se han borrado fuera de Notekat: están en la papelera.',
-                {'cantidad': borradas.length},
-              ),
-        accion: SnackBarAction(
-          label: t('Ver papelera'),
-          onPressed: () {
-            _cambiarModulo('notas');
-            c.cambiarFiltro(FiltroNotas.papelera);
-          },
-        ),
-      );
-    }
+            ),
+    );
+  }
+
+  void _verPapelera() {
+    _cambiarModulo('notas');
+    c.cambiarFiltro(FiltroNotas.papelera);
   }
 
   /// Lo que no se pudo leer al abrir sigue en el disco: se dice dónde, para
@@ -357,6 +371,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_teclaSinFoco);
     _focoPantalla.dispose();
+    _vueltaALista.dispose();
     // Al abrir otra bóveda, la pantalla nueva ya ha puesto el suyo.
     if (VentanaEscritorio.instancia.antesDeCerrar == _guardarAntesDeCerrar) {
       VentanaEscritorio.instancia.antesDeCerrar = null;
@@ -387,12 +402,67 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         : AppExitResponse.cancel;
   }
 
+  bool _preguntandoCierre = false;
+
+  /// No se cierra con cambios sin escribir: si el guardado falla, se dice y
+  /// se ofrece reintentar. Lo escrito sigue en pantalla mientras tanto.
   Future<bool> _guardarAntesDeCerrar() async {
-    await c.guardarPendientes();
-    if (c.estadoGuardado == EstadoGuardado.error) return false;
-    await _sincronizacion.alCerrar();
-    await c.guardarPendientes();
-    return c.estadoGuardado != EstadoGuardado.error;
+    if (_preguntandoCierre) return false;
+    while (true) {
+      await c.guardarPendientes();
+      if (c.estadoGuardado != EstadoGuardado.error) {
+        await _sincronizacion.alCerrar();
+        await c.guardarPendientes();
+        if (c.estadoGuardado != EstadoGuardado.error) return true;
+      }
+      if (!mounted) return false;
+      _preguntandoCierre = true;
+      final bool? reintentar;
+      try {
+        reintentar = await showDialog<bool>(
+          context: context,
+          builder: (contexto) => AlertDialog(
+            key: const Key('cierre-sin-guardar'),
+            scrollable: true,
+            title: Text(t('No se han podido guardar los últimos cambios')),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t(
+                      'Notekat sigue abierto para que no se pierdan: lo que has escrito está en pantalla. Comprueba que la carpeta de la bóveda está disponible y vuelve a intentarlo.',
+                    ),
+                  ),
+                  if (c.errorGuardado case final error?) ...[
+                    const SizedBox(height: 12),
+                    SelectableText(
+                      error,
+                      style: Theme.of(contexto).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(contexto, false),
+                child: Text(t('Seguir en Notekat')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(contexto, true),
+                child: Text(t('Reintentar')),
+              ),
+            ],
+          ),
+        );
+      } finally {
+        _preguntandoCierre = false;
+      }
+      if (reintentar != true) return false;
+    }
   }
 
   @override
@@ -496,6 +566,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 accionesNotas: _accionesNotas,
                 accionesCarpeta: _accionesCarpeta,
                 accionesColumna: _accionesColumna(),
+                accionesBusqueda: _accionesBusqueda,
+                alGuardarBusqueda: _guardarBusqueda,
+                vueltaALista: _vueltaALista,
                 alMoverCarpeta: _moverCarpeta,
                 alVaciarPapelera: _vaciarPapelera,
                 sincronizacion: _sincronizacion,
@@ -508,7 +581,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                   // Con una búsqueda escrita, la nota se abre donde aparece.
                   final coincidencia = _primeraCoincidencia(nota, c.busqueda);
                   if (coincidencia != null) {
-                    _abrirEnPosicion(nota.id, coincidencia);
+                    _abrirResultado(nota, coincidencia);
                     return;
                   }
                   setState(() => _modulo = 'notas');
@@ -759,6 +832,83 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     return posiciones.isEmpty ? null : posiciones.reduce(min);
   }
 
+  /// Lo buscado al llegar a una nota desde unos resultados mientras se lee.
+  BusquedaLectura get _busquedaLectura => BusquedaLectura.de(c);
+
+  /// Pide a la lista de notas que lleve el foco a la nota abierta.
+  final _vueltaALista = VueltaALista();
+
+  /// Abre un resultado de la búsqueda de la lista donde aparece lo buscado.
+  /// Quien está leyendo sigue leyendo, con las coincidencias señaladas y la
+  /// lista a la que volver; al escribir, el cursor queda en la primera.
+  void _abrirResultado(Nota nota, int offset) {
+    final consulta = c.busqueda;
+    final filtro = c.filtro;
+    final carpeta = c.carpeta;
+    final etiqueta = c.tag;
+    _cambiarModulo('notas');
+    c.seleccionarNota(nota.id);
+    final leyendo = _busquedaLectura.abrir(
+      nota: nota.id,
+      consulta: consulta,
+      terminos: palabrasBusqueda(consulta),
+      alVolver: () => _volverALista(consulta, filtro, carpeta, etiqueta),
+    );
+    if (!leyendo) {
+      _abrirEnPosicion(nota.id, offset);
+      return;
+    }
+    // En una pantalla táctil ancha la lista sigue al lado con su buscador:
+    // se le quita el foco para que el teclado no tape lo que se va a leer.
+    final tactil =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (tactil) FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  /// «Volver a resultados»: la lista de notas como estaba al abrir el
+  /// resultado, con el foco en él. En estrecho la lista está en el cajón; en
+  /// ancho sigue a la vista y, si se había ocultado, vuelve a mostrarse.
+  void _volverALista(
+    String consulta,
+    FiltroNotas filtro,
+    String? carpeta,
+    String? etiqueta,
+  ) {
+    // Solo si ha cambiado entretanto: ponerlos de nuevo desmarcaría las
+    // notas seleccionadas.
+    if (c.filtro != filtro || c.carpeta != carpeta || c.tag != etiqueta) {
+      c.cambiarFiltro(filtro, enCarpeta: carpeta, conEtiqueta: etiqueta);
+    }
+    if (c.busqueda != consulta) c.cambiarBusqueda(consulta);
+    final estructura = _estructura.currentState;
+    if (estructura?.hasDrawer ?? false) {
+      estructura!.openDrawer();
+    } else {
+      if (_concentracionActiva) _alternarConcentracion();
+      if (!_bovedaVisible) _alternarBoveda();
+    }
+    // La lista puede no estar aún en pantalla: se le pide cuando ya lo está.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _vueltaALista.pedir();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// F3 recorre lo que se esté buscando: leyendo, lo que trajo hasta la
+  /// nota; al escribir, lo del buscador de la nota.
+  void _siguienteCoincidencia({bool anterior = false}) {
+    final lectura = _busquedaLectura;
+    if (!lectura.activaEn(c.notaSeleccionada?.id ?? '')) {
+      _editor.currentState?.siguienteCoincidencia(anterior: anterior);
+    } else if (anterior) {
+      lectura.anterior();
+    } else {
+      lectura.siguiente();
+    }
+  }
+
   void _abrirEnPosicion(String notaId, int offset) {
     _cambiarModulo('notas');
     c.seleccionarNota(notaId);
@@ -836,6 +986,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     ),
     ..._accionesPlantilla(),
     ..._accionesCrear(dentroDe: c.carpeta ?? ''),
+    if (c.busquedaGuardable)
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.bookmark_add_outlined, size: 18),
+        onPressed: _guardarBusqueda,
+        child: Text(t('Guardar búsqueda')),
+      ),
     if (c.notas.any((nota) => nota.eliminada)) ...[
       const Divider(),
       MenuItemButton(

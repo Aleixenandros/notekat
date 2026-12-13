@@ -93,9 +93,7 @@ extension _ImportacionPantalla on _EstadoPantallaEspacio {
     try {
       final List<ArchivoOrigen> archivos;
       if (puedeImportarCarpeta) {
-        final ruta = await FilePicker.getDirectoryPath(
-          dialogTitle: t('Importar carpeta'),
-        );
+        final ruta = await seleccionarCarpeta(titulo: t('Importar carpeta'));
         if (ruta == null) return;
         archivos = await archivosDeCarpeta(ruta);
       } else {

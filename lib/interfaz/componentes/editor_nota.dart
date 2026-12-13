@@ -31,6 +31,7 @@ import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import 'apertura_rapida.dart';
 import 'aviso_solo_lectura.dart';
+import 'busqueda_en_lectura.dart';
 import 'dialogos_insercion.dart';
 import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
@@ -56,6 +57,11 @@ class EditorNota extends StatefulWidget {
     required this.acciones,
     this.compartir,
   });
+
+  /// Por debajo de este ancho el editor es el de un teléfono: la barra de
+  /// formato cabe en una línea y, con el teclado en pantalla, baja hasta él.
+  static const anchoCompacto = 580.0;
+
   final bool sinDistracciones;
   final Nota nota;
   final ControladorBoveda controller;
@@ -74,6 +80,13 @@ typedef _Recuerdo = ({
   double? editor,
   double? lectura,
 });
+
+/// Lo que hay en lo alto de una nota, para seguir en ello al cambiar de
+/// modo. Entre escribir y dividir es un renglón del texto y cuánto asoma
+/// por arriba, aunque se reparta en otro ancho. La lectura no tiene
+/// posiciones de texto: con ella se iguala la proporción recorrida, como
+/// entre las dos mitades.
+typedef _Sitio = ({double recorrido, TextPosition? renglon, double asoma});
 
 class EstadoEditorNota extends State<EditorNota> {
   late ControladorTextoNota _texto;
@@ -96,6 +109,18 @@ class EstadoEditorNota extends State<EditorNota> {
   /// Una mitad de la vista dividida está siguiendo a la otra: su movimiento
   /// no debe arrastrar de vuelta a la primera.
   bool _acompanando = false;
+
+  /// El modo y la nota que se enseñaron la última vez: si cambia el modo y
+  /// no la nota, lo que se veía arriba sigue arriba.
+  ModoEditor? _modoVisto;
+  String? _notaVista;
+
+  /// Dentro de la lectura, para dar con lo que la desplaza cuando va a solas.
+  final _dentroLectura = GlobalKey();
+
+  /// Adónde se llevó la nota en el último cambio de modo y qué había allí:
+  /// mientras no se desplace, de ahí se vuelve justo a donde se estaba.
+  ({_Sitio sitio, double pixeles})? _sitioPuesto;
 
   /// Cómo se dejó cada nota: al volver a su pestaña el cursor y las dos
   /// vistas siguen donde estaban. Dura lo que la sesión, aunque el editor se
@@ -227,6 +252,111 @@ class EstadoEditorNota extends State<EditorNota> {
       desplazamiento.jumpTo((punto ?? 0).clamp(0.0, posicion.maxScrollExtent));
     }
     _acompanando = false;
+  }
+
+  ScrollPosition? get _sitioEdicion =>
+      _desplazamientoEditor.positions.length == 1
+      ? _desplazamientoEditor.position
+      : null;
+
+  /// A solas, la lectura no usa [_desplazamientoLectura]: se busca desde
+  /// dentro.
+  ScrollPosition? get _sitioLectura => _dentroLectura.currentContext
+      ?.findAncestorStateOfType<ScrollableState>()
+      ?.position;
+
+  /// Al pasar de [antes] a [ahora] se sigue en el mismo sitio de la nota.
+  /// Se llama con lo de [antes] todavía en pantalla.
+  void _conservarSitio(ModoEditor antes, ModoEditor ahora) {
+    final leyendo = antes == ModoEditor.leer;
+    final origen = leyendo ? _sitioLectura : _sitioEdicion;
+    if (origen == null || !origen.hasContentDimensions) return;
+    final puesto = _sitioPuesto;
+    final sitio = puesto != null && (puesto.pixeles - origen.pixels).abs() < .5
+        ? puesto.sitio
+        : _sitioDe(origen, conRenglon: !leyendo);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final destino = ahora == ModoEditor.leer ? _sitioLectura : _sitioEdicion;
+      if (destino == null || !destino.hasContentDimensions) return;
+      final renglon = ahora == ModoEditor.leer ? null : sitio.renglon;
+      final punto = renglon == null
+          ? sitio.recorrido * destino.maxScrollExtent
+          : _alturaDeRenglon(renglon) + sitio.asoma;
+      _acompanando = true;
+      destino.jumpTo(punto.clamp(0.0, destino.maxScrollExtent));
+      _acompanando = false;
+      _sitioPuesto = (sitio: sitio, pixeles: destino.pixels);
+      if (ahora == ModoEditor.dividir) {
+        _acompanar(_desplazamientoEditor, _desplazamientoLectura);
+      }
+    });
+  }
+
+  /// Lo que hay en lo alto de [origen]. La proporción recorrida vale para
+  /// cualquier vista; [conRenglon], al escribir, se anota además el renglón.
+  _Sitio _sitioDe(ScrollPosition origen, {required bool conRenglon}) {
+    final recorrido = origen.maxScrollExtent <= 0
+        ? 0.0
+        : (origen.pixels / origen.maxScrollExtent).clamp(0.0, 1.0);
+    final render = conRenglon ? _renderTexto : null;
+    final vista = render == null
+        ? null
+        : RenderAbstractViewport.maybeOf(render);
+    if (render == null || vista == null) {
+      return (recorrido: recorrido, renglon: null, asoma: 0);
+    }
+    final oculto = origen.pixels - vista.getOffsetToReveal(render, 0).offset;
+    if (oculto <= 0) {
+      // Aún se ve dónde empieza el texto: se vuelve al principio de la nota,
+      // por mucho que ocupe el título encima.
+      return (
+        recorrido: recorrido,
+        renglon: const TextPosition(offset: 0),
+        asoma: double.negativeInfinity,
+      );
+    }
+    final renglon = render.getPositionForPoint(
+      render.localToGlobal(Offset(0, oculto)),
+    );
+    return (
+      recorrido: recorrido,
+      renglon: renglon,
+      asoma: oculto - render.getLocalRectForCaret(renglon).top,
+    );
+  }
+
+  /// Lo que dibuja el texto que se escribe. Como `_campo?.renderEditable`,
+  /// pero sin recorrer los elementos: sirve mientras se construye la pantalla.
+  RenderEditable? get _renderTexto {
+    RenderEditable? hallado;
+    void visitar(RenderObject objeto) {
+      if (hallado != null) return;
+      if (objeto is RenderEditable) {
+        hallado = objeto;
+      } else {
+        objeto.visitChildren(visitar);
+      }
+    }
+
+    final raiz = _campoTexto.currentContext?.findRenderObject();
+    if (raiz != null) visitar(raiz);
+    return hallado;
+  }
+
+  /// Desplazamiento que deja el renglón de [posicion] en lo alto del texto.
+  double _alturaDeRenglon(TextPosition posicion) {
+    final render = _renderTexto;
+    final vista = render == null
+        ? null
+        : RenderAbstractViewport.maybeOf(render);
+    if (render == null || vista == null) return 0;
+    final dentro = TextPosition(
+      offset: math.min(posicion.offset, _texto.text.length),
+    );
+    return vista
+        .getOffsetToReveal(render, 0, rect: render.getLocalRectForCaret(dentro))
+        .offset;
   }
 
   void _alEditarTexto() {
@@ -787,8 +917,21 @@ class EstadoEditorNota extends State<EditorNota> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _foco.requestFocus();
       });
+      _mostrarCursor();
     }
   }
+
+  /// Tras un cambio hecho desde un botón o un atajo, lleva la vista al
+  /// cursor: el campo solo lo hace cuando se teclea, y con el teclado en
+  /// pantalla lo cambiado puede quedar fuera de lo poco que se ve.
+  void _mostrarCursor() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      final seleccion = _texto.selection;
+      if (mounted && seleccion.isValid) {
+        _campo?.bringIntoView(seleccion.extent);
+      }
+    })
+    ..ensureVisualUpdate();
 
   Future<void> _insertarEmoticono() async {
     final id = widget.nota.id;
@@ -804,6 +947,7 @@ class EstadoEditorNota extends State<EditorNota> {
     _restaurandoHistorial = true;
     _texto.value = valor;
     _restaurandoHistorial = false;
+    _mostrarCursor();
   }
 
   void abrirBusqueda({bool reemplazar = false}) {
@@ -1393,13 +1537,35 @@ class EstadoEditorNota extends State<EditorNota> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final compacto = constraints.maxWidth < 580;
+            final compacto = constraints.maxWidth < EditorNota.anchoCompacto;
             final mode = nota.eliminada
                 ? (_buscarVisible ? ModoEditor.editar : ModoEditor.leer)
                 : c.modoEditor == ModoEditor.dividir &&
                       (widget.sinDistracciones || constraints.maxWidth < 700)
                 ? ModoEditor.editar
                 : c.modoEditor;
+            // También cambia el modo al plegar un panel o estrechar la
+            // ventana: se mira aquí, con el ancho ya sabido.
+            final previo = _modoVisto;
+            if (_notaVista != nota.id) {
+              _sitioPuesto = null;
+            } else if (previo != null && previo != mode) {
+              _conservarSitio(previo, mode);
+            }
+            _modoVisto = mode;
+            _notaVista = nota.id;
+            final conFormato =
+                !widget.sinDistracciones &&
+                mode != ModoEditor.leer &&
+                !nota.eliminada;
+            // En el teléfono, mientras se escribe con el teclado en pantalla,
+            // la barra de formato baja a tocarlo y el pie se aparta: lo poco
+            // que queda a la vista es para el texto. Los modos, arriba,
+            // siguen siendo la salida. El `Scaffold` ya descuenta el teclado
+            // de su `MediaQuery`: se lee de la ventana.
+            final ventana = MediaQueryData.fromView(View.of(context));
+            final sobreTeclado =
+                compacto && conFormato && ventana.viewInsets.bottom > 0;
             final contenido = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1413,33 +1579,9 @@ class EstadoEditorNota extends State<EditorNota> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.folder_open_outlined,
-                                size: 15,
-                                color: TemaAplicacion.tenue(context),
-                              ),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  nota.carpeta.isEmpty
-                                      ? nombreEspacio(
-                                          c.espacios.firstWhere(
-                                            (e) => e.id == nota.espacio,
-                                            orElse: () => c.espacios.first,
-                                          ),
-                                        )
-                                      : RutaCarpeta.legible(nota.carpeta),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: TemaAplicacion.tenue(context),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: _cabecera(
+                            context,
+                            conTitulo: mode == ModoEditor.dividir,
                           ),
                         ),
                         if (!nota.eliminada) ...[
@@ -1512,12 +1654,19 @@ class EstadoEditorNota extends State<EditorNota> {
                       ),
                     ],
                   ),
+                // Leyendo, lo buscado al llegar desde unos resultados.
+                if (mode == ModoEditor.leer)
+                  BarraBusquedaLectura(
+                    busqueda: BusquedaLectura.de(c),
+                    nota: nota.id,
+                  ),
                 if (_buscarVisible) _barraBusqueda(),
-                if (!widget.sinDistracciones &&
-                    mode != ModoEditor.leer &&
-                    !nota.eliminada)
+                if (conFormato && !sobreTeclado)
                   _barraFormato(context, compacto),
                 Expanded(
+                  // Con clave, el texto sigue siendo el mismo cuando la
+                  // barra de formato cambia de sitio al salir el teclado.
+                  key: const ValueKey('texto-nota'),
                   child: ZonaSoltarAdjuntos(
                     habilitada: !nota.eliminada,
                     alSoltar: _adjuntarArchivos,
@@ -1527,13 +1676,27 @@ class EstadoEditorNota extends State<EditorNota> {
                             // Las dos mitades empiezan a la misma altura.
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(child: _panelEdicion(context, true)),
+                              Expanded(
+                                child: _MitadDividida(
+                                  clave: 'mitad-markdown',
+                                  rotulo: t('Markdown'),
+                                  child: _panelEdicion(
+                                    context,
+                                    true,
+                                    dividida: true,
+                                  ),
+                                ),
+                              ),
                               VerticalDivider(width: 1),
                               Expanded(
-                                child: _vistaPrevia(
-                                  context,
-                                  true,
-                                  dividida: true,
+                                child: _MitadDividida(
+                                  clave: 'mitad-vista-previa',
+                                  rotulo: t('Vista previa'),
+                                  child: _vistaPrevia(
+                                    context,
+                                    true,
+                                    dividida: true,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1544,7 +1707,31 @@ class EstadoEditorNota extends State<EditorNota> {
                   ),
                 ),
                 if (!widget.sinDistracciones) Divider(),
-                if (!widget.sinDistracciones)
+                if (sobreTeclado)
+                  // Sus menús se abren hacia arriba y caben en lo que el
+                  // teclado deja libre; lo que no quepa se desplaza.
+                  MenuTheme(
+                    data: MenuThemeData(
+                      style: (MenuTheme.of(context).style ?? const MenuStyle())
+                          .copyWith(
+                            maximumSize: WidgetStatePropertyAll(
+                              Size(
+                                double.infinity,
+                                math.max(
+                                  120,
+                                  ventana.size.height -
+                                      ventana.viewInsets.bottom -
+                                      ventana.padding.top -
+                                      _altoBarraCompacta -
+                                      8,
+                                ),
+                              ),
+                            ),
+                          ),
+                    ),
+                    child: _barraFormato(context, compacto),
+                  )
+                else if (!widget.sinDistracciones)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 22, vertical: 8),
                     child: Row(
@@ -1586,6 +1773,9 @@ class EstadoEditorNota extends State<EditorNota> {
                 ? 520.0
                 : widget.sinDistracciones
                 ? 180.0
+                // Sin pie ni navegación, cabe sin desplazar todo el editor.
+                : sobreTeclado
+                ? 240.0
                 : (compacto ? 320.0 : 360.0);
             return CallbackShortcuts(
               bindings: {
@@ -1830,6 +2020,7 @@ class EstadoEditorNota extends State<EditorNota> {
 
   /// Lado de cada botón de la barra estrecha: cómodo para el dedo.
   static const _ladoCompacto = 40.0;
+  static const _altoBarraCompacta = 43.0;
   static const _anchoSeparador = 11.0;
   static const _anchoEncabezados = 60.0;
 
@@ -1918,7 +2109,7 @@ class EstadoEditorNota extends State<EditorNota> {
       ].where((menu) => menu.isNotEmpty).toList();
       return SizedBox(
         key: const Key('barra-formato'),
-        height: 43,
+        height: _altoBarraCompacta,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: margen),
           child: Row(
@@ -2028,11 +2219,18 @@ class EstadoEditorNota extends State<EditorNota> {
                 if (nivel == 0)
                   const Icon(Icons.title, size: 18)
                 else
-                  Text(
-                    'T$nivel',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                  // Hace de icono: con el texto del sistema ampliado se
+                  // encoge hasta caber en su hueco de la barra.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'T$nivel',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 const Icon(Icons.arrow_drop_down, size: 18),
@@ -2122,23 +2320,110 @@ class EstadoEditorNota extends State<EditorNota> {
         ),
       ),
       if (!widget.sinDistracciones && !widget.nota.eliminada)
-        IconButton(
-          tooltip: t(
-            widget.nota.favorita ? 'Quitar de favoritas' : 'Añadir a favoritas',
-          ),
-          onPressed: () => widget.controller.alternarFavorita(widget.nota.id),
-          icon: Icon(
-            widget.nota.favorita
-                ? Icons.star_rounded
-                : Icons.star_outline_rounded,
-            color: widget.nota.favorita
-                ? Theme.of(context).colorScheme.primary
-                : null,
-            size: 21,
-          ),
-        ),
+        _favorita(context),
     ],
   );
+
+  Widget _favorita(BuildContext context) => IconButton(
+    tooltip: t(
+      widget.nota.favorita ? 'Quitar de favoritas' : 'Añadir a favoritas',
+    ),
+    onPressed: () => widget.controller.alternarFavorita(widget.nota.id),
+    icon: Icon(
+      widget.nota.favorita ? Icons.star_rounded : Icons.star_outline_rounded,
+      color: widget.nota.favorita
+          ? Theme.of(context).colorScheme.primary
+          : null,
+      size: 21,
+    ),
+  );
+
+  /// Lo que dice de qué nota son las herramientas: su carpeta y, en la
+  /// vista dividida, también el título y la favorita. Así van una sola vez,
+  /// sobre las dos mitades, y dejan su altura al texto.
+  Widget _cabecera(BuildContext context, {required bool conTitulo}) {
+    final c = widget.controller;
+    final nota = widget.nota;
+    final ruta = Row(
+      children: [
+        Icon(
+          Icons.folder_open_outlined,
+          size: 15,
+          color: TemaAplicacion.tenue(context),
+        ),
+        SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            nota.carpeta.isEmpty
+                ? nombreEspacio(
+                    c.espacios.firstWhere(
+                      (e) => e.id == nota.espacio,
+                      orElse: () => c.espacios.first,
+                    ),
+                  )
+                : RutaCarpeta.legible(nota.carpeta),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: TemaAplicacion.tenue(context),
+            ),
+          ),
+        ),
+      ],
+    );
+    if (!conTitulo) return ruta;
+    final estilo = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.2,
+      height: 1.25,
+      color: Theme.of(context).colorScheme.onSurface,
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ruta,
+              const SizedBox(height: 2),
+              LayoutBuilder(
+                builder: (context, limites) {
+                  final titulo = Text(
+                    nota.titulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: estilo,
+                  );
+                  // Solo si no cabe entero hace falta leerlo aparte.
+                  final medidor = TextPainter(
+                    text: TextSpan(
+                      text: nota.titulo,
+                      style: DefaultTextStyle.of(context).style.merge(estilo),
+                    ),
+                    maxLines: 2,
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                  )..layout(maxWidth: limites.maxWidth);
+                  final cortado = medidor.didExceedMaxLines;
+                  medidor.dispose();
+                  return InkWell(
+                    onTap: widget.alRenombrar,
+                    child: cortado
+                        ? Tooltip(message: nota.titulo, child: titulo)
+                        : titulo,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        _favorita(context),
+      ],
+    );
+  }
 
   TextStyle _estiloPie(BuildContext context) => TextStyle(
     fontSize: 11.5,
@@ -2219,21 +2504,33 @@ class EstadoEditorNota extends State<EditorNota> {
     letterSpacing: 0,
   );
 
-  /// El título se desplaza con el texto, como en la lectura.
-  Widget _panelEdicion(BuildContext context, bool estrecho) {
+  /// El título se desplaza con el texto, como en la lectura. En la vista
+  /// [dividida] va en la cabecera común y aquí solo queda el texto.
+  Widget _panelEdicion(
+    BuildContext context,
+    bool estrecho, {
+    bool dividida = false,
+  }) {
     _texto.esquema = EsquemaEditor.valido(
       widget.controller.preferencias['colores_editor'],
     );
-    return _conTamano(context, _edicion(context, estrecho));
+    return _conTamano(context, _edicion(context, estrecho, dividida: dividida));
   }
 
-  Widget _edicion(BuildContext context, bool estrecho) => LayoutBuilder(
+  /// Hueco sobre el texto de cada mitad de la vista dividida.
+  static const _margenDividida = 16.0;
+
+  Widget _edicion(
+    BuildContext context,
+    bool estrecho, {
+    bool dividida = false,
+  }) => LayoutBuilder(
     key: _campoEdicion,
     builder: (context, limites) => SingleChildScrollView(
       controller: _desplazamientoEditor,
       padding: EdgeInsets.fromLTRB(
         estrecho ? 24 : 48,
-        28,
+        dividida ? _margenDividida : 28,
         estrecho ? 24 : 48,
         40,
       ),
@@ -2242,8 +2539,7 @@ class EstadoEditorNota extends State<EditorNota> {
           constraints: BoxConstraints(maxWidth: _medida),
           child: Column(
             children: [
-              _titulo(context),
-              const SizedBox(height: 20),
+              if (!dividida) ...[_titulo(context), const SizedBox(height: 20)],
               KeyedSubtree(
                 key: ValueKey('edicion-${widget.nota.id}'),
                 child: CallbackShortcuts(
@@ -2322,7 +2618,10 @@ class EstadoEditorNota extends State<EditorNota> {
                           contextMenuBuilder: _menuTexto,
                           // Ocupa lo que se ve para poder pulsar en cualquier parte.
                           minLines:
-                              ((limites.maxHeight - 130) /
+                              ((limites.maxHeight -
+                                          (dividida
+                                              ? _margenDividida + 40
+                                              : 130)) /
                                       (MediaQuery.textScalerOf(context)
                                               .scale(_estiloEdicion.fontSize!) *
                                           _estiloEdicion.height!))
@@ -2393,7 +2692,8 @@ class EstadoEditorNota extends State<EditorNota> {
     bool compacto, {
     bool dividida = false,
   }) {
-    // Junto al editor, sin la fecha, el texto queda a la altura del suyo.
+    // Junto al editor, sin título ni fecha, el texto queda a la altura del
+    // suyo.
     final conDatos = !widget.sinDistracciones && !dividida;
     return SingleChildScrollView(
       key: PageStorageKey('preview-${widget.nota.id}'),
@@ -2401,17 +2701,19 @@ class EstadoEditorNota extends State<EditorNota> {
       controller: dividida ? _desplazamientoLectura : null,
       padding: EdgeInsets.fromLTRB(
         compacto ? 24 : 48,
-        28,
+        dividida ? _margenDividida : 28,
         compacto ? 24 : 48,
         60,
       ),
       child: Center(
+        key: _dentroLectura,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: _medida),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _titulo(context),
+              // En la vista dividida el título va en la cabecera común.
+              if (!dividida) _titulo(context),
               if (conDatos) SizedBox(height: 8),
               if (conDatos)
                 Text(
@@ -2421,7 +2723,7 @@ class EstadoEditorNota extends State<EditorNota> {
                     color: TemaAplicacion.tenue(context),
                   ),
                 ),
-              SizedBox(height: dividida ? 20 : 28),
+              if (!dividida) SizedBox(height: 28),
               if (_viva.contenido.trim().isEmpty)
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 50),
@@ -2436,15 +2738,21 @@ class EstadoEditorNota extends State<EditorNota> {
                     ),
                   ),
                 ),
-              // Una sola zona de selección para toda la nota: arrastrando se
-              // pasa de un párrafo, una lista o una tabla a lo siguiente.
-              SelectionArea(
-                child: LayoutBuilder(
-                  builder: (context, limites) => _cuerpoLectura(
-                    context,
-                    _viva.contenido,
-                    origen: _viva,
-                    ancho: limites.maxWidth,
+              // Lo buscado al llegar desde unos resultados se señala encima.
+              ResaltadoLectura(
+                busqueda: BusquedaLectura.de(widget.controller),
+                nota: widget.nota.id,
+                texto: _viva.contenido,
+                // Una sola zona de selección para toda la nota: arrastrando
+                // se pasa de un párrafo, una lista o una tabla a lo siguiente.
+                child: SelectionArea(
+                  child: LayoutBuilder(
+                    builder: (context, limites) => _cuerpoLectura(
+                      context,
+                      _viva.contenido,
+                      origen: _viva,
+                      ancho: limites.maxWidth,
+                    ),
                   ),
                 ),
               ),
@@ -2872,4 +3180,107 @@ class _SitioSugerencias extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_SitioSugerencias anterior) => anterior.ancla != ancla;
+}
+
+/// Una mitad de la vista dividida: su rótulo, siempre a la vista, y debajo
+/// su texto. El rótulo de la que tiene el foco se distingue por algo más que
+/// el color: la letra gruesa y una raya debajo; a quien no ve se le dice.
+class _MitadDividida extends StatefulWidget {
+  _MitadDividida({
+    required this.clave,
+    required this.rotulo,
+    required this.child,
+  }) : super(key: ValueKey(clave));
+
+  /// Con ella se dan nombre la mitad y su rótulo.
+  final String clave;
+  final String rotulo;
+  final Widget child;
+
+  @override
+  State<_MitadDividida> createState() => _EstadoMitadDividida();
+}
+
+class _EstadoMitadDividida extends State<_MitadDividida> {
+  final _foco = FocusNode(debugLabel: 'mitad de la vista dividida');
+  bool _activa = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Al dividir con el cursor ya en el texto, el foco no cambia: se mira.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mirarFoco());
+  }
+
+  void _mirarFoco() {
+    if (mounted && _foco.hasFocus != _activa) {
+      setState(() => _activa = _foco.hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _foco.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme;
+    return Focus(
+      focusNode: _foco,
+      // Solo sabe si el foco está dentro: ni lo toma ni cuenta al recorrer.
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (_) => _mirarFoco(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            key: ValueKey('rotulo-${widget.clave}'),
+            container: true,
+            header: true,
+            label: _activa
+                ? t('{panel}, panel activo', {'panel': widget.rotulo})
+                : widget.rotulo,
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Container(
+                    key: _activa ? const Key('raya-mitad-activa') : null,
+                    padding: const EdgeInsets.only(bottom: 2),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          width: 2,
+                          color: _activa ? color.primary : Colors.transparent,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      widget.rotulo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.3,
+                        fontWeight: _activa ? FontWeight.w700 : FontWeight.w500,
+                        color: _activa
+                            ? color.onSurface
+                            : TemaAplicacion.tenue(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: widget.child),
+        ],
+      ),
+    );
+  }
 }

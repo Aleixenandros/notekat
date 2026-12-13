@@ -18,9 +18,16 @@ enum ResolucionConflicto {
   combinada,
 }
 
-/// Parejas pendientes en todos los espacios.
-List<ParejaConflicto> conflictosPendientes(ControladorBoveda controlador) =>
-    parejasEnConflicto(controlador.todasLasNotas);
+/// Parejas que la sincronización ha dejado pendientes, en todos los espacios.
+/// Con [externas], las que dejó otra aplicación al escribir el archivo de una
+/// nota que aquí tenía cambios sin guardar.
+List<ParejaConflicto> conflictosPendientes(
+  ControladorBoveda controlador, {
+  bool externas = false,
+}) => [
+  for (final pareja in parejasEnConflicto(controlador.todasLasNotas))
+    if (pareja.externa == externas) pareja,
+];
 
 /// Aplica [resolucion] a [pareja]. Con [ResolucionConflicto.combinada] hace
 /// falta [contenido]. Nada se borra: la versión descartada queda en el

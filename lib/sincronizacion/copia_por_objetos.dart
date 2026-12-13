@@ -55,6 +55,7 @@ abstract final class CopiaPorObjetos {
       for (final nota in porId.values) huellaNota(nota): nota,
     };
     final notas = <Map<String, Object?>>[];
+    final sinLeer = <String>{};
     var escribir = false;
     for (final MapEntry(key: id, value: huella) in huellas.entries) {
       final local = locales[huella];
@@ -64,6 +65,7 @@ abstract final class CopiaPorObjetos {
       }
       if (porId[id] case final propia? when base[id] == huella) {
         notas.add(propia.aJson());
+        sinLeer.add(id);
         escribir = true;
         continue;
       }
@@ -123,6 +125,7 @@ abstract final class CopiaPorObjetos {
     return CopiaLeida(
       boveda,
       escribir: escribir,
+      sinLeer: sinLeer,
       omitidos: omitidos,
       objetos: {
         for (final huella in huellas.values) nombreNota(huella),
@@ -254,12 +257,17 @@ class CopiaLeida {
     this.objetos = const {},
     this.retirados = const {},
     this.escribir = false,
+    this.sinLeer = const {},
   });
   final Boveda boveda;
 
   /// Alguna nota de la copia se ha tomado de aquí sin descargarla (no había
   /// cambiado o faltaba su objeto): hay que escribir aunque parezca igual.
   final bool escribir;
+
+  /// Notas que no han cambiado en la copia desde la última sincronización y
+  /// sí aquí: no se han descargado y en [boveda] está la de aquí.
+  final Set<String> sinLeer;
 
   /// Adjuntos del índice que no se han descargado. Siguen en la copia.
   final List<Map<String, dynamic>> omitidos;

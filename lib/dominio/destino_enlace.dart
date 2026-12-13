@@ -26,6 +26,18 @@ abstract final class DestinoEnlace {
     return lecturas;
   }
 
+  /// La lectura de [destino] que vale: la primera cuya nota existe, según
+  /// [existe], en el mismo orden que [resolver]. Con las notas «Plan» y
+  /// «Plan#Hoy», `Plan#Hoy` es la segunda y no una sección de la primera.
+  /// Sin título es la propia nota, que siempre existe.
+  static LecturaDestino? lectura(
+    String destino,
+    bool Function(String titulo) existe,
+  ) =>
+      lecturas(destino)
+          .where((lectura) => lectura.nota.isEmpty || existe(lectura.nota))
+          .firstOrNull;
+
   /// La primera lectura de [destino] cuya nota existe, según [buscar]. Sin
   /// título, la nota es [origen].
   static DestinoResuelto? resolver(
@@ -68,17 +80,23 @@ abstract final class DestinoEnlace {
         .firstOrNull;
   }
 
-  /// El texto de una sección, con su encabezado, hasta el siguiente de igual
-  /// o mayor nivel.
-  static String? textoSeccion(Nota nota, String seccion) {
+  /// El tramo de la nota que ocupa una sección: desde su encabezado hasta el
+  /// siguiente de igual o mayor nivel.
+  static ({int inicio, int fin})? tramoSeccion(Nota nota, String seccion) {
     final inicio = encabezado(nota, seccion);
     if (inicio == null) return null;
     final fin = nota.encabezados
         .where((e) => e.offset > inicio.offset && e.level <= inicio.level)
         .firstOrNull;
-    return nota.contenido
-        .substring(inicio.offset, fin?.offset ?? nota.contenido.length)
-        .trimRight();
+    return (inicio: inicio.offset, fin: fin?.offset ?? nota.contenido.length);
+  }
+
+  /// El texto de una sección, con su encabezado, hasta el siguiente de igual
+  /// o mayor nivel.
+  static String? textoSeccion(Nota nota, String seccion) {
+    final tramo = tramoSeccion(nota, seccion);
+    if (tramo == null) return null;
+    return nota.contenido.substring(tramo.inicio, tramo.fin).trimRight();
   }
 }
 

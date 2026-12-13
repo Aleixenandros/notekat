@@ -6,6 +6,8 @@ class CambiosExternos {
   const CambiosExternos({
     this.modificadas = const [],
     this.desaparecidas = const {},
+    this.enConflicto = const {},
+    this.sinArchivo = const {},
   });
 
   /// Las notas tal como están ahora en su archivo. Una nota que Notekat no
@@ -15,7 +17,17 @@ class CambiosExternos {
   /// Notas cuyo archivo ya no está en ninguna parte de la bóveda.
   final Set<String> desaparecidas;
 
-  bool get vacios => modificadas.isEmpty && desaparecidas.isEmpty;
+  /// De las [modificadas], las que también habían cambiado aquí: su archivo
+  /// era distinto del que Notekat dejó y no se pisó al guardar. Hay que
+  /// conservar las dos versiones.
+  final Set<String> enConflicto;
+
+  /// Notas que siguen en la bóveda pero cuyo archivo tiene ahora otra cosa:
+  /// hay que volver a guardarlas para que tengan uno.
+  final Set<String> sinArchivo;
+
+  bool get vacios =>
+      modificadas.isEmpty && desaparecidas.isEmpty && sinArchivo.isEmpty;
 }
 
 /// Una bóveda guardada en archivos que otras aplicaciones pueden abrir y
@@ -26,6 +38,12 @@ abstract interface class BovedaEnDisco {
   Stream<void> get avisosDisco;
 
   /// Lee lo cambiado desde la última vez. Con [completo] repasa todos los
-  /// archivos; si no, solo aquellos de los que el sistema ha avisado.
+  /// archivos y compara su contenido; si no, solo aquellos de los que el
+  /// sistema ha avisado.
   Future<CambiosExternos> leerCambiosExternos({bool completo = false});
+
+  /// El último guardado ha dejado algo sin escribir porque en su archivo hay
+  /// algo que Notekat no ha leído todavía. Tras [leerCambiosExternos] y
+  /// aplicar lo que traiga, hay que guardar otra vez.
+  bool get hayCambiosSinLeer;
 }

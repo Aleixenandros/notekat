@@ -13,6 +13,7 @@ import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion/copia_seguridad.dart';
 import 'package:notekat/dominio/adjunto.dart';
 import 'package:notekat/dominio/boveda.dart';
+import 'package:notekat/dominio/destino_enlace.dart';
 import 'package:notekat/dominio/espacio.dart';
 import 'package:notekat/dominio/evento_calendario.dart';
 import 'package:notekat/dominio/nota.dart';
@@ -34,9 +35,10 @@ Nota _nota(
   String espacio = '',
   String carpeta = '',
   DateTime? modificadaEl,
+  String? titulo,
 }) => Nota(
   id: id,
-  titulo: 'Título $id',
+  titulo: titulo ?? 'Título $id',
   contenido: contenido,
   creadaEl: _fecha,
   modificadaEl: modificadaEl ?? _fecha,
@@ -135,6 +137,27 @@ Future<ControladorBoveda> _controlador(
 
 Iterable<String> _idsTareas(Iterable<Tarea> tareas) =>
     tareas.expand((t) => [t.id, ..._idsTareas(t.subtareas)]);
+
+CopiaSeguridad _copiaDe(Boveda boveda) =>
+    CopiaSeguridad.leer(CopiaSeguridad.crear(boveda));
+
+/// A qué nota lleva cada enlace de [id], como lo resuelve la aplicación.
+Map<String, String?> _destinos(ControladorBoveda c, String id) {
+  final origen = c.notaPorId(id)!;
+  return {
+    for (final enlace in origen.enlaces)
+      enlace: DestinoEnlace.resolver(
+        enlace,
+        (titulo) => c.notaPorTitulo(titulo, espacio: origen.espacio),
+        origen: origen,
+      )?.nota.id,
+  };
+}
+
+Iterable<String> _activas(ControladorBoveda c, [String espacio = '']) => c
+    .todasLasNotas
+    .where((n) => !n.eliminada && n.espacio == espacio)
+    .map((n) => n.titulo);
 
 /// Vuelve a empaquetar la copia con [cambiar] aplicado a una entrada: el ZIP
 /// sigue siendo correcto y solo el manifiesto puede delatarlo.
@@ -409,6 +432,390 @@ void main() {
       expect(c.preferencias['tema'], 'claro');
     },
   );
+
+  group('Restaurar deja siempre una vuelta atrás', () {
+    // El reloj de este dispositivo iba atrasado: su nota es de enero y todas
+    // las versiones de la copia, de marzo.
+    final enero = DateTime.utc(2026, 1, 10);
+    List<VersionNota> versiones(int anio, int mes, String texto) => [
+      for (var dia = 20; dia > 10; dia--)
+        VersionNota(
+          fecha: DateTime.utc(anio, mes, dia),
+          titulo: 'Título plan',
+          contenido: '$texto $dia',
+        ),
+    ];
+    CopiaSeguridad copiaLlena() => CopiaSeguridad.leer(
+      CopiaSeguridad.crear(
+        Boveda(
+          notas: [
+            _nota('plan', 'OTRO', modificadaEl: DateTime.utc(2026, 3, 21)),
+          ],
+          historial: {'plan': versiones(2026, 3, 'Marzo')},
+        ),
+      ),
+    );
+    Future<ControladorBoveda> reabrir(RepositorioMemoria repositorio) async {
+      final c = ControladorBoveda(repositorio);
+      await c.inicializar();
+      return c;
+    }
+
+    List<(DateTime, String)> fichas(ControladorBoveda c) => [
+      for (final v in c.versionesDe('plan')) (v.fecha, v.contenido),
+    ];
+
+    test('con el historial de la copia lleno y más reciente', () async {
+      final repositorio = RepositorioMemoria();
+      final c = await _controlador(
+        Boveda(notas: [_nota('plan', 'BASE', modificadaEl: enero)]),
+        repositorio,
+      );
+      await restaurarCopia(c, copiaLlena());
+
+      var reabierta = await reabrir(repositorio);
+      expect(reabierta.notaPorId('plan')!.contenido, 'OTRO');
+      final primera = fichas(reabierta);
+      expect(primera, hasLength(VersionNota.maximo));
+      // Conserva su fecha: no se finge que el texto es de ahora.
+      expect(primera, contains((enero, 'BASE')));
+
+      // Repetirla no añade versiones ni se lleva la que permite volver.
+      await restaurarCopia(reabierta, copiaLlena());
+      reabierta = await reabrir(repositorio);
+      expect(fichas(reabierta), primera);
+      expect(primera.toSet(), hasLength(primera.length));
+
+      final base = reabierta
+          .versionesDe('plan')
+          .singleWhere((v) => v.contenido == 'BASE');
+      reabierta.restaurarVersion('plan', base);
+      expect(reabierta.notaPorId('plan')!.contenido, 'BASE');
+    });
+
+    test('con los dos historiales llenos y el reloj adelantado', () async {
+      // Las versiones de aquí se anotaron con el reloj en 2027.
+      final repositorio = RepositorioMemoria();
+      final c = await _controlador(
+        Boveda(
+          notas: [_nota('plan', 'BASE', modificadaEl: enero)],
+          historial: {'plan': versiones(2027, 5, 'Local')},
+        ),
+        repositorio,
+      );
+      await restaurarCopia(c, copiaLlena());
+
+      var reabierta = await reabrir(repositorio);
+      final primera = fichas(reabierta);
+      expect(primera, hasLength(VersionNota.maximo));
+      expect(primera.first, (enero, 'BASE'));
+      // Lo que ya había aquí no cede su sitio a las versiones de la copia,
+      // que siguen en el ZIP.
+      expect(primera.skip(1).every((v) => v.$2.startsWith('Local')), isTrue);
+
+      await restaurarCopia(reabierta, copiaLlena());
+      reabierta = await reabrir(repositorio);
+      expect(fichas(reabierta), primera);
+    });
+
+    test('y seguir escribiendo no expulsa el texto sustituido', () async {
+      final c = await _controlador(
+        Boveda(notas: [_nota('plan', 'BASE', modificadaEl: enero)]),
+      );
+      await restaurarCopia(c, copiaLlena());
+      c.actualizarContenido('plan', 'OTRO y algo más');
+      final textos = c.versionesDe('plan').map((v) => v.contenido);
+      expect(textos, hasLength(VersionNota.maximo));
+      expect(textos, containsAll(['OTRO', 'BASE']));
+    });
+
+    test('sin repetir una versión que ya estaba en los dos lados', () async {
+      final comunes = versiones(2026, 3, 'Marzo').take(3).toList();
+      final c = await _controlador(
+        Boveda(
+          notas: [_nota('plan', 'BASE', modificadaEl: enero)],
+          historial: {'plan': comunes},
+        ),
+      );
+      await restaurarCopia(c, copiaLlena());
+      final resultado = fichas(c);
+      expect(resultado, hasLength(VersionNota.maximo));
+      expect(resultado.toSet(), hasLength(VersionNota.maximo));
+      expect(resultado.take(4), [
+        (enero, 'BASE'),
+        for (final v in comunes) (v.fecha, v.contenido),
+      ]);
+    });
+  });
+
+  group('Restaurar sobre notas con el mismo título', () {
+    final ahora = DateTime.utc(2026, 12, 12);
+    Boveda aqui() => Boveda(
+      notas: [
+        _nota('plan-aqui', 'El plan de aquí', titulo: 'Plan'),
+        _nota('diario', 'Hoy toca [[Plan]].', titulo: 'Diario'),
+      ],
+    );
+    CopiaSeguridad otra() => _copiaDe(
+      Boveda(
+        notas: [
+          _nota(
+            'plan-copia',
+            'El plan de la copia\n\n## Hoy\n\nComprar.',
+            titulo: 'Plan',
+          ),
+          _nota(
+            'lista',
+            'Ver [[Plan]], [[Plan#Hoy|lo de hoy]], ![[Plan]] y `[[Plan]]`.',
+            titulo: 'Lista',
+          ),
+        ],
+      ),
+    );
+    String notasGuardadas(RepositorioMemoria repositorio) => jsonEncode({
+      'notas': [for (final n in repositorio.guardada!.notas) n.aJson()],
+      'historial': {
+        for (final e in repositorio.guardada!.historial.entries)
+          e.key: [for (final v in e.value) v.aJson()],
+      },
+    });
+
+    test(
+      'se conservan las dos y cada enlace sigue llegando a la suya',
+      () async {
+        final repositorio = RepositorioMemoria();
+        final c = await _controlador(aqui(), repositorio);
+        final plan = await restaurarCopia(c, otra(), reloj: () => ahora);
+
+        expect(
+          _activas(c),
+          unorderedEquals(['Plan', 'Diario', 'Plan (2)', 'Lista']),
+        );
+        expect(c.notaPorTitulo('Plan')!.id, 'plan-aqui');
+        expect(c.notaPorTitulo('Plan (2)')!.id, 'plan-copia');
+        // Alias, sección e incrustación se conservan; el código no se toca.
+        expect(
+          c.notaPorId('lista')!.contenido,
+          'Ver [[Plan (2)]], [[Plan (2)#Hoy|lo de hoy]], ![[Plan (2)]] y '
+          '`[[Plan]]`.',
+        );
+        expect(_destinos(c, 'lista'), {
+          'Plan (2)': 'plan-copia',
+          'Plan (2)#Hoy': 'plan-copia',
+        });
+        expect(c.notaPorId('diario')!.contenido, 'Hoy toca [[Plan]].');
+        expect(_destinos(c, 'diario'), {'Plan': 'plan-aqui'});
+        expect(c.notaPorId('plan-aqui')!.contenido, 'El plan de aquí');
+        expect(
+          c.notaPorId('plan-copia')!.contenido,
+          startsWith('El plan de la'),
+        );
+
+        // El resumen dice lo mismo antes de confirmar.
+        expect(
+          plan.renombradas.map((r) => (r.tituloEnCopia, r.despues.titulo)),
+          [('Plan', 'Plan (2)')],
+        );
+        expect(plan.nuevas.map((r) => r.despues.id), ['lista']);
+        expect(plan.sustituidas, isEmpty);
+        expect(plan.sinCambios, isEmpty);
+        expect(plan.enlacesPorRevisar, isEmpty);
+
+        // Y sigue así al volver a abrir la bóveda.
+        final reabierta = ControladorBoveda(repositorio);
+        await reabierta.inicializar();
+        expect(_destinos(reabierta, 'lista').values.toSet(), {'plan-copia'});
+        expect(_destinos(reabierta, 'diario'), {'Plan': 'plan-aqui'});
+      },
+    );
+
+    test('restaurar el mismo ZIP otra vez no crea más copias', () async {
+      final repositorio = RepositorioMemoria();
+      final c = await _controlador(aqui(), repositorio);
+      await restaurarCopia(c, otra(), reloj: () => ahora);
+      final antes = notasGuardadas(repositorio);
+
+      final plan = await restaurarCopia(
+        c,
+        otra(),
+        reloj: () => ahora.add(const Duration(days: 1)),
+      );
+      expect(notasGuardadas(repositorio), antes);
+      expect(_activas(c), hasLength(4));
+      expect(_destinos(c, 'lista').values.toSet(), {'plan-copia'});
+      // La colisión se sigue enseñando, con el mismo nombre.
+      expect(plan.renombradas.map((r) => (r.tituloEnCopia, r.despues.titulo)), [
+        ('Plan', 'Plan (2)'),
+      ]);
+      expect(plan.nuevas, isEmpty);
+      expect(plan.sustituidas, isEmpty);
+      expect(plan.sinCambios.map((r) => r.despues.id), ['lista']);
+    });
+
+    test(
+      'si la nota ya está aquí con otro nombre libre, lo conserva',
+      () async {
+        final c = await _controlador(
+          Boveda(
+            notas: [
+              _nota('c', 'Texto', titulo: 'Agenda'),
+              _nota('otra', 'Otro plan', titulo: 'Plan'),
+              _nota('x', '[[Agenda]] y [[Plan]]', titulo: 'De aquí'),
+            ],
+          ),
+        );
+        final plan = await restaurarCopia(
+          c,
+          _copiaDe(
+            Boveda(
+              notas: [
+                _nota('c', 'Texto', titulo: 'Plan'),
+                _nota('y', 'Según [[Plan|el plan]].', titulo: 'De la copia'),
+              ],
+            ),
+          ),
+          reloj: () => ahora,
+        );
+        expect(c.notaPorId('c')!.titulo, 'Agenda');
+        expect(c.notaPorId('otra')!.titulo, 'Plan');
+        expect(c.notaPorId('y')!.contenido, 'Según [[Agenda|el plan]].');
+        expect(_destinos(c, 'y'), {'Agenda': 'c'});
+        expect(c.notaPorId('x')!.contenido, '[[Agenda]] y [[Plan]]');
+        expect(_destinos(c, 'x'), {'Agenda': 'c', 'Plan': 'otra'});
+        expect(
+          plan.renombradas.map((r) => (r.tituloEnCopia, r.despues.titulo)),
+          [('Plan', 'Agenda')],
+        );
+      },
+    );
+
+    test('si la copia le cambia el título a una nota, los enlaces de aquí la siguen', () async {
+      final c = await _controlador(
+        Boveda(
+          notas: [
+            _nota('c', 'Texto', titulo: 'Agenda'),
+            _nota(
+              'x',
+              'Mira [[Agenda]] y [[Agenda#Hoy|hoy]].',
+              titulo: 'De aquí',
+              modificadaEl: DateTime.utc(2026, 5),
+            ),
+          ],
+        ),
+      );
+      final plan = await restaurarCopia(
+        c,
+        _copiaDe(
+          Boveda(
+            notas: [
+              _nota('c', 'Texto', titulo: 'Plan'),
+              _nota('y', 'Según [[Plan]].', titulo: 'De la copia'),
+            ],
+          ),
+        ),
+        reloj: () => ahora,
+      );
+      expect(c.notaPorId('c')!.titulo, 'Plan');
+      final x = c.notaPorId('x')!;
+      expect(x.contenido, 'Mira [[Plan]] y [[Plan#Hoy|hoy]].');
+      expect(x.modificadaEl, ahora);
+      expect(_destinos(c, 'x'), {'Plan': 'c', 'Plan#Hoy': 'c'});
+      expect(_destinos(c, 'y'), {'Plan': 'c'});
+      // El texto que tenía queda en su historial, con su fecha.
+      final version = c.versionesDe('x').first;
+      expect(version.contenido, 'Mira [[Agenda]] y [[Agenda#Hoy|hoy]].');
+      expect(version.fecha, DateTime.utc(2026, 5));
+      expect(plan.enlacesSeguidos.map((r) => r.despues.id), ['x']);
+      expect(plan.sustituidas.map((r) => r.despues.id), ['c']);
+      expect(plan.renombradas, isEmpty);
+      expect(plan.enlacesPorRevisar, isEmpty);
+    });
+
+    test('otro espacio y la papelera no cuentan como repetidos', () async {
+      final c = await _controlador(
+        Boveda(
+          notas: [
+            _nota('aqui', 'Principal', titulo: 'Plan'),
+            _nota('tirada', 'En la papelera', titulo: 'Idea', eliminada: true),
+          ],
+        ),
+      );
+      final plan = await restaurarCopia(
+        c,
+        _copiaDe(
+          Boveda(
+            notas: [
+              _nota('trabajo', 'Del trabajo', titulo: 'Plan', espacio: 't'),
+              _nota('idea', 'Viva', titulo: 'Idea'),
+              _nota('borrada', 'Borrada', titulo: 'Plan', eliminada: true),
+            ],
+            espacios: [const Espacio(id: 't', nombre: 'Trabajo')],
+          ),
+        ),
+      );
+      expect(plan.renombradas, isEmpty);
+      expect(c.notaPorId('trabajo')!.titulo, 'Plan');
+      expect(c.notaPorId('idea')!.titulo, 'Idea');
+      expect(c.notaPorId('borrada')!.titulo, 'Plan');
+      expect(_activas(c), unorderedEquals(['Plan', 'Idea']));
+      expect(_activas(c, 't'), ['Plan']);
+    });
+
+    test('un título repetido dentro de la copia también se separa', () async {
+      final c = await _controlador(const Boveda(notas: []));
+      final plan = await restaurarCopia(
+        c,
+        _copiaDe(
+          Boveda(
+            notas: [
+              _nota('uno', 'Primero', titulo: 'Plan'),
+              _nota('dos', 'Segundo', titulo: 'plan'),
+              _nota('lista', '[[Plan]]', titulo: 'Lista'),
+            ],
+          ),
+        ),
+      );
+      // Los enlaces llevaban a la primera, y allí siguen.
+      expect(c.notaPorId('uno')!.titulo, 'Plan');
+      expect(c.notaPorId('dos')!.titulo, 'plan (2)');
+      expect(_destinos(c, 'lista'), {'Plan': 'uno'});
+      expect(plan.renombradas.map((r) => r.despues.id), ['dos']);
+    });
+
+    test('el número propuesto salta los que ya están ocupados', () async {
+      final c = await _controlador(
+        Boveda(
+          notas: [
+            _nota('a', 'A', titulo: 'Plan'),
+            _nota('b', 'B', titulo: 'Plan (2)'),
+          ],
+        ),
+      );
+      await restaurarCopia(
+        c,
+        _copiaDe(Boveda(notas: [_nota('z', 'Z', titulo: 'Plan')])),
+      );
+      expect(c.notaPorId('z')!.titulo, 'Plan (3)');
+    });
+
+    test('avisa del enlace que no puede seguir llegando a su nota', () {
+      // «Plan#Hoy» era una sección de «Plan»; la copia trae una nota que se
+      // llama justo así y se pone delante.
+      final plan = planearRestauracion(
+        Boveda(
+          notas: [
+            _nota('plan', '## Hoy\n\nNada.', titulo: 'Plan'),
+            _nota('x', 'Ver [[Plan#Hoy]] y [[Plan]].', titulo: 'De aquí'),
+          ],
+        ),
+        Boveda(notas: [_nota('literal', 'Otra cosa', titulo: 'Plan#Hoy')]),
+        ahora: ahora,
+      );
+      expect(plan.enlacesPorRevisar.map((e) => (e.nota.id, e.enlace)), [
+        ('x', 'Plan#Hoy'),
+      ]);
+    });
+  });
 
   test('La copia viaja entre hilos para no congelar la ventana', () async {
     final origen = await _controlador(_bovedaCompleta());

@@ -11,14 +11,27 @@ import 'nota.dart';
 /// primeros. Las dos cosas viajan con la nota, así que cualquier dispositivo, y
 /// cualquier versión anterior de Notekat, reconoce las parejas sin guardar
 /// nada más.
+///
+/// Lo mismo vale para la copia que queda cuando otra aplicación escribe el
+/// archivo de una nota que aquí tenía cambios sin guardar: su identificador
+/// lleva la huella del texto de fuera y su título termina en «(cambio
+/// externo)», en el idioma en que se creó.
 class ParejaConflicto {
-  const ParejaConflicto({required this.original, required this.copia});
+  const ParejaConflicto({
+    required this.original,
+    required this.copia,
+    this.externa = false,
+  });
 
   /// La versión que había en el dispositivo que encontró el conflicto.
   final Nota original;
 
-  /// La versión que llegó del destino de sincronización.
+  /// La versión que llegó del destino de sincronización, o la que escribió
+  /// otra aplicación.
   final Nota copia;
+
+  /// La copia viene de otra aplicación de este equipo y no de sincronizar.
+  final bool externa;
 }
 
 final _idCopia = RegExp(r'^(.+)-([0-9a-f]{12})$');
@@ -26,6 +39,28 @@ final _idCopia = RegExp(r'^(.+)-([0-9a-f]{12})$');
 /// Marca que la sincronización añade al título; puede seguirle « (2)» si el
 /// título ya estaba ocupado.
 final _marcaTitulo = RegExp(r' \(conflicto [0-9a-f]{6}\)(?: \(\d+\))?$');
+
+/// «(cambio externo)» en cada idioma de la aplicación: la copia viaja con su
+/// título y se reconoce aunque se creara con otro idioma.
+const rotulosCambioExterno = [
+  'cambio externo',
+  'external change',
+  'modification externe',
+  'externe Änderung',
+  'alteração externa',
+];
+
+/// Marca del título de la copia de un cambio hecho con otra aplicación.
+final _marcaExterna = RegExp(
+  ' \\((?:${rotulosCambioExterno.map(RegExp.escape).join('|')})\\)'
+  r'(?: \(\d+\))?$',
+);
+
+/// El identificador de la copia que guarda el texto que otra aplicación
+/// escribió en el archivo de la nota [idOriginal]. [huella] es la del texto
+/// en hexadecimal: el mismo texto da la misma copia y no se repite.
+String idCopiaExterna(String idOriginal, String huella) =>
+    '$idOriginal-${huella.substring(0, 12)}';
 
 /// Las copias en conflicto que nadie ha resuelto todavía: siguen fuera de la
 /// papelera, conservan la marca en el título y su nota original existe y
@@ -40,10 +75,14 @@ List<ParejaConflicto> parejasEnConflicto(Iterable<Nota> notas) {
     if (partes == null) continue;
     final original = porId[partes[1]!];
     if (original == null || original.eliminada) continue;
-    if (!copia.titulo.contains(' (conflicto ${partes[2]!.substring(0, 6)})')) {
+    final externa = _marcaExterna.hasMatch(copia.titulo);
+    if (!externa &&
+        !copia.titulo.contains(' (conflicto ${partes[2]!.substring(0, 6)})')) {
       continue;
     }
-    parejas.add(ParejaConflicto(original: original, copia: copia));
+    parejas.add(
+      ParejaConflicto(original: original, copia: copia, externa: externa),
+    );
   }
   // Las más recientes primero.
   return parejas
@@ -52,7 +91,10 @@ List<ParejaConflicto> parejasEnConflicto(Iterable<Nota> notas) {
 
 /// El título que tenía la nota en el otro dispositivo.
 String tituloSinConflicto(Nota copia) {
-  final titulo = copia.titulo.replaceFirst(_marcaTitulo, '').trim();
+  final titulo = copia.titulo
+      .replaceFirst(_marcaTitulo, '')
+      .replaceFirst(_marcaExterna, '')
+      .trim();
   return titulo.isEmpty ? copia.titulo : titulo;
 }
 

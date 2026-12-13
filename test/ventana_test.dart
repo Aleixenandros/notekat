@@ -156,19 +156,49 @@ void main() {
     expect(find.byTooltip('Cerrar'), findsOneWidget);
 
     repositorio.fallar = true;
-    controlador.crearNota();
+    final borrador = controlador.crearNota(contenido: 'Sin guardar');
     await probador.pumpAndSettle();
     await probador.tap(find.byTooltip('Cerrar'));
     await probador.pumpAndSettle();
     expect(llamadas, isNot(contains('destroy')));
+    // Se dice por qué no se cierra y se ofrece reintentar (AUD-34).
+    final aviso = find.byKey(const Key('cierre-sin-guardar'));
+    // La banda de error de la pantalla tiene su propio «Reintentar».
+    final reintentar = find.descendant(
+      of: aviso,
+      matching: find.text('Reintentar'),
+    );
+    expect(aviso, findsOneWidget);
+    expect(
+      find.descendant(of: aviso, matching: find.textContaining('Disco lleno')),
+      findsOneWidget,
+    );
+    // Reintentar con el fallo todavía ahí vuelve a preguntar.
+    await probador.tap(reintentar);
+    await probador.pumpAndSettle();
+    expect(aviso, findsOneWidget);
+    expect(llamadas, isNot(contains('destroy')));
+    // Seguir en Notekat conserva el borrador.
+    await probador.tap(find.text('Seguir en Notekat'));
+    await probador.pumpAndSettle();
+    expect(aviso, findsNothing);
+    expect(llamadas, isNot(contains('destroy')));
+    expect(controlador.notaPorId(borrador.id)!.contenido, 'Sin guardar');
     expect(
       find.textContaining('No se han guardado los últimos cambios.'),
       findsOneWidget,
     );
-    repositorio.fallar = false;
+    // Con el disco de vuelta, reintentar guarda y cierra.
     await probador.tap(find.byTooltip('Cerrar'));
     await probador.pumpAndSettle();
+    repositorio.fallar = false;
+    await probador.tap(reintentar);
+    await probador.pumpAndSettle();
     expect(llamadas.where((llamada) => llamada == 'destroy'), hasLength(1));
+    expect(
+      repositorio.guardada!.notas.map((nota) => nota.contenido),
+      contains('Sin guardar'),
+    );
     expect(probador.takeException(), isNull);
   });
 }

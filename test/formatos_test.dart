@@ -459,4 +459,233 @@ void main() {
       expect(p.takeException(), isNull);
     },
   );
+
+  // DIS-03: escribir en un teléfono de 360 × 640 con el teclado en pantalla.
+  group('Con el teclado del teléfono', () {
+    const alto = 640.0;
+    const teclado = 280.0;
+    final soloTelefono = TargetPlatformVariant.only(TargetPlatform.android);
+    final barra = find.byKey(const Key('barra-formato'));
+    final campo = find.byKey(const Key('markdown-editor'));
+    final herramientas = find.byKey(const Key('herramientas-nota'));
+    final navegacion = find.byKey(const Key('movil-nueva'));
+    final pie = find.text('Markdown');
+    final lineas = [for (var i = 1; i <= 40; i++) 'Línea $i'].join('\n');
+
+    Future<void> sacarTeclado(WidgetTester p) async {
+      await p.showKeyboard(campo);
+      p.view.viewInsets = const FakeViewPadding(bottom: teclado);
+      await p.pumpAndSettle();
+    }
+
+    /// Dónde se dibuja el cursor, en coordenadas de la pantalla.
+    Rect cursor(WidgetTester p) {
+      final editable = p.state<EditableTextState>(
+        find.descendant(of: campo, matching: find.byType(EditableText)),
+      );
+      final render = editable.renderEditable;
+      return MatrixUtils.transformRect(
+        render.getTransformTo(null),
+        render.getLocalRectForCaret(editable.textEditingValue.selection.extent),
+      );
+    }
+
+    /// El cursor entero cabe en lo que dejan libre las herramientas de la
+    /// nota, por arriba, y la barra de formato pegada al teclado, por abajo.
+    void cursorALaVista(WidgetTester p, String cuando) {
+      final rect = cursor(p);
+      expect(p.getRect(barra).bottom, alto - teclado, reason: cuando);
+      expect(
+        rect.top,
+        greaterThanOrEqualTo(p.getRect(herramientas).bottom),
+        reason: cuando,
+      );
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo(p.getRect(barra).top),
+        reason: cuando,
+      );
+    }
+
+    /// Se sube a releer el principio: el cursor queda fuera de la vista.
+    Future<void> subirAlPrincipio(WidgetTester p) async {
+      Scrollable.of(p.element(campo)).position.jumpTo(0);
+      await p.pumpAndSettle();
+      expect(cursor(p).top, greaterThan(alto - teclado));
+    }
+
+    testWidgets('la barra de formato baja a tocarlo y lo secundario se '
+        'aparta', (p) async {
+      final (c, _) = await preparar(p, lineas, tamano: const Size(360, alto));
+      // Sin teclado, como siempre: la barra sobre el texto y, debajo, el pie
+      // y la navegación.
+      expect(p.getRect(barra).bottom, lessThanOrEqualTo(p.getRect(campo).top));
+      expect(navegacion, findsOneWidget);
+      expect(pie, findsOneWidget);
+      final editable = find.descendant(
+        of: campo,
+        matching: find.byType(EditableText),
+      );
+      final antes = p.state<EditableTextState>(editable);
+
+      await sacarTeclado(p);
+      await captura(p, 'movil-teclado');
+      // El campo es el mismo y conserva el teclado: mover la barra no lo
+      // rehace.
+      expect(p.state<EditableTextState>(editable), same(antes));
+      expect(p.testTextInput.isVisible, isTrue);
+      final rect = p.getRect(barra);
+      expect(rect, const Rect.fromLTWH(0, alto - teclado - 43, 360, 43));
+      // Deshacer, lista, enlace y «Más», enteros dentro de la fila.
+      for (final boton in [
+        find.byTooltip('Deshacer'),
+        find.byKey(const ValueKey('formato-Lista')),
+        find.byKey(const ValueKey('formato-Enlace web')),
+        find.byKey(const Key('formato-mas')),
+      ]) {
+        expect(find.descendant(of: barra, matching: boton), findsOneWidget);
+        expect(rect.expandToInclude(p.getRect(boton)), rect);
+      }
+      expect(navegacion, findsNothing);
+      expect(pie, findsNothing);
+      expect(find.textContaining('palabras'), findsNothing);
+      // La salida sigue a mano y entera: nada se desplaza bajo la cabecera.
+      final cabecera = p.getRect(find.byKey(const Key('cabecera-espacio')));
+      expect(
+        p.getRect(herramientas).top,
+        greaterThanOrEqualTo(cabecera.bottom),
+      );
+      for (final salida in [
+        find.byKey(const ValueKey('modo-leer')),
+        find.byTooltip('Abrir bóveda'),
+      ]) {
+        expect(p.getRect(salida).top, greaterThanOrEqualTo(0));
+        expect(p.getRect(salida).bottom, lessThanOrEqualTo(rect.top));
+      }
+
+      // Al guardar el teclado todo vuelve a su sitio.
+      p.view.resetViewInsets();
+      await p.pumpAndSettle();
+      expect(p.getRect(barra).bottom, lessThanOrEqualTo(p.getRect(campo).top));
+      expect(navegacion, findsOneWidget);
+      expect(pie, findsOneWidget);
+
+      // Y al pasar a leer, aunque el teclado siga un momento en pantalla.
+      p.view.viewInsets = const FakeViewPadding(bottom: teclado);
+      await p.pumpAndSettle();
+      expect(navegacion, findsNothing);
+      await p.tap(find.byKey(const ValueKey('modo-leer')));
+      await p.pumpAndSettle();
+      expect(c.modoEditor, ModoEditor.leer);
+      expect(navegacion, findsOneWidget);
+      expect(p.takeException(), isNull);
+    }, variant: soloTelefono);
+
+    testWidgets('se ve el cursor al crear una lista, insertar un enlace y '
+        'deshacer', (p) async {
+      final (_, texto) = await preparar(
+        p,
+        lineas,
+        tamano: const Size(360, alto),
+      );
+      await sacarTeclado(p);
+      // Se escribe al final: el propio campo lleva el cursor a la vista.
+      p.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: '$lineas\nCompra',
+          selection: TextSelection.collapsed(offset: lineas.length + 7),
+        ),
+      );
+      await p.pumpAndSettle();
+      cursorALaVista(p, 'al escribir');
+
+      await subirAlPrincipio(p);
+      await p.tap(find.byKey(const ValueKey('formato-Lista')));
+      await p.pumpAndSettle();
+      expect(texto.text, '$lineas\n- Compra');
+      cursorALaVista(p, 'tras la lista');
+
+      await subirAlPrincipio(p);
+      await p.tap(find.byKey(const ValueKey('formato-Enlace web')));
+      await p.pumpAndSettle();
+      await p.enterText(find.byKey(const Key('enlace-direccion')), 'x.es');
+      await p.tap(find.text('Insertar'));
+      await p.pumpAndSettle();
+      expect(texto.text, endsWith('](https://x.es)'));
+      cursorALaVista(p, 'tras el enlace');
+
+      await subirAlPrincipio(p);
+      await p.tap(find.byTooltip('Deshacer'));
+      await p.pumpAndSettle();
+      expect(texto.text, '$lineas\n- Compra');
+      cursorALaVista(p, 'tras deshacer');
+      expect(p.takeException(), isNull);
+    }, variant: soloTelefono);
+
+    testWidgets('«Más» conserva la selección y cabe entero sobre la barra', (
+      p,
+    ) async {
+      final (c, texto) = await preparar(
+        p,
+        lineas,
+        tamano: const Size(360, alto),
+      );
+      await sacarTeclado(p);
+      const seleccion = TextSelection(baseOffset: 0, extentOffset: 7);
+      texto.selection = seleccion;
+      await p.pump();
+      final mas = find.byKey(const Key('formato-mas'));
+      await p.tap(mas);
+      await p.pumpAndSettle();
+      await captura(p, 'movil-teclado-mas');
+      expect(texto.selection, seleccion);
+      // El campo no pierde el foco: el teclado sigue en pantalla.
+      expect(p.testTextInput.isVisible, isTrue);
+
+      /// El menú abierto, que se desplaza por dentro.
+      Rect menu(Finder entrada) => p.getRect(
+        find
+            .ancestor(of: entrada, matching: find.byType(SingleChildScrollView))
+            .first,
+      );
+      final cita = find.byKey(const ValueKey('mas-Cita'));
+      expect(menu(cita).top, greaterThanOrEqualTo(0));
+      expect(menu(cita).bottom, lessThanOrEqualTo(p.getRect(barra).top));
+      // Hasta la última entrada se alcanza sin que la tape el teclado.
+      final ultima = find.byKey(const ValueKey('mas-Números de línea'));
+      await p.ensureVisible(ultima);
+      await p.pumpAndSettle();
+      expect(p.getRect(ultima).bottom, lessThanOrEqualTo(p.getRect(barra).top));
+      await p.tap(ultima);
+      await p.pumpAndSettle();
+      expect(c.numerosLinea, isTrue);
+
+      // Lo elegido se aplica a lo que estaba seleccionado.
+      await p.tap(mas);
+      await p.pumpAndSettle();
+      await p.ensureVisible(find.byKey(const ValueKey('mas-Tachado')));
+      await p.tap(find.byKey(const ValueKey('mas-Tachado')));
+      await p.pumpAndSettle();
+      expect(texto.text, startsWith('~~Línea 1~~\nLínea 2'));
+
+      // El menú de títulos tampoco se mete bajo el teclado.
+      await p.tap(find.byKey(const Key('menu-encabezados')));
+      await p.pumpAndSettle();
+      final normal = find.byKey(const ValueKey('encabezado-0'));
+      expect(menu(normal).bottom, lessThanOrEqualTo(p.getRect(barra).top));
+      await p.ensureVisible(normal);
+      await p.pumpAndSettle();
+      expect(p.getRect(normal).bottom, lessThanOrEqualTo(p.getRect(barra).top));
+      expect(p.takeException(), isNull);
+    }, variant: soloTelefono);
+
+    testWidgets('en una pantalla más ancha no cambia nada', (p) async {
+      await preparar(p, lineas, tamano: const Size(800, alto));
+      await sacarTeclado(p);
+      expect(p.getRect(barra).bottom, lessThanOrEqualTo(p.getRect(campo).top));
+      expect(navegacion, findsOneWidget);
+      expect(pie, findsOneWidget);
+      expect(p.takeException(), isNull);
+    }, variant: soloTelefono);
+  });
 }

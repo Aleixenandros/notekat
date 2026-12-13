@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
@@ -179,6 +180,180 @@ void main() {
         }
         expect(errores, isEmpty, reason: errores.join('\n'));
       });
+    }
+  }
+
+  // AUD-46: un teléfono con el texto del sistema ampliado, con el teclado
+  // guardado y en pantalla.
+  final navegacion = [
+    (const Key('movil-nueva'), 'Nueva nota'),
+    (const Key('movil-buscar'), 'Buscar notas'),
+    (const Key('movil-mapa'), 'Mapa de ideas'),
+    (const Key('movil-modulos'), 'Módulos'),
+  ];
+  for (final idioma in ['es', 'de']) {
+    for (final ancho in [320.0, 360.0, 390.0]) {
+      testWidgets('La navegación móvil se ajusta al texto ampliado: $idioma, '
+          '${ancho.toInt()} px', (p) async {
+        const alto = 640.0;
+        const teclado = 280.0;
+        p.view.devicePixelRatio = 1;
+        p.view.physicalSize = Size(ancho, alto);
+        addTearDown(p.view.reset);
+        addTearDown(p.platformDispatcher.clearAllTestValues);
+        final semantica = p.ensureSemantics();
+        final c = await preparar(p, idioma);
+        await p.pumpWidget(AplicacionNotekat(controller: c));
+        await p.pumpAndSettle();
+
+        final errores = <String>[];
+        Future<void> asentar(String donde) async {
+          final anterior = FlutterError.onError;
+          FlutterError.onError = (detalle) => errores.add(
+            '$donde: ${detalle.exceptionAsString().split('\n').first} '
+            '${detalle.toString().split('\n').where((l) => l.contains('.dart:')).take(1).join()}',
+          );
+          await p.pumpAndSettle();
+          FlutterError.onError = anterior;
+        }
+
+        /// La barra entera cabe sobre el teclado, sus cuatro destinos se
+        /// pueden tocar sin pisarse y cada uno dice lo que es.
+        void comprobarBarra(String donde, {required bool conTeclado}) {
+          final zona = Rect.fromLTWH(
+            0,
+            0,
+            ancho,
+            alto - (conTeclado ? teclado : 0),
+          );
+          Rect? previo;
+          for (final (clave, nombre) in navegacion) {
+            final boton = find.byKey(clave);
+            expect(boton, findsOneWidget, reason: '$donde: $nombre');
+            final rect = p.getRect(boton);
+            expect(
+              rect.width,
+              greaterThanOrEqualTo(48),
+              reason: '$donde: $nombre',
+            );
+            expect(
+              rect.height,
+              greaterThanOrEqualTo(48),
+              reason: '$donde: $nombre',
+            );
+            expect(
+              zona.expandToInclude(rect),
+              zona,
+              reason: '$donde: $nombre $rect fuera de $zona',
+            );
+            if (previo != null) {
+              expect(
+                rect.left,
+                greaterThanOrEqualTo(previo.right),
+                reason: '$donde: $nombre',
+              );
+            }
+            previo = rect;
+            // El menú de módulos lleva su botón dentro.
+            final interior = find.descendant(
+              of: boton,
+              matching: find.byType(IconButton),
+              matchRoot: true,
+            );
+            final datos = p
+                .getSemantics(interior.evaluate().isEmpty ? boton : interior)
+                .getSemanticsData();
+            expect(
+              [datos.label, datos.tooltip],
+              contains(t(nombre)),
+              reason: '$donde: $nombre',
+            );
+            expect(
+              datos.flagsCollection.isButton,
+              isTrue,
+              reason: '$donde: $nombre',
+            );
+            expect(
+              datos.hasAction(SemanticsAction.tap),
+              isTrue,
+              reason: '$donde: $nombre',
+            );
+          }
+          // Los rótulos escritos no pierden su parte de abajo.
+          for (final clave in [navegacion[0].$1, navegacion[1].$1]) {
+            final rotulo = find.descendant(
+              of: find.byKey(clave),
+              matching: find.byType(Text),
+            );
+            expect(
+              p.getRect(rotulo).bottom,
+              lessThanOrEqualTo(p.getRect(find.byKey(clave)).bottom),
+              reason: donde,
+            );
+          }
+        }
+
+        for (final escala in [1.0, 1.5, 2.0]) {
+          p.platformDispatcher.textScaleFactorTestValue = escala;
+          for (final conTeclado in [false, true]) {
+            final donde =
+                '${(escala * 100).toInt()} %, '
+                '${conTeclado ? 'con teclado' : 'sin teclado'}';
+            p.view.viewInsets = FakeViewPadding(
+              bottom: conTeclado ? teclado : 0,
+            );
+            c.cambiarModoEditor(ModoEditor.leer);
+            await asentar('$donde, leer');
+            comprobarBarra('$donde, leer', conTeclado: conTeclado);
+            c.cambiarModoEditor(ModoEditor.editar);
+            await asentar('$donde, editar');
+            // Al escribir con el teclado en pantalla la navegación se
+            // aparta (DIS-03); sin él, sigue en su sitio.
+            if (conTeclado) {
+              expect(
+                find.byKey(navegacion.first.$1),
+                findsNothing,
+                reason: donde,
+              );
+            } else {
+              comprobarBarra('$donde, editar', conTeclado: false);
+            }
+          }
+        }
+        p.view.resetViewInsets();
+        c.cambiarModoEditor(ModoEditor.leer);
+        await asentar('vuelta');
+        expect(errores, isEmpty, reason: errores.join('\n'));
+
+        // Con el texto al 200 %, el tabulador recorre la barra en orden,
+        // sin saltar al contenido, y la tecla Intro activa el destino.
+        FocusNode foco(Key clave) => Focus.of(
+          p.element(
+            find
+                .descendant(of: find.byKey(clave), matching: find.byType(Icon))
+                .first,
+          ),
+        );
+        foco(navegacion.first.$1).requestFocus();
+        await p.pump();
+        for (final (clave, nombre) in navegacion.skip(1)) {
+          await p.sendKeyEvent(LogicalKeyboardKey.tab);
+          await p.pump();
+          expect(
+            FocusManager.instance.primaryFocus,
+            foco(clave),
+            reason: nombre,
+          );
+        }
+        final notas = c.todasLasNotas.length;
+        foco(navegacion.first.$1).requestFocus();
+        await p.pump();
+        await p.sendKeyEvent(LogicalKeyboardKey.enter);
+        await asentar('nota nueva');
+        expect(c.todasLasNotas.length, notas + 1);
+        expect(errores, isEmpty, reason: errores.join('\n'));
+        semantica.dispose();
+      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
     }
   }
 

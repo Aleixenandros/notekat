@@ -1,6 +1,7 @@
 import 'package:markdown/markdown.dart' as md;
 
 import 'destino_enlace.dart';
+import 'formatos_markdown.dart';
 
 /// Lo que se deduce del contenido se calcula una vez por nota. Las notas no
 /// cambian: al editarlas se sustituyen por otra, que empieza sin nada anotado.
@@ -58,17 +59,10 @@ class Nota {
         .map((coincidencia) => coincidencia[1]!),
   );
 
+  /// Los títulos que parten la nota en secciones, con dónde empieza cada uno.
   List<({String text, int level, int offset})> get encabezados =>
       _encabezados[this] ??= List.unmodifiable(
-        RegExp(r'^(#{1,6}) +(.+)$', multiLine: true)
-            .allMatches(_sinCodigo(contenido))
-            .map(
-              (match) => (
-                text: match[2]!.replaceFirst(RegExp(r' +#+\s*$'), ''),
-                level: match[1]!.length,
-                offset: match.start,
-              ),
-            ),
+        FormatosMarkdown.encabezados(contenido),
       );
 
   /// Texto llano para la lista: sin marcas y con el nombre de cada adjunto en
@@ -162,17 +156,49 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
   static String renombrarDestino(
     String fuente,
     String oldTitle,
-    String newTitle,
-  ) => renombrarDestinos(fuente, {oldTitle: newTitle});
+    String newTitle, {
+    bool Function(String titulo)? existe,
+  }) => renombrarDestinos(fuente, {oldTitle: newTitle}, existe: existe);
 
   /// Cambia a la vez varios destinos: uno a uno, un título nuevo podría
-  /// coincidir con uno antiguo y volver a cambiar.
-  static String renombrarDestinos(String fuente, Map<String, String> cambios) {
+  /// coincidir con uno antiguo y volver a cambiar. [cambios] va del título
+  /// anterior al nuevo.
+  ///
+  /// Cada enlace es de la nota que dice [DestinoEnlace.lectura]: con las notas
+  /// «Plan» y «Plan#Hoy», `[[Plan#Hoy]]` lleva a la segunda y no cambia al
+  /// renombrar «Plan». [existe] dice si un título es de alguna nota del
+  /// espacio; da igual preguntarlo antes o después del cambio, porque los
+  /// títulos de [cambios] se cuentan aparte. Sin [existe] solo se conocen
+  /// esos.
+  ///
+  /// Un enlace solo cambia si después lleva a la misma nota y a la misma
+  /// sección: si otro título se quedaría con él, se deja como está.
+  static String renombrarDestinos(
+    String fuente,
+    Map<String, String> cambios, {
+    bool Function(String titulo)? existe,
+  }) {
     if (cambios.isEmpty) return fuente;
     final nuevos = {
       for (final MapEntry(:key, :value) in cambios.entries)
-        key.toLowerCase(): value,
+        key.trim().toLowerCase(): value,
     };
+    final ocupados = {
+      for (final nuevo in nuevos.values) nuevo.trim().toLowerCase(),
+    };
+    bool otra(String titulo) => existe?.call(titulo) ?? false;
+    bool antes(String titulo) {
+      final clave = titulo.toLowerCase();
+      return nuevos.containsKey(clave) ||
+          !ocupados.contains(clave) && otra(titulo);
+    }
+
+    bool despues(String titulo) {
+      final clave = titulo.toLowerCase();
+      return ocupados.contains(clave) ||
+          !nuevos.containsKey(clave) && otra(titulo);
+    }
+
     final searchable = _sinCodigo(fuente);
     return fuente.replaceAllMapped(RegExp(r'\[\[([^\]\n]+)\]\]'), (match) {
       if (searchable.substring(match.start, match.end).trim().isEmpty) {
@@ -180,17 +206,19 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
       }
       final parts = match[1]!.split('|');
       final alias = parts.length > 1 ? '|${parts.sublist(1).join('|')}' : '';
-      final destino = parts.first.trim();
-      final nuevo = nuevos[destino.toLowerCase()];
-      if (nuevo != null) return '[[$nuevo$alias]]';
+      final lectura = DestinoEnlace.lectura(parts.first, antes);
+      final nuevo = nuevos[lectura?.nota.toLowerCase()];
+      if (lectura == null || nuevo == null) return match[0]!;
       // `[[Título#Sección]]`: cambia el título y conserva la sección.
-      for (final lectura in DestinoEnlace.lecturas(destino).skip(1)) {
-        final cambiado = nuevos[lectura.nota.toLowerCase()];
-        if (cambiado != null) {
-          return '[[$cambiado#${lectura.seccion}$alias]]';
-        }
+      final seccion = lectura.seccion;
+      final destino = seccion == null ? nuevo : '$nuevo#$seccion';
+      final queda = DestinoEnlace.lectura(destino, despues);
+      if (queda == null ||
+          queda.nota.toLowerCase() != nuevo.trim().toLowerCase() ||
+          queda.seccion != seccion) {
+        return match[0]!;
       }
-      return match[0]!;
+      return '[[$destino$alias]]';
     });
   }
 
@@ -228,4 +256,70 @@ class SintaxisEnlaceInterno extends md.InlineSyntax {
           .where((destino) => destino.isNotEmpty)
           .toSet()
           .toList();
+
+  static final _solaEnSuLinea = RegExp(r'^ {0,3}!$');
+
+  /// Cada enlace de [fuente] tal como está escrito y con el sitio que ocupa,
+  /// sin contar los que están dentro de código.
+  static List<EnlaceEscrito> escritos(String fuente) {
+    final buscable = _sinCodigo(fuente);
+    return [
+      for (final match in RegExp(r'\[\[([^\]\n]+)\]\]').allMatches(buscable))
+        // Con código entre los corchetes, lo escrito no es lo que se busca.
+        if (fuente.startsWith(match[0]!, match.start))
+          EnlaceEscrito(
+            match.start,
+            match[0]!,
+            incrustada: _incrustada(fuente, match.start, match.end),
+          ),
+    ];
+  }
+
+  /// Si lo que va de [inicio] a [fin] es una nota incrustada: `![[Nota]]` en
+  /// una línea propia.
+  static bool _incrustada(String fuente, int inicio, int fin) {
+    final linea = inicio == 0 ? 0 : fuente.lastIndexOf('\n', inicio - 1) + 1;
+    final salto = fuente.indexOf('\n', fin);
+    return _solaEnSuLinea.hasMatch(fuente.substring(linea, inicio)) &&
+        fuente.substring(fin, salto < 0 ? fuente.length : salto).trim().isEmpty;
+  }
+}
+
+/// Un enlace interno tal como está escrito en una nota, con el sitio que
+/// ocupa: lo que hace falta para cambiar ese y no otro igual.
+class EnlaceEscrito {
+  const EnlaceEscrito(this.inicio, this.texto, {this.incrustada = false});
+
+  /// Dónde empiezan sus corchetes.
+  final int inicio;
+
+  /// Entero, con sus corchetes: `[[Destino|texto]]`.
+  final String texto;
+
+  /// Va tras un `!` en una línea propia: muestra la nota en vez de enlazarla.
+  final bool incrustada;
+
+  int get fin => inicio + texto.length;
+
+  String get _interior => texto.substring(2, texto.length - 2);
+
+  /// Dónde empieza, en lo de dentro, el texto que se lee en lugar del
+  /// destino: en la barra o, dentro de una tabla, en la contrabarra que la
+  /// protege (`[[Nota\|texto]]`). Sin él, al final.
+  int get _corte {
+    final interior = _interior;
+    final barra = interior.indexOf('|');
+    if (barra < 0) return interior.length;
+    return barra > 0 && interior[barra - 1] == r'\' ? barra - 1 : barra;
+  }
+
+  /// A dónde lleva: lo de antes de la barra.
+  String get destino => _interior.substring(0, _corte).trim();
+
+  /// La barra y el texto que se lee en lugar del destino, tal cual; vacío si
+  /// no lleva.
+  String get alias => _interior.substring(_corte);
+
+  /// El mismo enlace llevando a [destino]: conserva lo que se lee.
+  String hacia(String destino) => '[[$destino$alias]]';
 }

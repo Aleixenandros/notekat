@@ -2,13 +2,13 @@
 
 ## Apertura rápida y comandos
 
-**Ctrl/Cmd+P**, o la lupa de la barra lateral, abre una nota escribiendo parte de su título o de su contenido. Las coincidencias en el título van primero; una nota hallada por su contenido se abre con la búsqueda puesta en el pasaje que coincide.
+**Ctrl/Cmd+P**, o la lupa de la barra lateral, abre una nota escribiendo parte de su título o de su contenido. Las coincidencias en el título van primero; una nota hallada por su contenido se abre en el pasaje que coincide: al escribir, con la búsqueda puesta en él; leyendo, señalado en la lectura (véase [Buscar y seguir leyendo](#buscar-y-seguir-leyendo)).
 
 **Ctrl/Cmd+Mayús+P** abre la misma ventana buscando comandos, y también lo hace escribir «>» o pulsar el botón del rayo. Un comando es algo que la aplicación sabe hacer: crear una nota, una carpeta, una tarea o un espacio, cambiar entre Editar, Dividir y Leer, renombrar, mover (a una carpeta o a otro espacio), enlazar, compartir o exportar la nota abierta, ir a otro módulo o a otro espacio, abrir los plugins, cambiar la apariencia o el tamaño del texto, sincronizar… Solo se ofrecen los que tienen sentido en ese momento. Se buscan sin acentos ni mayúsculas, se eligen con las flechas y se ejecutan con Intro.
 
 Estos atajos, y los de nueva nota y búsqueda, responden aunque el cursor no esté en ningún texto. Los de formato, como **Ctrl/Cmd+B**, solo actúan en el editor: en Leer no cambian la nota.
 
-La apertura rápida y la búsqueda de la columna de notas no distinguen tildes ni mayúsculas: «guia» encuentra «Guía». Al abrir una nota desde la búsqueda de la columna, se abre en la primera coincidencia de su texto.
+La apertura rápida y la búsqueda de la columna de notas no distinguen tildes ni mayúsculas: «guia» encuentra «Guía». Al abrir una nota desde la búsqueda de la columna, se abre en la primera coincidencia de su texto: en Editar y en Dividir, con el cursor en ella; en Leer, sin dejar de leer.
 
 ## Nota de hoy
 
@@ -41,6 +41,8 @@ Conoce JavaScript y TypeScript (`js`, `ts`), Python (`py`), Dart, Java y Kotlin,
 Las **notas al pie** se escriben `texto[^1]` y, en cualquier otro sitio de la nota, `[^1]: La nota.`. En la lectura la llamada sale como superíndice y las notas, numeradas al final; pulsar la llamada lleva a su nota y la flecha **↩** vuelve. La exportación HTML conserva los superíndices y los saltos; el PDF, los superíndices y la lista.
 
 Notekat no interpreta HTML: lo muestra escrito, dentro o fuera del código, y así sale también al exportar. Hay tres excepciones: `<u>texto</u>` subraya, `<br>` salta de línea (útil dentro de una tabla) y un comentario `<!-- … -->` en una línea propia no se ve en la lectura ni se exporta.
+
+Si una nota traída de otro programa empieza por una cabecera YAML (`---`, unas claves con su valor y `---`), la lectura y la exportación la muestran como un bloque de código, no como una línea divisoria y un título.
 
 ## Compartir una nota
 
@@ -85,6 +87,12 @@ El módulo **Pestañas** reúne todo esto en una página: las pestañas de cada 
 
 **Dividir** muestra el texto a la izquierda y su lectura a la derecha en pantallas amplias. Las dos mitades se desplazan a la vez: al moverte por una, la otra va a la misma altura del documento. Como un título o una tabla no ocupan lo mismo escritos que leídos, se iguala la parte recorrida, de modo que el principio y el final siempre coinciden y el resto queda cerca.
 
+El título no se repite en cada mitad: va una sola vez en la cabecera de la nota, debajo de su carpeta y junto a la estrella de favorita, y deja su altura al texto. Pulsarlo sigue sirviendo para renombrar la nota. Si es largo ocupa hasta dos líneas; si aun así no cabe, se corta con puntos suspensivos y al pasar el ratón se lee entero. En **Editar** y **Leer** el título sigue encima del texto y se desplaza con él.
+
+Cada mitad lleva su rótulo, **Markdown** y **Vista previa**, siempre a la vista. El de la mitad que tiene el foco se escribe en negrita y con una raya debajo, y los lectores de pantalla lo anuncian como «panel activo»: así se sabe adónde irá lo que se teclee. Con el ratón, el foco pasa a la lectura al pulsar en ella y vuelve al texto al pulsar en él.
+
+Al cambiar entre **Editar**, **Dividir** y **Leer** se sigue en el mismo sitio de la nota. Entre Editar y Dividir queda arriba el mismo renglón, aunque el texto se reparta en otro ancho. La lectura no tiene renglones que comparar: se lleva a la misma parte recorrida, que queda cerca. Si no te desplazas mientras tanto, al volver al modo anterior todo está justo donde estaba. Lo mismo ocurre cuando la vista dividida deja de caber, al estrechar la ventana o mostrar las columnas de notas y de detalles, y cuando vuelve a caber.
+
 ## Ordenar y duplicar
 
 El botón **Ordenar notas** del listado permite elegir última modificación, creación más reciente, título A–Z o título Z–A. La elección se conserva al cerrar la aplicación y respeta los filtros de carpeta, favoritas, etiquetas y búsqueda. Cambiar el orden mantiene las notas seleccionadas.
@@ -110,19 +118,54 @@ En escritorio y móvil, las carpetas se corresponden con las del disco: `notes/<
 
 La búsqueda es literal: puntos, corchetes y otros símbolos no se interpretan como expresiones regulares. Puedes activar **Distinguir mayúsculas**. El reemplazo también es literal, y admite texto vacío para eliminar una coincidencia. **Reemplazar todas** cambia las coincidencias de esa nota en un solo paso que puede deshacerse. En la papelera se permite buscar y leer, pero no reemplazar.
 
+## Búsquedas guardadas
+
+Con una búsqueda o un filtro en la columna de notas (lo escrito en el buscador, una carpeta, una etiqueta o las favoritas, con la ordenación elegida), **Guardar búsqueda**, en el apartado **Búsquedas guardadas** del panel lateral o en el menú de la columna, la guarda con un nombre. Aparecen en ese apartado y también en la paleta de comandos y en la apertura rápida (**Ctrl/Cmd+P**).
+
+Una búsqueda guardada no es una lista fija: guarda los criterios. La nota que pasa a cumplirlos al editarla aparece sola, y la que deja de cumplirlos se va. El orden que se elija mientras se ve es el suyo. Se renombran y se eliminan desde su menú o desde la paleta; eliminar una no toca ninguna nota.
+
+Son de cada espacio: en otro no se ven ni se aplican, y se van con él si se elimina el espacio. Se conservan al cerrar Notekat y entran en la copia de seguridad. Si su carpeta se renombra o se mueve, la búsqueda la sigue; si la carpeta desaparece, la búsqueda lo avisa en lugar de enseñar otra cosa.
+
+## Buscar y seguir leyendo
+
+Si estás en **Leer** y abres una nota desde la búsqueda de la columna de notas, o desde la apertura rápida cuando se ha hallado por su contenido, la nota sigue en Leer. La lectura se desplaza hasta la primera coincidencia y las señala todas, haya o no encabezados cerca, también dentro de tablas y de bloques de código. En pantallas táctiles el teclado se cierra al abrir el resultado y no vuelve a abrirse, porque la barra que aparece sobre el texto no tiene campos de texto. En ella:
+
+- **Volver a resultados** regresa a la lista de la que vienes, con la misma consulta y los mismos filtros, desplazada hasta el mismo punto y con el foco en la nota abierta. En pantallas estrechas reabre el cajón de la bóveda. En pantallas anchas la lista ya está a la vista, así que solo lleva el foco a la nota en ella, y la lista se mueve únicamente si la nota no se veía; si la columna estaba oculta o estabas en el modo sin distracciones, vuelve a mostrarse. Si llegaste por la apertura rápida, esta se abre otra vez con lo que escribiste y la nota señalada. Si entretanto cambiaste la búsqueda o el filtro, se recuperan los de entonces.
+- El contador dice cuántas coincidencias hay y en cuál estás («2 de 5»), y lo comunica a los lectores de pantalla al pasar de una a otra.
+- **Coincidencia anterior** y **Coincidencia siguiente**, o **Mayús+F3** y **F3**: tras la última se vuelve a la primera.
+- **Cerrar búsqueda**, o **Escape** con el foco en la barra, quita la barra y lo señalado.
+
+La coincidencia actual lleva además un contorno: no se distingue solo por el color. La lectura sigue donde estaba al volver a la lista, y la barra se cierra sola al abrir otra nota o al pasar a Editar o a Dividir.
+
+Se busca en lo que se lee, sin distinguir tildes ni mayúsculas: «cancion» encuentra «canción». Con varias palabras se señala cada una; desde la apertura rápida, la frase entera. Lo que solo está en el Markdown y no se ve, como la dirección de un enlace, no se puede señalar: la barra lo indica con «Sin coincidencias en la lectura». El texto de una nota incrustada pertenece a esa otra nota y no se cuenta.
+
 ## Conexiones y mapa
 
-Los **enlaces entrantes** del panel de detalles muestran la frase de cada nota que enlaza a la abierta, con la mención resaltada; hasta tres por nota. Pulsar una abre esa nota justo en la mención.
+El índice (**En esta nota**), los **enlaces entrantes** y las **menciones sin enlazar** del panel de detalles se pliegan y se despliegan pulsando su título, que dice cuántos encabezados o cuántas notas tiene. Cada espacio recuerda qué apartados dejaste abiertos.
 
-**Menciones sin enlazar**, debajo, busca las notas del espacio que escriben el título de la abierta sin enlazarlo: como palabra suelta, sin distinguir mayúsculas ni tildes, y fuera de enlaces y de código. Empieza plegada, porque recorre todas las notas. **Enlazar** convierte esa mención en `[[Título]]`; si estaba escrita de otra forma, la conserva como texto del enlace (`[[Diario|diario]]`). Los títulos de menos de tres letras no se buscan.
+Los **enlaces entrantes** muestran la frase de cada nota que enlaza a la abierta, con la mención resaltada. Pulsar una abre esa nota justo en la mención. De cada nota se ven tres frases y de cada apartado, veinte notas: **Ver … más** enseña las demás frases de esa nota o las veinte notas siguientes.
+
+**Menciones sin enlazar**, debajo, busca las notas del espacio que escriben el título de la abierta sin enlazarlo: como palabra suelta, sin distinguir mayúsculas ni tildes, y fuera de enlaces y de código. Empieza plegada, porque recorre todas las notas; con muchas las lee por partes y, mientras le quedan, el recuento lleva un «+» (`20+`) y debajo avisa de que sigue buscando. **Enlazar** convierte esa mención en `[[Título]]`; si estaba escrita de otra forma, la conserva como texto del enlace (`[[Diario|diario]]`). Los títulos de menos de tres letras no se buscan.
+
+### Revisar los enlaces del espacio
+
+**Revisar enlaces del espacio**, debajo de las menciones, abre la lista de los enlaces de todo el espacio, no solo de la nota abierta, que no llevan a donde parece. Van en tres grupos, cada uno con su recuento: **Notas que no existen**, **Secciones que no existen** y **Destinos ambiguos**. De cada enlace se ve la nota que lo lleva escrito, la frase con el enlace resaltado y los destinos que se le proponen: las notas del mismo espacio con un título parecido o, si lo que falta es la sección, los encabezados de la nota y la opción de enlazarla sin sección. No se revisan los enlaces escritos dentro de código ni las notas de la papelera, y nunca se proponen notas de otro espacio. Con muchas notas las lee por partes; al volver a abrirla solo relee las que han cambiado.
+
+Al elegir un destino se ve el enlace como está y como quedará, antes de cambiar nada: **Reparar** lo aplica, **Cancelar** o Escape lo dejan como estaba e **Ir al origen**, que también está en cada enlace de la lista, abre la nota en ese enlace sin tocarla. Reparar cambia solo ese enlace, aunque haya otro igual en la misma nota, y conserva el texto que se lee (`[[Plan de viage|plan]]` pasa a `[[Plan de viaje|plan]]`), la sección si la nota propuesta la tiene y la `!` de una nota incrustada. La nota anota su versión anterior en el historial como con cualquier otro cambio, y **Deshacer** o **Ctrl/Cmd+Z**, en la misma ventana, devuelve el texto exacto. Si después has cambiado la nota en ese punto, deshacer no pisa lo escrito y lo avisa.
+
+Es ambiguo el enlace que se puede leer de dos formas: con una nota «Plan#Hoy» y una sección «Hoy» en «Plan», `[[Plan#Hoy]]` abre la nota, y se propone `[[Plan #Hoy]]` para ir a la sección. También lo es el que nombra un título que llevan varias notas del espacio, algo que la aplicación no deja hacer y que solo puede venir de datos guardados así: abre la primera y, como ningún enlace las distingue, la revisión ofrece abrir cada una para cambiarle el título.
 
 ### Enlaces a una sección
 
 Al pulsarlo en la lectura o en la vista dividida, `[[Nota#Sección]]` abre la nota en ese encabezado; `[[#Sección]]` lleva a uno de la misma nota. La sección se reconoce sin mayúsculas, tildes ni marcas: `[[Nota#plan de accion]]` encuentra `## **Plan de acción**`. Si no la encuentra, la nota se abre al principio. Un título que lleva «#», como «C#», se sigue enlazando con `[[C#]]`. Al renombrar una nota, sus enlaces con sección cambian y conservan la sección; los enlaces a una sección cuentan como entrantes y en el mapa.
 
+Las secciones son los títulos que pinta la lectura: los escritos con `#` y los subrayados en la línea siguiente con `===` (nivel 1) o `---` (nivel 2). Son los mismos en el índice de los detalles, en lo que se propone tras `[[Nota#` y en las notas incrustadas. No cuenta lo que parece un título dentro de un bloque de código, ni los guiones de una línea divisoria o de una tabla, ni los títulos de dentro de una cita o una lista.
+
+Si hay una nota que se llama «Plan#Hoy», `[[Plan#Hoy]]` lleva a ella y no a la sección «Hoy» de «Plan», y renombrar «Plan» no lo cambia. Cuando existen varias lecturas, gana el título más largo.
+
 ### Notas incrustadas
 
-`![[Nota]]` en una línea propia muestra en la lectura el contenido de esa nota dentro de un recuadro, y `![[Nota#Sección]]`, solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel. El recuadro sigue los cambios de la incrustada y su título la abre. Sus casillas se ven, pero se marcan en su nota. Una nota no se incrusta dentro de sí misma ni en un círculo (A dentro de B y B dentro de A): la segunda vez sale un aviso. Al exportar, el recuadro queda como un enlace a la nota.
+`![[Nota]]` en una línea propia muestra en la lectura el contenido de esa nota dentro de un recuadro, y `![[Nota#Sección]]`, solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel. El recuadro sigue los cambios de la incrustada y su título la abre. Sus casillas se ven, pero se marcan en su nota. Una nota no se incrusta dentro de sí misma ni en un círculo (A dentro de B y B dentro de A): la segunda vez sale un aviso. Al exportar, el recuadro queda como un enlace a la nota; al exportar a HTML o PDF se puede marcar **Incluir contenido** para que el documento lleve dentro lo incrustado ([detalles](plugins.md#notas-incrustadas-incluir-contenido)).
 
 **Ver alrededor en el mapa**, en el menú de la nota y en la paleta, muestra solo esa nota con las que enlaza y las que la enlazan. Con el botón derecho o una pulsación larga sobre otra nota del mapa, se centra en ella; **Ver el mapa completo** vuelve al espacio entero.
 
@@ -131,6 +174,8 @@ Al pulsarlo en la lectura o en la vista dividida, `[[Nota#Sección]]` abre la no
 El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado, el fondo amarillo de un rotulador, `==texto==` (botón **Resaltado** o **Ctrl/Cmd+Mayús+H**). **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
 
 En pantallas estrechas la barra ocupa una sola línea, sin desplazarse: deshacer, rehacer y el menú **T** están siempre, después van las acciones más usadas (lista, enlace web, negrita, cursiva, tarea…) que quepan, y el resto está en **Más** (**⋯**), en el mismo orden que en la barra ancha. Con más anchura caben más botones; cuando caben todos, **Más** desaparece.
+
+En el teléfono, mientras escribes con el teclado en pantalla, esa misma barra baja hasta quedar justo encima del teclado, y se apartan el pie de la nota y la navegación inferior para dejar el sitio al texto. Arriba siguen el botón de la bóveda y los modos **Editar** y **Leer**, que son la salida. Los menús **T** y **Más** se abren hacia arriba, sin meterse bajo el teclado, y se desplazan si no caben. Al guardar el teclado o pasar a **Leer** todo vuelve a su sitio. Después de pulsar un botón de la barra o de deshacer, la vista va al cursor aunque te hubieras desplazado a otra parte de la nota.
 
 La barra de formato aplica listas, listas numeradas, tareas, citas y títulos a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
 
@@ -166,15 +211,27 @@ En Linux y en Windows instalado, **Opciones → Almacenamiento → Carpeta de ca
 
 ## Editar las notas con otra aplicación
 
-En escritorio y móvil cada nota es un archivo `.md` que se puede abrir con cualquier editor. Mientras Notekat está abierto vigila las carpetas de `notes/`, también las de los espacios con carpeta propia, y al volver a su ventana repasa todos los archivos, así que lo que se cambia fuera aparece sin reiniciar, también en la nota abierta. La versión que había queda en el [historial](#historial-de-versiones).
+En escritorio y móvil cada nota es un archivo `.md` que se puede abrir con cualquier editor. Mientras Notekat está abierto vigila las carpetas de `notes/`, también las de los espacios con carpeta propia, y al volver a su ventana repasa todos los archivos, así que lo que se cambia fuera aparece sin reiniciar, también en la nota abierta. La versión que había queda en el [historial](#historial-de-versiones). El repaso compara el texto de cada archivo, no su fecha ni su tamaño: ve también un cambio que los conserva.
 
-- **Cambios a la vez.** Si la nota tenía en Notekat cambios que aún no se habían guardado, se conservan las dos: la de Notekat sigue igual y la otra llega como «Título (cambio externo)». Un aviso lo indica.
-- **Archivo borrado.** Su nota va a la papelera, de donde se recupera con su archivo. Si desaparecen todos a la vez, como al desconectar la unidad, no se toca nada.
-- **Nombre y carpeta.** Los decide Notekat: renombrar o mover el archivo fuera no cambia el título ni la carpeta de la nota, y Notekat puede devolverlo a su sitio al guardarla. Un `title:` nuevo en la cabecera sí renombra la nota si no coincide con otra.
+- **Cambios a la vez.** Notekat no escribe encima de un archivo que ha cambiado desde la última vez que lo leyó o lo guardó. Si la nota tenía aquí cambios sin guardar, se conservan las dos versiones: la de Notekat sigue igual y la otra llega como «Título (cambio externo)». Lo mismo pasa con dos Notekat abiertos sobre la misma carpeta. El mismo texto de fuera no deja dos copias.
+- **Archivo borrado.** Su nota va a la papelera, de donde se recupera con su archivo. Si desaparecen todos a la vez, o falta su carpeta, como al desconectar la unidad, no se toca nada: el borrado solo se da por bueno si la carpeta sigue ahí pasados unos segundos.
+- **Nombre y carpeta.** Los decide Notekat: renombrar o mover el archivo fuera no cambia el título ni la carpeta de la nota, y Notekat puede devolverlo a su sitio al guardarla. Un `title:` nuevo en la cabecera sí renombra la nota si no coincide con otra, y los enlaces `[[Título]]`, `[[Título#Sección]]` y `![[Título]]` de las demás notas del espacio la siguen, igual que al renombrarla en Notekat.
 - **Cabecera.** Las líneas entre `---` del principio identifican la nota; conviene no tocar el `id:`. Si se borra la cabecera, todo el texto pasa a ser la nota y Notekat la vuelve a escribir.
-- **Archivos nuevos.** Una nota copiada de otra bóveda de Notekat, con su cabecera, aparece en la lista. Un `.md` cualquiera sin cabecera no se incorpora solo: usa [Importar una carpeta](#importar-una-carpeta).
+- **Archivos nuevos.** Una nota copiada de otra bóveda de Notekat, con su cabecera, aparece en la lista. Si otro programa deja un archivo justo donde Notekat iba a guardar una nota nueva, no lo pisa: la nota se guarda con otro nombre. Un `.md` cualquiera sin cabecera no se incorpora solo: usa [Importar una carpeta](#importar-una-carpeta).
+- **Títulos largos.** El nombre del archivo se acorta para caber en el límite del sistema (255 bytes), sin partir letras ni emojis; el título de la nota no cambia.
 
 En la web las notas se guardan en el navegador y no hay archivos que editar.
+
+### Cambios por revisar
+
+Los avisos de lo anterior duran unos segundos. Mientras quede algo pendiente, la cabecera muestra **Cambios por revisar** con el número de asuntos; en el teléfono, el icono y el número. Al pulsarlo se ve cada uno con lo que se puede hacer:
+
+- **En este dispositivo:** las notas que cambiaron aquí y con otra aplicación a la vez (**Comparar** abre las dos versiones para quedarse con una, con las dos o con una mezcla), las notas cuyo archivo se borró fuera (**Ver papelera**; **Entendido** retira el aviso), los adjuntos cuyo archivo falta y los archivos que no se han podido leer (**Reintentar** vuelve a leer la bóveda).
+- **Copia remota:** las notas con otra versión llegada al sincronizar (**Comparar**).
+
+El indicador de guardado de la cabecera se refiere solo a este dispositivo: una nota guardada aquí puede seguir pendiente de sincronizar.
+
+Si al cerrar la ventana no se pueden guardar los últimos cambios, Notekat no se cierra: dice el motivo y ofrece **Reintentar** o **Seguir en Notekat**.
 
 ## Importar una carpeta
 
@@ -186,7 +243,24 @@ Si importas otra vez la misma carpeta en el mismo destino, solo entran las notas
 
 **Opciones → Almacenamiento → Copia de seguridad** guarda la bóveda entera en un ZIP: notas, papelera, carpetas, espacios, tareas, proyectos, hitos, eventos, historial y adjuntos, con un manifiesto y sumas de comprobación. Las contraseñas, tokens y demás credenciales no se incluyen.
 
-**Restaurar** comprueba antes el archivo y enseña lo que contiene. Una copia dañada o de una versión más reciente se rechaza sin tocar la bóveda. Restaurar **fusiona**: añade lo que solo está en la copia y, si algo está en las dos, recupera la versión de la copia; lo que solo existe en la bóveda actual no se borra. El texto que se sustituye queda en el historial de cada nota, así que se puede volver a él. Las preferencias siguen siendo las de este dispositivo.
+**Restaurar** comprueba antes el archivo y enseña lo que contiene. Una copia dañada o de una versión más reciente se rechaza sin tocar la bóveda. Restaurar **fusiona**: añade lo que solo está en la copia y, si algo está en las dos, recupera la versión de la copia; lo que solo existe en la bóveda actual no se borra. Las preferencias siguen siendo las de este dispositivo.
+
+Antes de confirmar se ve qué pasará con cada nota de la copia, en cuatro grupos que se despliegan:
+
+- **Nuevas**: las que aquí no existen.
+- **Se sustituirán**: las que están en los dos lados y no son iguales; quedan como en la copia. Si cambia el texto, **Comparar con la copia** enseña los cambios del de ahora al de la copia (− quitado, + añadido).
+- **Se renombrarán**: las que se llaman como otra nota distinta del mismo espacio. Se conservan las dos; la de la copia recibe un nombre libre, como «Plan (2)», que se ve aquí antes de aceptar, y los enlaces de las notas de la copia pasan a llevar ese nombre, con su alias y su sección, para seguir llegando a su nota. Los enlaces de las notas que ya estaban aquí siguen llegando a la de aquí. Restaurar otra vez la misma copia no crea más notas ni cambia el nombre.
+- **Sin cambios**: las que ya están aquí igual.
+
+Si la copia devuelve a una nota un título anterior, los enlaces de las notas de aquí se actualizan para seguir llegando a ella, y el resumen dice a cuántas afecta. Si algún enlace no puede conservar su destino, por ejemplo porque la nota a la que llega vuelve a la papelera, aparece en **Enlaces por revisar**.
+
+El resumen se rehace solo si la bóveda cambia mientras está abierto, y **Cancelar** no toca nada. **Guardar copia previa** guarda desde ahí mismo un ZIP con la bóveda tal como está. Al terminar, el aviso cuenta lo que se ha aplicado.
+
+El texto que se sustituye pasa al historial de la nota, el primero y con la fecha que tenía, así que se puede volver a él aunque la copia traiga el historial lleno o los relojes de los dispositivos no coincidan. Las versiones que ya había aquí conservan su sitio; las del historial de la copia ocupan el que quede, hasta diez en total, y las demás siguen en el ZIP.
+
+Restaurar y sincronizar no se cruzan: con una sincronización en marcha, **Restaurar** espera a que termine y el resumen se pone al día con lo recibido; una sincronización pedida durante la restauración empieza cuando la bóveda ya se ha vuelto a leer.
+
+En la web, si al abrir la bóveda el registro de una nota o de un adjunto está dañado en el almacenamiento del navegador, lo demás se abre con normalidad y se puede exportar. Un aviso lo indica y **Ver** enseña qué registro es (`notes/…` o `attachments/…`), con el título de la nota o el nombre del archivo cuando aún se leen. Notekat no cambia ni borra ese registro al guardar otras cosas, y conserva la ficha del adjunto: si vuelve a estar entero, se incorpora al recargar la página. También se recuperan al restaurar una copia de seguridad que los contenga y, el adjunto, al adjuntar de nuevo el mismo archivo.
 
 ## Tamaño y ancho del texto
 
@@ -197,6 +271,10 @@ Si importas otra vez la misma carpeta en el mismo destino, solo entran las notas
 - **Letra al escribir**: de ancho fijo, que mantiene alineadas las tablas y las sangrías, o proporcional, la misma de la lectura.
 
 Los tres ajustes se guardan con la bóveda.
+
+En el teléfono, con la letra del sistema ampliada, la barra inferior (**Nueva**, **Buscar notas**, **Mapa de ideas** y **Módulos**) gana altura para que sus rótulos no queden cortados por abajo.
+
+También crecen con la letra las filas de **Buscar notas** y los nodos del **Mapa de ideas**, para que quepa lo que llevan escrito. Con el teclado en pantalla, la lista de resultados ocupa el alto que queda sobre él y se desplaza hasta la última nota. Si la cabecera del mapa apenas deja sitio al mapa, se desplaza en el suyo para cedérselo.
 
 ## Colores del editor
 

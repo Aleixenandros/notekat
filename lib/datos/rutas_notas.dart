@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
@@ -14,6 +18,11 @@ abstract final class RutasNotas {
   static const principal = 'Principal';
 
   static const _maximo = 100;
+
+  /// Los sistemas de archivos admiten 255 bytes por nombre, no 255 letras:
+  /// «界» ocupa tres. Queda sitio para « (n)», «.md» y el «.tmp» con que se
+  /// escribe cada archivo.
+  static const _maximoBytes = 240;
   static final _prohibidos = RegExp(r'[<>:"/\\|?*\x00-\x1F\x7F]');
   static final _reservados = RegExp(
     r'^(con|prn|aux|nul|com[0-9]|lpt[0-9])$',
@@ -22,8 +31,7 @@ abstract final class RutasNotas {
 
   /// Un nombre válido en Windows, macOS, Linux, Android e iOS.
   static String segmento(String texto) {
-    var nombre = texto.replaceAll(_prohibidos, '_').trim();
-    if (nombre.length > _maximo) nombre = nombre.substring(0, _maximo).trim();
+    var nombre = _recortar(texto.replaceAll(_prohibidos, '_').trim()).trim();
     // Windows no admite punto ni espacio al final.
     nombre = nombre.replaceFirst(RegExp(r'[. ]+$'), '');
     // Un punto inicial lo ocultaría; «.» y «..» serían otra carpeta.
@@ -31,6 +39,27 @@ abstract final class RutasNotas {
     if (nombre.isEmpty) nombre = '_';
     if (_reservados.hasMatch(nombre.split('.').first)) nombre = '${nombre}_';
     return nombre;
+  }
+
+  /// Lo que cabe de [nombre], sin partir un carácter: una letra con su
+  /// acento o un emoji compuesto entran enteros o no entran.
+  static String _recortar(String nombre) {
+    // Hasta tres bytes por unidad: lo corto no necesita medirse.
+    if (nombre.length * 3 <= _maximoBytes) return nombre;
+    if (nombre.length <= _maximo &&
+        utf8.encode(nombre).length <= _maximoBytes) {
+      return nombre;
+    }
+    final salida = StringBuffer();
+    var unidades = 0;
+    var bytes = 0;
+    for (final caracter in nombre.characters) {
+      unidades += caracter.length;
+      bytes += utf8.encode(caracter).length;
+      if (unidades > _maximo || bytes > _maximoBytes) break;
+      salida.write(caracter);
+    }
+    return salida.toString();
   }
 
   /// La forma de comparar rutas: macOS y Windows no distinguen mayúsculas.

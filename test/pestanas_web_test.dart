@@ -308,4 +308,43 @@ void main() {
     expect(aviso, findsNothing);
     expect(probador.widget<TextField>(editor).readOnly, isFalse);
   });
+
+  testWidgets('El aviso al abrir dice qué registro está dañado', (
+    probador,
+  ) async {
+    GestorIdiomas.instancia.actual = 'es';
+    probador.view.devicePixelRatio = 1;
+    probador.view.physicalSize = const Size(1280, 800);
+    addTearDown(probador.view.reset);
+    // IndexedDB necesita esperas reales; la interfaz, no.
+    final leida = await probador.runAsync(() async {
+      await pestana(
+        conCanal: false,
+      ).guardar(Boveda(notas: [_nota('sana', 'Sana'), _nota('rota', 'Rota')]));
+      final dano = base.transaction('notes', idbModeReadWrite);
+      await dano
+          .objectStore('notes')
+          .put(
+            jsonEncode({..._nota('rota', 'Rota').aJson(), 'updatedAt': 'ayer'}),
+            'rota',
+          );
+      await dano.completed;
+      return pestana(conCanal: false).cargar();
+    });
+    final c = ControladorBoveda(_RepositorioPestana()..guardada = leida);
+    await c.inicializar();
+    addTearDown(c.dispose);
+    await probador.pumpWidget(AplicacionNotekat(controller: c));
+    await probador.pumpAndSettle();
+    expect(find.text('Sana'), findsWidgets);
+    expect(
+      find.text('No se han podido leer 1 archivos de la bóveda.'),
+      findsOneWidget,
+    );
+
+    await probador.tap(find.text('Ver'));
+    await probador.pumpAndSettle();
+    expect(find.text('Archivos sin leer'), findsOneWidget);
+    expect(find.text('notes/rota · Rota'), findsOneWidget);
+  });
 }

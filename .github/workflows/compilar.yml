@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: '3.50.0'
+  FLUTTER_VERSION: '3.50.3'
   WIX_VERSION: '5.0.2'
   DOTNET_ROLL_FORWARD: Major
 

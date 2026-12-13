@@ -72,6 +72,8 @@ class GestorSincronizacion extends ChangeNotifier {
   bool _fallo = false;
   bool _cerrado = false;
   String? _mensaje;
+  int _retenciones = 0;
+  Completer<void>? _finRetencion;
 
   static bool get hayCarpetas =>
       !kIsWeb &&
@@ -340,9 +342,42 @@ class GestorSincronizacion extends ChangeNotifier {
     _necesitaPermiso = false;
   }
 
+  /// Ejecuta [tarea] sin que una sincronización se cruce con ella: espera a
+  /// la que esté en curso y no deja empezar otra hasta que [tarea] termine.
+  /// Es para lo que sustituye la bóveda entera y la relee, como restaurar una
+  /// copia: lo que una sincronización aplicara entre tanto se perdería al
+  /// releer, o se guardaría encima de lo restaurado.
+  Future<T> sinSincronizar<T>(Future<T> Function() tarea) async {
+    _retenciones++;
+    final fin = _finRetencion ??= Completer<void>();
+    try {
+      while (_enCurso != null) {
+        await _enCurso;
+      }
+      return await tarea();
+    } finally {
+      if (--_retenciones == 0) {
+        _finRetencion = null;
+        fin.complete();
+        _reanudar();
+      }
+    }
+  }
+
+  /// Lo que no se envió mientras estaba retenida vuelve a tener su espera.
+  void _reanudar() {
+    if (_cerrado || !_iniciado) return;
+    _marca = _marcaActual;
+    if (_puedeAutomatica && ajustes.trasCambios && hayCambios) {
+      _espera?.cancel();
+      _espera = Timer(ajustes.espera, () => unawaited(_automatica()));
+    }
+  }
+
   /// Si se puede sincronizar sin preguntar nada.
   bool get _puedeAutomatica =>
       !_cerrado &&
+      _retenciones == 0 &&
       habilitada &&
       ajustes.automatica &&
       !_suspendida &&
@@ -450,7 +485,14 @@ class GestorSincronizacion extends ChangeNotifier {
     }
   }
 
-  Future<void> sincronizar() => _sincronizar(interactiva: true);
+  /// A mano. Si algo está sustituyendo la bóveda (ver [sinSincronizar]),
+  /// empieza cuando termine.
+  Future<void> sincronizar() {
+    final retencion = _finRetencion;
+    return retencion == null
+        ? _sincronizar(interactiva: true)
+        : retencion.future.then((_) => sincronizar());
+  }
 
   Future<void> _sincronizar({required bool interactiva}) =>
       _ejecutar(interactiva: interactiva, () async {

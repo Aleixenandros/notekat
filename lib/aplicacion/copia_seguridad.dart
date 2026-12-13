@@ -8,8 +8,10 @@ import '../actualizaciones/servicio_actualizaciones.dart'
     show versionAplicacion;
 import '../dominio/adjunto.dart';
 import '../dominio/boveda.dart';
+import '../dominio/destino_enlace.dart';
 import '../dominio/espacio.dart';
 import '../dominio/evento_calendario.dart';
+import '../dominio/nota.dart';
 import '../dominio/proyecto.dart';
 import '../dominio/tarea.dart';
 import '../dominio/version_nota.dart';
@@ -345,6 +347,90 @@ class CopiaSeguridad {
   }
 }
 
+/// Lo que le pasa a una nota al restaurar una copia.
+class NotaRestaurada {
+  const NotaRestaurada({
+    required this.despues,
+    required this.tituloEnCopia,
+    this.antes,
+  });
+
+  /// La que hay ahora con ese identificador; nula si llega nueva.
+  final Nota? antes;
+
+  /// Cómo queda.
+  final Nota despues;
+
+  /// Con qué título viene. Queda con otro si aquí ya lo usa una nota distinta.
+  final String tituloEnCopia;
+
+  bool get cambiaTexto =>
+      antes != null && antes!.contenido != despues.contenido;
+}
+
+/// Lo que hará una restauración, para enseñarlo antes de confirmar y para
+/// contar después lo que se ha hecho. Cada nota de la copia está en uno solo
+/// de los cuatro grupos.
+class PlanRestauracion {
+  const PlanRestauracion({
+    required this.resultado,
+    this.nuevas = const [],
+    this.sustituidas = const [],
+    this.renombradas = const [],
+    this.sinCambios = const [],
+    this.enlacesSeguidos = const [],
+    this.enlacesPorRevisar = const [],
+  });
+
+  /// La bóveda que queda.
+  final Boveda resultado;
+
+  /// Notas que aquí no existen.
+  final List<NotaRestaurada> nuevas;
+
+  /// Notas que están en los dos lados y quedan como en la copia.
+  final List<NotaRestaurada> sustituidas;
+
+  /// Notas de la copia cuyo título ya usa aquí otra nota del mismo espacio:
+  /// se conservan las dos y la de la copia cambia de nombre.
+  final List<NotaRestaurada> renombradas;
+
+  /// Notas que ya están aquí igual que en la copia.
+  final List<NotaRestaurada> sinCambios;
+
+  /// Notas de aquí, que no están en la copia, con enlaces a una nota que
+  /// cambia de título: se reescriben para que sigan llegando a ella.
+  final List<NotaRestaurada> enlacesSeguidos;
+
+  /// Enlaces que ya no llegarán a la nota a la que llegaban.
+  final List<({Nota nota, String enlace})> enlacesPorRevisar;
+}
+
+bool _mismaFicha(Nota a, Nota b) =>
+    a.id == b.id &&
+    a.titulo == b.titulo &&
+    a.contenido == b.contenido &&
+    a.carpeta == b.carpeta &&
+    a.favorita == b.favorita &&
+    a.eliminada == b.eliminada &&
+    a.espacio == b.espacio &&
+    a.creadaEl == b.creadaEl;
+
+(String, String) _claveTitulo(String espacio, String titulo) =>
+    (espacio, titulo.trim().toLowerCase());
+
+/// La nota activa a la que lleva cada título en cada espacio. Si se repite,
+/// la primera, como al resolver un enlace.
+Map<(String, String), Nota> _porTitulo(Iterable<Nota> notas) {
+  final indice = <(String, String), Nota>{};
+  for (final nota in notas) {
+    if (!nota.eliminada) {
+      indice.putIfAbsent(_claveTitulo(nota.espacio, nota.titulo), () => nota);
+    }
+  }
+  return indice;
+}
+
 /// Añade [copia] a [actual] sin borrar nada de lo que hay ahora:
 ///
 /// * Lo que solo está en la bóveda actual se queda como está.
@@ -352,55 +438,255 @@ class CopiaSeguridad {
 ///   hacerla: deja de constar como borrado y se fecha ahora para que la
 ///   sincronización no vuelva a retirarlo.
 /// * Si algo está en las dos, se recupera la versión de la copia. El texto
-///   actual de una nota pasa a su historial, así que también se puede volver.
+///   actual de una nota pasa a su historial, el primero y con su fecha, así
+///   que también se puede volver.
+/// * Si una nota de la copia se llama como otra distinta de aquí, en el mismo
+///   espacio, se conservan las dos: la de la copia cambia de título y los
+///   enlaces de cada bóveda siguen llegando a su nota.
 /// * Preferencias, tema y nota abierta siguen siendo los de este dispositivo;
 ///   de la copia solo se toman las preferencias que aquí no existen.
-Boveda fusionarCopia(Boveda actual, Boveda copia, {required DateTime ahora}) {
+Boveda fusionarCopia(Boveda actual, Boveda copia, {required DateTime ahora}) =>
+    planearRestauracion(actual, copia, ahora: ahora).resultado;
+
+/// Calcula, sin tocar nada, lo que hace [fusionarCopia] y qué notas cambian.
+PlanRestauracion planearRestauracion(
+  Boveda actual,
+  Boveda copia, {
+  required DateTime ahora,
+}) {
   final purgadas = {...copia.purgadas, ...actual.purgadas};
   final eliminado = {...copia.planEliminado, ...actual.planEliminado};
 
-  // Notas, con su historial.
-  final notas = {for (final nota in actual.notas) nota.id: nota};
-  final historial = <String, List<VersionNota>>{};
-  void anotar(String id, Iterable<VersionNota> versiones) => historial.update(
-    id,
-    (lista) => [...lista, ...versiones],
-    ifAbsent: () => [...versiones],
-  );
-  actual.historial.forEach(anotar);
-  copia.historial.forEach(anotar);
+  // Notas, como llegan de la copia.
+  final locales = {for (final nota in actual.notas) nota.id: nota};
+  final recibidas = <String, Nota>{};
   for (final nota in copia.notas) {
-    final previa = notas[nota.id];
-    var restaurada = nota;
-    if (purgadas.remove(nota.id) != null) {
-      restaurada = nota.copiar(modificadaEl: ahora);
+    recibidas[nota.id] = purgadas.remove(nota.id) != null
+        ? nota.copiar(modificadaEl: ahora)
+        : nota;
+  }
+
+  // Títulos: en cada espacio, uno por nota activa. Lo que solo está aquí no
+  // cambia de nombre; tampoco lo que ya se llama aquí como en la copia.
+  final ocupados = {
+    for (final nota in actual.notas)
+      if (!nota.eliminada && !recibidas.containsKey(nota.id))
+        _claveTitulo(nota.espacio, nota.titulo),
+  };
+  final titulos = <String, String>{};
+  for (final nota in recibidas.values) {
+    final previa = locales[nota.id];
+    if (!nota.eliminada &&
+        previa != null &&
+        !previa.eliminada &&
+        _claveTitulo(previa.espacio, previa.titulo) ==
+            _claveTitulo(nota.espacio, nota.titulo)) {
+      ocupados.add(_claveTitulo(nota.espacio, nota.titulo));
+      titulos[nota.id] = nota.titulo;
     }
-    if (previa != null &&
-        previa.contenido != nota.contenido &&
-        previa.contenido.trim().isNotEmpty) {
-      anotar(nota.id, [
+  }
+  for (final nota in recibidas.values) {
+    if (nota.eliminada || titulos.containsKey(nota.id)) continue;
+    var titulo = nota.titulo;
+    if (ocupados.contains(_claveTitulo(nota.espacio, titulo))) {
+      // El que ya tiene aquí, si lo tiene y está libre: restaurar otra vez
+      // la misma copia no inventa otro nombre. Si no, numerado.
+      final previa = locales[nota.id];
+      if (previa != null &&
+          !previa.eliminada &&
+          !ocupados.contains(_claveTitulo(nota.espacio, previa.titulo))) {
+        titulo = previa.titulo;
+      } else {
+        for (
+          var sufijo = 2;
+          ocupados.contains(_claveTitulo(nota.espacio, titulo));
+          sufijo++
+        ) {
+          titulo = '${nota.titulo} ($sufijo)';
+        }
+      }
+    }
+    ocupados.add(_claveTitulo(nota.espacio, titulo));
+    titulos[nota.id] = titulo;
+  }
+
+  // Enlaces: cada uno se resolvía en su bóveda y debe seguir llegando a la
+  // misma nota. Por espacio, del título que tenía el destino al que le queda.
+  Map<String, Map<String, String>> titulosCambiados(
+    Iterable<Nota> origen,
+    String? Function(Nota) tituloFinal,
+  ) {
+    final cambios = <String, Map<String, String>>{};
+    for (final nota in _porTitulo(origen).values) {
+      final nuevo = tituloFinal(nota);
+      if (nuevo != null && nuevo.toLowerCase() != nota.titulo.toLowerCase()) {
+        (cambios[nota.espacio] ??= {})[nota.titulo] = nuevo;
+      }
+    }
+    return cambios;
+  }
+
+  final cambiosCopia = titulosCambiados(copia.notas, (n) => titulos[n.id]);
+  final cambiosLocales = titulosCambiados(actual.notas, (nota) {
+    final recibida = recibidas[nota.id];
+    // Si deja de estar a mano no hay título al que cambiar el enlace.
+    return recibida == null ||
+            recibida.eliminada ||
+            recibida.espacio != nota.espacio
+        ? null
+        : titulos[nota.id];
+  });
+  // Cada enlace se lee con los títulos de la bóveda en la que se escribió:
+  // con una nota «Plan#Hoy», `[[Plan#Hoy]]` es suyo y no de «Plan».
+  final indiceLocal = _porTitulo(actual.notas);
+  final indiceCopia = _porTitulo(copia.notas);
+  String seguir(
+    String contenido,
+    Map<String, String>? cambios, {
+    required String espacio,
+    required Map<(String, String), Nota> indice,
+  }) => cambios == null
+      ? contenido
+      : SintaxisEnlaceInterno.renombrarDestinos(
+          contenido,
+          cambios,
+          existe: (titulo) => indice.containsKey(_claveTitulo(espacio, titulo)),
+        );
+
+  // El orden de siempre: primero las de aquí, después las que llegan.
+  final notas = {...locales};
+  final nuevas = <NotaRestaurada>[];
+  final sustituidas = <NotaRestaurada>[];
+  final renombradas = <NotaRestaurada>[];
+  final sinCambios = <NotaRestaurada>[];
+  final enlacesSeguidos = <NotaRestaurada>[];
+  for (final nota in actual.notas) {
+    if (recibidas.containsKey(nota.id)) continue;
+    final contenido = seguir(
+      nota.contenido,
+      cambiosLocales[nota.espacio],
+      espacio: nota.espacio,
+      indice: indiceLocal,
+    );
+    if (contenido == nota.contenido) continue;
+    final seguida = nota.copiar(contenido: contenido, modificadaEl: ahora);
+    notas[nota.id] = seguida;
+    enlacesSeguidos.add(
+      NotaRestaurada(antes: nota, despues: seguida, tituloEnCopia: nota.titulo),
+    );
+  }
+  for (final recibida in recibidas.values) {
+    final previa = locales[recibida.id];
+    final titulo = titulos[recibida.id] ?? recibida.titulo;
+    final contenido = seguir(
+      recibida.contenido,
+      cambiosCopia[recibida.espacio],
+      espacio: recibida.espacio,
+      indice: indiceCopia,
+    );
+    var restaurada = recibida;
+    if (titulo != recibida.titulo || contenido != recibida.contenido) {
+      final adaptada = recibida.copiar(
+        titulo: titulo,
+        contenido: contenido,
+        modificadaEl: ahora,
+      );
+      // Ya se adaptó al restaurar antes esta copia: no vuelve a cambiar.
+      restaurada = previa != null && _mismaFicha(previa, adaptada)
+          ? previa
+          : adaptada;
+    }
+    notas[recibida.id] = restaurada;
+    final ficha = NotaRestaurada(
+      antes: previa,
+      despues: restaurada,
+      tituloEnCopia: recibida.titulo,
+    );
+    if (restaurada.titulo != recibida.titulo) {
+      renombradas.add(ficha);
+    } else if (previa == null) {
+      nuevas.add(ficha);
+    } else if (_mismaFicha(previa, restaurada)) {
+      sinCambios.add(ficha);
+    } else {
+      sustituidas.add(ficha);
+    }
+  }
+
+  // Comprobación: lo que no llegue a la misma nota se enseña para revisarlo.
+  final enlacesPorRevisar = <({Nota nota, String enlace})>[];
+  final indiceFinal = _porTitulo(notas.values);
+  for (final nota in notas.values) {
+    if (nota.eliminada) continue;
+    final deCopia = recibidas[nota.id];
+    final origen = deCopia ?? locales[nota.id]!;
+    final indice = deCopia == null ? indiceLocal : indiceCopia;
+    final cambios = (deCopia == null
+        ? cambiosLocales
+        : cambiosCopia)[origen.espacio];
+    for (final enlace in origen.enlaces) {
+      final antes = DestinoEnlace.resolver(
+        enlace,
+        (titulo) => indice[_claveTitulo(origen.espacio, titulo)],
+        origen: origen,
+      );
+      if (antes == null) continue;
+      // Cómo queda escrito, si alguno de sus títulos ha cambiado.
+      final escrito = cambios == null
+          ? enlace
+          : SintaxisEnlaceInterno.destinos(
+                  seguir(
+                    '[[$enlace]]',
+                    cambios,
+                    espacio: origen.espacio,
+                    indice: indice,
+                  ),
+                ).firstOrNull ??
+                enlace;
+      final despues = DestinoEnlace.resolver(
+        escrito,
+        (titulo) => indiceFinal[_claveTitulo(nota.espacio, titulo)],
+        origen: nota,
+      );
+      if (despues?.nota.id != antes.nota.id) {
+        enlacesPorRevisar.add((nota: nota, enlace: escrito));
+      }
+    }
+  }
+
+  // Historial. Primero el texto que se sustituye, con la fecha que tenía;
+  // después lo que ya había aquí y, en el sitio que quede, lo de la copia,
+  // que sigue en su archivo. Ni la fecha ni el orden dependen del reloj de
+  // cada dispositivo, y repetir la restauración deja la misma lista.
+  final historial = <String, List<VersionNota>>{};
+  for (final nota in notas.values) {
+    final previa = locales[nota.id];
+    final propias = actual.historial[nota.id] ?? const <VersionNota>[];
+    final vistas = <String>{};
+    final versiones = [
+      if (previa != null &&
+          previa.contenido != nota.contenido &&
+          previa.contenido.trim().isNotEmpty &&
+          propias.firstOrNull?.contenido != previa.contenido)
         VersionNota(
           fecha: previa.modificadaEl,
           titulo: previa.titulo,
           contenido: previa.contenido,
         ),
-      ]);
-    }
-    notas[nota.id] = restaurada;
-  }
-  final historialFinal = <String, List<VersionNota>>{};
-  historial.forEach((id, versiones) {
-    if (!notas.containsKey(id)) return;
-    final vistas = <String>{};
+      ...propias,
+      ...?copia.historial[nota.id],
+    ];
     final unicas = [
       for (final v in versiones)
         if (vistas.add(
           '${v.fecha.toUtc().toIso8601String()}\u0000${v.contenido}',
         ))
           v,
-    ]..sort((a, b) => b.fecha.compareTo(a.fecha));
-    historialFinal[id] = unicas.take(VersionNota.maximo).toList();
-  });
+    ];
+    if (unicas.isNotEmpty) {
+      historial[nota.id] = unicas.take(VersionNota.maximo).toList();
+    }
+  }
 
   // Adjuntos.
   final adjuntos = {
@@ -519,12 +805,12 @@ Boveda fusionarCopia(Boveda actual, Boveda copia, {required DateTime ahora}) {
   };
   eliminado.removeWhere((clave, _) => presentes.contains(clave));
 
-  return Boveda(
+  final resultado = Boveda(
     notas: notas.values.toList(),
     carpetas: unir(actual.carpetas, copia.carpetas),
     espacios: espacios.values.toList(),
     purgadas: purgadas..removeWhere((id, _) => notas.containsKey(id)),
-    historial: historialFinal,
+    historial: historial,
     adjuntos: adjuntos.values.toList(),
     tareas: tareas,
     proyectos: proyectos,
@@ -540,14 +826,24 @@ Boveda fusionarCopia(Boveda actual, Boveda copia, {required DateTime ahora}) {
     idSeleccionada: actual.idSeleccionada,
     modoOscuro: actual.modoOscuro,
   );
+  return PlanRestauracion(
+    resultado: resultado,
+    nuevas: nuevas,
+    sustituidas: sustituidas,
+    renombradas: renombradas,
+    sinCambios: sinCambios,
+    enlacesSeguidos: enlacesSeguidos,
+    enlacesPorRevisar: enlacesPorRevisar,
+  );
 }
 
 /// Restaura [copia] en la bóveda de [controlador] fusionándola con lo que
 /// hay (ver [fusionarCopia]) con [ControladorBoveda.sustituirBoveda]: primero
 /// se guarda lo pendiente; si la escritura falla se vuelve a guardar la
 /// bóveda anterior. Después se relee del disco y se comprueba que están todas
-/// las notas de la copia.
-Future<void> restaurarCopia(
+/// las notas de la copia. Devuelve lo que se ha aplicado, que puede no ser
+/// lo previsto si la bóveda cambió entre tanto.
+Future<PlanRestauracion> restaurarCopia(
   ControladorBoveda controlador,
   CopiaSeguridad copia, {
   DateTime Function() reloj = DateTime.now,
@@ -557,22 +853,30 @@ Future<void> restaurarCopia(
       'Hay espacios cuya carpeta no está disponible. Conéctala antes de crear o restaurar una copia.',
     );
   }
+  PlanRestauracion? plan;
   try {
     // Con el turno de guardado tomado: ningún guardado automático puede
     // escribir la bóveda anterior encima de la restaurada.
     await controlador.sustituirBoveda(
-      (anterior) => fusionarCopia(anterior, copia.boveda, ahora: reloj()),
+      (anterior) => (plan = planearRestauracion(
+        anterior,
+        copia.boveda,
+        ahora: reloj(),
+      )).resultado,
     );
   } on StateError {
     throw const FalloCopiaSeguridad(
       'No se han podido guardar los cambios pendientes. No se ha restaurado nada.',
     );
   }
-  if (!controlador.cargada ||
+  final aplicado = plan;
+  if (aplicado == null ||
+      !controlador.cargada ||
       controlador.errorLectura != null ||
       copia.boveda.notas.any((n) => controlador.notaPorId(n.id) == null)) {
     throw const FalloCopiaSeguridad(
       'La restauración no se ha completado. Vuelve a intentarlo.',
     );
   }
+  return aplicado;
 }

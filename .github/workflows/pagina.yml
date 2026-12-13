@@ -2,10 +2,11 @@ name: Publicar la página
 
 # La portada, la política de privacidad y la aplicación web. Los cambios de
 # versión tocan pubspec.yaml, así que cada versión actualiza la aplicación.
+# Un cambio de pubspec.lock también: la web publica el bloqueo validado.
 on:
   push:
     branches: [main]
-    paths: ['pubspec.yaml', 'sitio/**', 'PRIVACIDAD.md', 'herramientas/generar_sitio.py', '.github/workflows/pagina.yml']
+    paths: ['pubspec.yaml', 'pubspec.lock', 'sitio/**', 'PRIVACIDAD.md', 'herramientas/generar_sitio.py', '.github/workflows/pagina.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.50.0'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile

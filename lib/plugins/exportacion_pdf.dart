@@ -10,7 +10,9 @@ import 'package:pdf/widgets.dart' as pdf;
 
 import '../dominio/adjunto.dart';
 import '../dominio/destino_enlace.dart';
+import '../dominio/formatos_markdown.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'incrustaciones_exportacion.dart';
 
 /// Las fuentes del PDF, leídas de los recursos una sola vez por sesión.
 ///
@@ -206,6 +208,7 @@ class MaquetaPdf {
     required this.adjuntos,
     required this.anclas,
     required this.altoImagen,
+    this.plan,
   });
 
   final FuentesPdf fuentes;
@@ -220,6 +223,13 @@ class MaquetaPdf {
 
   /// Lo más alto que se dibuja una imagen, para que quepa en una página.
   final double altoImagen;
+
+  /// Con él, el documento lleva dentro el contenido de sus notas
+  /// incrustadas; sin él, cada una queda como un enlace.
+  final PlanIncrustaciones? plan;
+
+  /// La nota, o la incrustada, que se está maquetando con [contenido].
+  ContenidoExportado? _actual;
 
   /// Adjuntos que han quedado dentro del documento como imagen.
   final incrustados = <String>{};
@@ -260,15 +270,22 @@ class MaquetaPdf {
   };
 
   /// Separa un elemento de lista en su primera línea y los bloques que
-  /// cuelgan de él, como una lista anidada.
-  static (List<md.Node>, List<md.Node>) _partirElemento(md.Element elemento) {
+  /// cuelgan de él, como una lista anidada. Con [incrustadas], una
+  /// `![[Nota]]` es uno de esos bloques y no un enlace más de la línea.
+  static (List<md.Node>, List<md.Node>) _partirElemento(
+    md.Element elemento, {
+    bool incrustadas = false,
+  }) {
     final hijos = [...?elemento.children];
     if (hijos.firstOrNull case final md.Element primero
         when primero.tag == 'p') {
       return ([...?primero.children], hijos.sublist(1));
     }
     final corte = hijos.indexWhere(
-      (hijo) => hijo is md.Element && _bloquesMarkdown.contains(hijo.tag),
+      (hijo) =>
+          hijo is md.Element &&
+          (_bloquesMarkdown.contains(hijo.tag) ||
+              incrustadas && hijo.tag == NotaIncrustada.etiqueta),
     );
     return corte < 0
         ? (hijos, <md.Node>[])
@@ -349,6 +366,19 @@ class MaquetaPdf {
     for (final nodo in nodos) ..._bloque(nodo, sangria),
   ];
 
+  /// Los bloques de una nota, o de una incrustada, de [plan]: sus títulos
+  /// llevan ancla y sus enlaces se resuelven desde ella. La lista se monta
+  /// entera antes de volver, así que [_actual] vale mientras dura.
+  List<pdf.Widget> contenido(ContenidoExportado contenido) {
+    final anterior = _actual;
+    _actual = contenido;
+    try {
+      return bloques(contenido.nodos);
+    } finally {
+      _actual = anterior;
+    }
+  }
+
   List<pdf.Widget> _bloque(md.Node nodo, double sangria) {
     pdf.Widget sangrar(pdf.Widget widget) => sangria == 0
         ? widget
@@ -365,22 +395,29 @@ class MaquetaPdf {
     final hijos = nodo.children ?? const <md.Node>[];
     if (RegExp(r'^h[1-6]$').hasMatch(nodo.tag)) {
       final nivel = int.parse(nodo.tag.substring(1)) - 1;
+      final titulo = pdf.Header(
+        level: math.min(nivel, 5),
+        text: nodo.textContent,
+        child: _parrafoTexto(
+          _enLinea(
+            hijos,
+            _Formato(tamano: _tamanosTitulo[nivel], negrita: true),
+          ),
+        ),
+      );
+      // Adonde llevan los enlaces a esta sección.
+      final ancla = _actual?.anclaTitulo(nodo);
       return [
         sangrar(
-          pdf.Header(
-            level: math.min(nivel, 5),
-            text: nodo.textContent,
-            child: _parrafoTexto(
-              _enLinea(
-                hijos,
-                _Formato(tamano: _tamanosTitulo[nivel], negrita: true),
-              ),
-            ),
-          ),
+          ancla == null
+              ? titulo
+              : pdf.Anchor(name: anclaDe(ancla), child: titulo),
         ),
       ];
     }
     switch (nodo.tag) {
+      case NotaIncrustada.etiqueta when _actual != null:
+        return _incrustada(nodo, sangria);
       case 'ul' || 'ol':
         return _lista(nodo, sangria);
       case 'pre':
@@ -437,6 +474,67 @@ class MaquetaPdf {
           pdf.SizedBox(height: 8),
         ];
     }
+  }
+
+  /// `![[Nota]]` con el contenido incluido: su título y sus bloques tras una
+  /// línea del color de los enlaces, como el recuadro de la lectura. Cada
+  /// bloque lleva la suya, para que el contenido pueda pasar de página. La
+  /// que no entra queda como su enlace y el porqué; la que ya está más
+  /// arriba, como un enlace que vuelve a ella.
+  List<pdf.Widget> _incrustada(md.Element nodo, double sangria) {
+    final incrustacion = plan?.de(nodo);
+    final dentro = incrustacion?.contenido;
+    const tenue = _Formato(color: PdfColors.grey700);
+    if (incrustacion == null || dentro == null) {
+      final vuelta = incrustacion?.ancla;
+      final aviso = incrustacion?.aviso;
+      return [
+        pdf.Padding(
+          padding: pdf.EdgeInsets.only(left: sangria),
+          child: _parrafoTexto([
+            if (vuelta == null)
+              ..._enLinea(nodo.children ?? const [], const _Formato())
+            else
+              ..._texto(
+                nodo.textContent,
+                _Formato(
+                  color: acento,
+                  enlace: pdf.AnnotationLink(anclaDe(vuelta)),
+                ),
+              ),
+            if (aviso != null) ..._texto(' · $aviso', tenue),
+          ]),
+        ),
+        pdf.SizedBox(height: 8),
+      ];
+    }
+    return [
+      for (final bloque in [
+        pdf.Anchor(
+          name: anclaDe(dentro.ancla),
+          child: _parrafoTexto([
+            ..._texto(
+              incrustacion.titulo,
+              const _Formato(tamano: 9.5, negrita: true, color: acento),
+            ),
+          ]),
+        ),
+        pdf.SizedBox(height: 6),
+        if (dentro.vacio)
+          _parrafoTexto([..._texto(t('La nota está vacía.'), tenue)])
+        else
+          ...contenido(dentro),
+      ])
+        pdf.Container(
+          margin: pdf.EdgeInsets.only(left: sangria),
+          padding: const pdf.EdgeInsets.only(left: 10),
+          decoration: const pdf.BoxDecoration(
+            border: pdf.Border(left: pdf.BorderSide(color: acento, width: 2)),
+          ),
+          child: bloque,
+        ),
+      pdf.SizedBox(height: 8),
+    ];
   }
 
   /// Texto e imágenes de un párrafo: cada imagen adjunta corta el texto y
@@ -507,7 +605,10 @@ class MaquetaPdf {
     final resultado = <pdf.Widget>[];
     for (final elemento
         in (lista.children ?? const <md.Node>[]).whereType<md.Element>()) {
-      final (linea, resto) = _partirElemento(elemento);
+      final (linea, resto) = _partirElemento(
+        elemento,
+        incrustadas: _actual != null,
+      );
       bool? marcada;
       if (linea.firstOrNull case final md.Element primero
           when primero.tag == 'input') {
@@ -703,7 +804,15 @@ class MaquetaPdf {
       return;
     }
     if (destino.startsWith('notekat:')) {
-      final ancla = anclaInterna(anclas, destino);
+      final actual = _actual;
+      final propia = actual == null
+          ? null
+          : plan?.ancla(destinoInterno(destino), actual);
+      final ancla = actual == null
+          ? anclaInterna(anclas, destino)
+          : propia == null
+          ? null
+          : anclaDe(propia);
       yield* _enLinea(
         hijos,
         ancla == null

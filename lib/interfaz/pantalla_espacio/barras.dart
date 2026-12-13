@@ -150,7 +150,7 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
 
   Widget _iconoGuardado(BuildContext context) {
     final estado = t(switch (c.estadoGuardado) {
-      EstadoGuardado.guardado => 'Guardado',
+      EstadoGuardado.guardado => 'Guardado en este dispositivo',
       EstadoGuardado.guardando => 'Guardando…',
       EstadoGuardado.error => 'Sin guardar',
     });
@@ -473,6 +473,11 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
                 height: double.infinity,
               ),
             ),
+          AccesoCambiosPorRevisar(
+            controlador: c,
+            alVerPapelera: _verPapelera,
+            conTexto: amplio,
+          ),
           _indicadorGuardado(),
           if (_modulo == 'notas' &&
               !c.mapaVisible &&
@@ -515,110 +520,142 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
     required VoidCallback alPulsar,
   }) => Tooltip(
     message: descripcion,
-    child: InkWell(
-      key: clave,
-      onTap: alPulsar,
-      borderRadius: BorderRadius.circular(12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icono, size: 22),
-              const SizedBox(height: 2),
-              Text(
-                texto,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
+    // Para el lector de pantalla es un botón, como los otros dos de la barra.
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        key: clave,
+        onTap: alPulsar,
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icono, size: 22),
+                const SizedBox(height: 2),
+                Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     ),
   );
 
+  /// En el teléfono, con el teclado en pantalla sobre una nota que se está
+  /// editando: el editor baja su barra de formato hasta el teclado.
+  bool _escribiendoConTeclado(BuildContext context) {
+    final nota = c.notaSeleccionada;
+    return MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        MediaQuery.sizeOf(context).width < EditorNota.anchoCompacto &&
+        _modulo == 'notas' &&
+        !c.mapaVisible &&
+        nota != null &&
+        !nota.eliminada &&
+        c.modoEditor != ModoEditor.leer;
+  }
+
   Widget _navegacionMovil(BuildContext context) {
+    // Mientras se escribe, su sitio es para el texto: vuelve al guardar el
+    // teclado o al pasar a leer.
+    if (_escribiendoConTeclado(context)) return const SizedBox.shrink();
     final primario = Theme.of(context).colorScheme.primary;
     final enMapa = _modulo == 'notas' && c.mapaVisible;
     return ColoredBox(
       color: TemaAplicacion.sidebar(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Divider(),
-          SizedBox(
-            height: 56,
-            child: Row(
-              // Cuatro huecos iguales: en 320 px y en alemán los nombres se
-              // recortan en vez de desbordar la barra.
-              children: [
-                // Las dos acciones de siempre, con su nombre: buscar aquí es
-                // buscar entre las notas, no dentro de la abierta.
-                Expanded(
-                  child: Center(
-                    child: _botonRotulado(
-                      clave: const Key('movil-nueva'),
-                      icono: Icons.note_add_outlined,
-                      texto: t('Nueva'),
-                      descripcion: t('Nueva nota'),
-                      alPulsar: _crearNota,
+      // El tabulador recorre la barra de un tirón: sin el grupo, el texto de
+      // la nota, que llega hasta su altura, se colaba entre dos botones.
+      child: FocusTraversalGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Divider(),
+            // La altura la marca el rótulo: con el texto del sistema ampliado
+            // la barra crece lo necesario en vez de recortarlo.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Row(
+                // Cuatro huecos iguales: en 320 px y en alemán los nombres se
+                // recortan en vez de desbordar la barra.
+                children: [
+                  // Las dos acciones de siempre, con su nombre: buscar aquí es
+                  // buscar entre las notas, no dentro de la abierta.
+                  Expanded(
+                    child: Center(
+                      child: _botonRotulado(
+                        clave: const Key('movil-nueva'),
+                        icono: Icons.note_add_outlined,
+                        texto: t('Nueva'),
+                        descripcion: t('Nueva nota'),
+                        alPulsar: _crearNota,
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: _botonRotulado(
-                      clave: const Key('movil-buscar'),
-                      icono: Icons.search_rounded,
-                      texto: t('Buscar notas'),
-                      descripcion: t('Buscar notas'),
-                      alPulsar: _aperturaRapida,
+                  Expanded(
+                    child: Center(
+                      child: _botonRotulado(
+                        clave: const Key('movil-buscar'),
+                        icono: Icons.search_rounded,
+                        texto: t('Buscar notas'),
+                        descripcion: t('Buscar notas'),
+                        alPulsar: _aperturaRapida,
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: IconButton(
-                      tooltip: t('Mapa de ideas'),
-                      isSelected: enMapa,
-                      onPressed: () {
-                        _cambiarModulo('notas');
-                        c.mostrarMapa(!c.mapaVisible);
-                      },
-                      icon: Icon(Icons.hub_outlined, size: 22),
-                      selectedIcon: Icon(Icons.hub, size: 22, color: primario),
+                  Expanded(
+                    child: Center(
+                      child: IconButton(
+                        key: const Key('movil-mapa'),
+                        tooltip: t('Mapa de ideas'),
+                        isSelected: enMapa,
+                        onPressed: () {
+                          _cambiarModulo('notas');
+                          c.mostrarMapa(!c.mapaVisible);
+                        },
+                        icon: Icon(Icons.hub_outlined, size: 22),
+                        selectedIcon: Icon(
+                          Icons.hub,
+                          size: 22,
+                          color: primario,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: PopupMenuButton<String>(
-                      tooltip: t('Módulos'),
-                      icon: Icon(Icons.apps_rounded, size: 22),
-                      initialValue: _modulosDisponibles.containsKey(_modulo)
-                          ? _modulo
-                          : 'notas',
-                      onSelected: _cambiarModulo,
-                      itemBuilder: (_) => _modulosDisponibles.entries
-                          .map(
-                            (entrada) => PopupMenuItem(
-                              value: entrada.key,
-                              child: Text(t(entrada.value)),
-                            ),
-                          )
-                          .toList(),
+                  Expanded(
+                    child: Center(
+                      child: PopupMenuButton<String>(
+                        key: const Key('movil-modulos'),
+                        tooltip: t('Módulos'),
+                        icon: Icon(Icons.apps_rounded, size: 22),
+                        initialValue: _modulosDisponibles.containsKey(_modulo)
+                            ? _modulo
+                            : 'notas',
+                        onSelected: _cambiarModulo,
+                        itemBuilder: (_) => _modulosDisponibles.entries
+                            .map(
+                              (entrada) => PopupMenuItem(
+                                value: entrada.key,
+                                child: Text(t(entrada.value)),
+                              ),
+                            )
+                            .toList(),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

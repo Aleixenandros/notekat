@@ -2,13 +2,22 @@ part of '../pantalla_espacio.dart';
 
 /// Apertura rápida, paleta de comandos, sincronizar, pestañas por teclado, detalles y ayuda.
 extension _ComandosPantalla on _EstadoPantallaEspacio {
-  Future<void> _aperturaRapida({bool comandos = false}) async {
+  /// Con [consultaInicial] se vuelve a los resultados de una búsqueda
+  /// anterior, con [notaInicial] señalada entre ellos.
+  Future<void> _aperturaRapida({
+    bool comandos = false,
+    String consultaInicial = '',
+    String? notaInicial,
+  }) async {
     final elegido = await showDialog<ResultadoPaleta>(
       context: context,
       builder: (_) => AperturaRapida(
         notas: c.notasActivas,
         comandos: _comandos(),
+        busquedas: _busquedasPaleta(),
         soloComandos: comandos,
+        consultaInicial: consultaInicial,
+        notaInicial: notaInicial,
       ),
     );
     if (elegido == null || !mounted) return;
@@ -20,13 +29,25 @@ extension _ComandosPantalla on _EstadoPantallaEspacio {
     if (nota == null) return;
     _cambiarModulo('notas');
     c.seleccionarNota(nota.id);
-    // Hallada por su contenido, se abre en el pasaje que coincide.
+    // Hallada por su contenido, se abre en el pasaje que coincide. Como en
+    // la paleta, sin distinguir mayúsculas ni tildes.
     final consulta = elegido.consulta;
+    final buscada = claveBusqueda(consulta);
     if (consulta.isEmpty ||
-        nota.titulo.toLowerCase().contains(consulta.toLowerCase()) ||
-        !nota.contenido.toLowerCase().contains(consulta.toLowerCase())) {
+        claveBusqueda(nota.titulo).contains(buscada) ||
+        !claveBusqueda(nota.contenido).contains(buscada)) {
       return;
     }
+    // Quien está leyendo sigue leyendo, con lo buscado señalado.
+    final leyendo = _busquedaLectura.abrir(
+      nota: nota.id,
+      consulta: consulta,
+      terminos: [buscada],
+      alVolver: () => unawaited(
+        _aperturaRapida(consultaInicial: consulta, notaInicial: nota.id),
+      ),
+    );
+    if (leyendo) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && c.notaSeleccionada?.id == nota.id) {
         _editor.currentState?.buscarTexto(consulta);
@@ -204,6 +225,7 @@ extension _ComandosPantalla on _EstadoPantallaEspacio {
         _cambiarModulo('notas');
         c.mostrarMapa(true);
       }),
+      ..._comandosBusquedas(),
       comando(
         Icons.checklist_rounded,
         'Tareas',

@@ -86,8 +86,9 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     String title,
     String initial,
     String label,
-    String? Function(String) save,
-  ) async {
+    String? Function(String) save, {
+    int? maximo,
+  }) async {
     final text = TextEditingController(text: initial);
     text.selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
     await showDialog<void>(
@@ -112,6 +113,7 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
                 child: TextField(
                   controller: text,
                   autofocus: true,
+                  maxLength: maximo,
                   decoration: InputDecoration(
                     labelText: t(label),
                     errorText: error == null ? null : t(error!),
@@ -715,14 +717,18 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     FormatoExportacion formato,
   ) async {
     if (_operacionArchivo || !c.exportacionHabilitada) return;
+    // Resolver por identificador recoge el contenido más reciente del editor.
+    final notas = ids.map(c.notaPorId).whereType<Nota>().toList();
+    // Se pregunta antes de empezar: mientras se decide no hay nada en marcha.
+    final incrustadas = await elegirIncrustadas(context, c, notas, formato);
+    if (incrustadas == null || !mounted || _operacionArchivo) return;
     _actualizar(() => _operacionArchivo = true);
     try {
-      // Resolver por identificador recoge el contenido más reciente del editor.
-      final notas = ids.map(c.notaPorId).whereType<Nota>().toList();
       final archivo = await RegistroPlugins.exportacion.exportar(
         notas,
         formato,
         adjuntos: c.adjuntos,
+        incrustadas: incrustadas.plan,
         ajustes: AjustesExportacion.desde(
           c.preferencias,
           espacio: notas.firstOrNull?.espacio ?? c.espacioActivo,

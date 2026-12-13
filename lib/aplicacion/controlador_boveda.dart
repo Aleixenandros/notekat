@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:uuid/uuid.dart';
 
 import '../datos/bovedas_en_disco.dart';
@@ -13,6 +16,7 @@ import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
 import '../dominio/boveda.dart';
 import '../dominio/clave_busqueda.dart';
+import '../dominio/conflictos.dart';
 import '../dominio/destino_enlace.dart';
 import '../dominio/adjunto.dart';
 import '../dominio/espacio.dart';
@@ -20,6 +24,7 @@ import '../dominio/grupo_pestanas.dart';
 import '../idiomas/gestor_idiomas.dart';
 import '../dominio/evento_calendario.dart';
 import '../dominio/proyecto.dart';
+import '../dominio/revision_enlaces.dart';
 import '../dominio/tarea.dart';
 import '../dominio/version_nota.dart';
 import '../plugins/planificacion/fechas_plan.dart';
@@ -33,6 +38,8 @@ import '../sincronizacion/plan_compartido.dart';
 import 'adjuntos_sin_uso.dart' as sin_uso;
 import 'importacion.dart' as importacion;
 import 'importacion.dart' show LoteImportacion, PlanImportacion;
+
+part 'busquedas_guardadas.dart';
 
 enum FiltroNotas { todas, favoritas, papelera }
 
@@ -275,6 +282,8 @@ class ControladorBoveda extends ChangeNotifier {
   bool get pestanasAvanzadas =>
       RegistroPlugins.pestanas.estaHabilitado(_preferencias);
   OrdenNotas get ordenNotas =>
+      // La búsqueda guardada que se está viendo lleva su propio orden.
+      busquedaAbierta?.orden ??
       OrdenNotas.values
           .where((orden) => orden.name == _preferencias['orden_notas'])
           .firstOrNull ??
@@ -282,6 +291,7 @@ class ControladorBoveda extends ChangeNotifier {
 
   void cambiarOrdenNotas(OrdenNotas orden) {
     _idAnclaSeleccion = null;
+    if (_ordenarBusquedaAbierta(orden)) return;
     configurar('orden_notas', orden.name);
   }
 
@@ -955,10 +965,22 @@ class ControladorBoveda extends ChangeNotifier {
   /// Notas y adjuntos que no se pudieron leer al abrir la bóveda. Siguen en el
   /// disco sin tocar.
   List<String> archivosIgnorados = const [];
+
+  /// Adjuntos cuyo archivo faltaba o estaba incompleto al abrir. Su ficha se
+  /// conserva: al devolver el archivo y releer la bóveda vuelven a estar.
+  List<AdjuntoAusente> adjuntosAusentes = const [];
   String? errorGuardado;
   int _revision = 0;
   int _revisionGuardada = 0;
+
+  /// El guardado en marcha. Termina cuando todo lo pendiente está escrito de
+  /// verdad, o cuando falla.
   Future<void>? _guardadoEnCurso;
+
+  /// Quien tiene el almacenamiento para sí: leer lo cambiado fuera, trasladar
+  /// o sustituir la bóveda. Mientras dura no se escribe, pero quien pide
+  /// guardar sigue esperando a su escritura, no al final de este turno.
+  Future<void>? _turno;
   bool _cerrado = false;
 
   /// Notas de todos los espacios; el resto de listados son del espacio activo.
@@ -1211,6 +1233,8 @@ class ControladorBoveda extends ChangeNotifier {
     _organizacionPorEspacio.remove(id);
     _preferencias.remove('carpetas_plegadas_$id');
     _preferencias.remove('plan_proyecto_$id');
+    _preferencias.remove('detalles_abiertos_$id');
+    _preferencias.remove(_claveBusquedas(id));
     if (_espacioActivo == id) _abrirEspacio(Espacio.idPrincipal);
     _cambio();
   }
@@ -1895,6 +1919,65 @@ class ControladorBoveda extends ChangeNotifier {
     return true;
   }
 
+  /// Los enlaces de las notas de [espacio], el activo si no se dice, que no
+  /// llevan a donde parece. [revision] recuerda lo leído y lee por tandas:
+  /// mientras `completo` sea falso, pedirlo otra vez sigue con el resto.
+  ResultadoRevision revisarEnlaces(
+    RevisionEnlaces revision, {
+    String? espacio,
+  }) {
+    final suyo = espacio ?? _espacioActivo;
+    return revision.revisar(
+      _notas,
+      suyo,
+      buscar: (titulo) => notaPorTitulo(titulo, espacio: suyo),
+    );
+  }
+
+  /// Lleva a [destino] el [enlace] escrito en la nota [origenId], y solo ese:
+  /// conserva el texto que se lee, y lo demás de la nota no cambia. Devuelve
+  /// con qué deshacerlo; nulo si la nota ya no lo tiene escrito ahí.
+  ReparacionEnlace? repararEnlace(
+    String origenId,
+    EnlaceEscrito enlace,
+    String destino,
+  ) {
+    final nuevo = EnlaceEscrito(
+      enlace.inicio,
+      enlace.hacia(destino),
+      incrustada: enlace.incrustada,
+    );
+    return _cambiarEnlace(origenId, enlace, nuevo)
+        ? ReparacionEnlace(origenId, enlace, nuevo)
+        : null;
+  }
+
+  /// Devuelve el enlace de [reparacion] a como estaba: si la nota no ha
+  /// cambiado desde entonces, su texto vuelve a ser exactamente el de antes.
+  /// Falso si ya no tiene ahí el enlace reparado: lo escrito después no se
+  /// pisa.
+  bool deshacerReparacion(ReparacionEnlace reparacion) =>
+      _cambiarEnlace(reparacion.nota, reparacion.nuevo, reparacion.anterior);
+
+  bool _cambiarEnlace(
+    String origenId,
+    EnlaceEscrito actual,
+    EnlaceEscrito nuevo,
+  ) {
+    final origen = notaPorId(origenId);
+    if (origen == null || origen.eliminada) return false;
+    final contenido = RevisionEnlaces.sustituir(
+      origen.contenido,
+      actual,
+      nuevo.texto,
+    );
+    if (contenido == null || contenido == origen.contenido) return false;
+    _anotarVersion(origen, contenido);
+    _reemplazar(origen.copiar(contenido: contenido, modificadaEl: _reloj()));
+    _cambio();
+    return true;
+  }
+
   Boveda get instantanea => Boveda(
     notas: List.of(_notas),
     adjuntos: adjuntos,
@@ -1993,8 +2076,19 @@ class ControladorBoveda extends ChangeNotifier {
   }
 
   Future<void> inicializar() async {
+    if (await _leerBoveda()) {
+      _revision++;
+      await guardarPendientes();
+    }
+    _notificar();
+  }
+
+  /// Lee la bóveda guardada y la pone en memoria. Devuelve si no había
+  /// ninguna y hay que guardar la de bienvenida.
+  Future<bool> _leerBoveda() async {
     errorLectura = null;
     _notificar();
+    var sinAlmacenar = false;
     try {
       final almacenada = await repositorio.cargar();
       final boveda = almacenada ?? bovedaBienvenida();
@@ -2014,6 +2108,7 @@ class ControladorBoveda extends ChangeNotifier {
       _aplicarEspacios(boveda.carpetas, boveda.espacios);
       _noDisponibles = boveda.espaciosNoDisponibles;
       archivosIgnorados = List.unmodifiable(boveda.archivosIgnorados);
+      adjuntosAusentes = List.unmodifiable(boveda.adjuntosAusentes);
       _sesionesEspacios.clear();
       _tareas
         ..clear()
@@ -2048,14 +2143,11 @@ class ControladorBoveda extends ChangeNotifier {
       _restaurarPestanas();
       cargada = true;
       _escucharDisco();
-      if (almacenada == null) {
-        _revision++;
-        await guardarPendientes();
-      }
+      sinAlmacenar = almacenada == null;
     } catch (error) {
       errorLectura = error.toString();
     }
-    _notificar();
+    return sinAlmacenar;
   }
 
   void cambiarBusqueda(String value) {
@@ -2601,25 +2693,50 @@ class ControladorBoveda extends ChangeNotifier {
     // Sin cambios no hay nada que guardar ni que sincronizar.
     if (recortado == nota.titulo) return null;
     final ahora = _reloj();
-    for (var i = 0; i < _notas.length; i++) {
-      final actual = _notas[i];
-      if (actual.espacio != nota.espacio) continue;
-      final contenido = SintaxisEnlaceInterno.renombrarDestino(
-        actual.contenido,
-        nota.titulo,
-        recortado,
-      );
-      if (contenido != actual.contenido || actual.id == id) {
-        _anotarVersion(actual, contenido);
-        _notas[i] = actual.copiar(
-          titulo: actual.id == id ? recortado : actual.titulo,
-          contenido: contenido,
-          modificadaEl: ahora,
-        );
-      }
-    }
+    _reemplazar(nota.copiar(titulo: recortado, modificadaEl: ahora));
+    _seguirTitulos(nota.espacio, {nota.titulo: recortado}, ahora);
     _cambio();
     return null;
+  }
+
+  /// Lleva a los títulos nuevos los enlaces de las notas de [espacio] que
+  /// nombran los anteriores, para que sigan abriendo la misma nota. [cambios]
+  /// va del título anterior al nuevo. Es el mismo recorrido al renombrar aquí
+  /// y cuando el título llega cambiado de otra aplicación.
+  ///
+  /// El texto de las [recienLeidas] lo acaba de escribir otro programa, que
+  /// puede nombrar ya a otra nota con un título anterior: en ellas solo se
+  /// cambian los títulos que han quedado libres.
+  void _seguirTitulos(
+    String espacio,
+    Map<String, String> cambios,
+    DateTime ahora, {
+    Set<String> recienLeidas = const {},
+  }) {
+    if (cambios.isEmpty) return;
+    final titulos = {
+      for (final nota in _notas)
+        if (!nota.eliminada && nota.espacio == espacio)
+          nota.titulo.toLowerCase(),
+    };
+    bool existe(String titulo) => titulos.contains(titulo.toLowerCase());
+    final libres = {
+      for (final MapEntry(key: anterior, value: nuevo) in cambios.entries)
+        if (!existe(anterior)) anterior: nuevo,
+    };
+    for (var i = 0; i < _notas.length; i++) {
+      final actual = _notas[i];
+      if (actual.espacio != espacio) continue;
+      final contenido = SintaxisEnlaceInterno.renombrarDestinos(
+        actual.contenido,
+        recienLeidas.contains(actual.id) ? libres : cambios,
+        // Con una nota «Plan#Hoy», `[[Plan#Hoy]]` es suyo y no de «Plan».
+        existe: existe,
+      );
+      if (contenido == actual.contenido) continue;
+      _anotarVersion(actual, contenido);
+      _notas[i] = actual.copiar(contenido: contenido, modificadaEl: ahora);
+    }
   }
 
   bool _existeCarpeta(String ruta, {String? salvo}) => carpetas.any(
@@ -2766,6 +2883,7 @@ class ControladorBoveda extends ChangeNotifier {
       final ruta = mover(carpeta!);
       carpeta = ruta.isEmpty ? null : ruta;
     }
+    _recolocarBusquedas(origen, destino, mover);
     _cambio();
   }
 
@@ -2888,6 +3006,25 @@ class ControladorBoveda extends ChangeNotifier {
 
   /// Lo último que ha llegado de otra aplicación y merece un aviso.
   final avisosDisco = ValueNotifier<ResultadoCambiosExternos?>(null);
+
+  /// Notas que han ido a la papelera porque su archivo se borró fuera.
+  final _borradasFuera = <String>{};
+
+  /// Las notas cuyo archivo se ha borrado fuera de Notekat desde que se
+  /// abrió y que siguen en la papelera sin que nadie lo haya dado por visto.
+  List<Nota> get borradasFuera => [
+    for (final id in _borradasFuera)
+      if (notaPorId(id) case final nota? when nota.eliminada) nota,
+  ];
+
+  /// El aviso de los archivos borrados fuera ya se ha leído: las notas se
+  /// quedan en la papelera.
+  void darPorVistasBorradasFuera() {
+    if (_borradasFuera.isEmpty) return;
+    _borradasFuera.clear();
+    _notificar();
+  }
+
   StreamSubscription<void>? _escuchaDisco;
   Future<Object?>? _trayendo;
 
@@ -2925,22 +3062,14 @@ class ControladorBoveda extends ChangeNotifier {
     final repositorio = _repositorio;
     if (repositorio is! BovedaEnDisco || !cargada || _cerrado) return nada;
     final disco = repositorio as BovedaEnDisco;
-    // Con todo lo de aquí escrito, lo que difiera en disco viene de fuera.
-    while (true) {
-      final enCurso = _guardadoEnCurso;
-      if (enCurso != null) {
-        await enCurso;
-      } else if (_revision != _revisionGuardada) {
-        await guardarPendientes();
-        if (estadoGuardado == EstadoGuardado.error) return nada;
-      } else {
-        break;
-      }
-      if (_cerrado || !identical(repositorio, _repositorio)) return nada;
-    }
+    // Con todo lo de aquí escrito, lo que difiera en disco viene de fuera. Si
+    // al escribir se encuentra un archivo cambiado, no se pisa: llega aquí
+    // como otra versión (ver [_vaciarGuardados]).
+    if (!await _esperarLibre()) return nada;
+    if (_cerrado || !identical(repositorio, _repositorio)) return nada;
     // Mientras se lee no se escribe: lo tecleado entretanto espera.
     final fin = Completer<void>();
-    _guardadoEnCurso = fin.future;
+    _turno = fin.future;
     final alLeer = {for (final nota in _notas) nota.id: nota};
     CambiosExternos cambios;
     try {
@@ -2948,16 +3077,36 @@ class ControladorBoveda extends ChangeNotifier {
     } catch (_) {
       cambios = const CambiosExternos();
     } finally {
-      _guardadoEnCurso = null;
+      _turno = null;
       fin.complete();
     }
-    if (_cerrado) return nada;
+    // También si se está cerrando: lo leído no volverá a avisarse, y si la
+    // nota ha cambiado aquí entretanto hay que guardar las dos versiones.
     final resultado = cambios.vacios
         ? nada
         : _aplicarCambiosExternos(cambios, alLeer);
     await guardarPendientes();
     if (resultado.merecenAviso && !_cerrado) avisosDisco.value = resultado;
     return resultado;
+  }
+
+  /// Espera a que nadie esté usando el almacenamiento y a que lo pendiente
+  /// esté escrito. Devuelve falso si el guardado falla.
+  Future<bool> _esperarLibre() async {
+    while (true) {
+      // Se espera a la operación en curso, no a un futuro ya resuelto: así
+      // el bucle cede el paso a lo que tiene que terminar.
+      if (_turno case final turno?) {
+        await turno;
+      } else if (_guardadoEnCurso case final enCurso?) {
+        await enCurso;
+      } else if (cargada && _revision != _revisionGuardada) {
+        await guardarPendientes();
+        if (estadoGuardado == EstadoGuardado.error) return false;
+      } else {
+        return true;
+      }
+    }
   }
 
   ResultadoCambiosExternos _aplicarCambiosExternos(
@@ -2967,11 +3116,16 @@ class ControladorBoveda extends ChangeNotifier {
     var actualizadas = 0;
     final copias = <String>[];
     final ahora = _reloj();
+    // Los títulos que cambian fuera, por espacio, y las notas cuyo texto es
+    // el que acaba de llegar: los enlaces se repasan al final, con todo leído.
+    final renombradas = <String, Map<String, String>>{};
+    final leidas = <String>{};
     for (final externa in cambios.modificadas) {
       final actual = notaPorId(externa.id);
       if (actual == null) {
         // Una nota que no estaba: de otra copia de la bóveda, por ejemplo.
         if (_purgadas.containsKey(externa.id)) continue;
+        leidas.add(externa.id);
         final espacio = _nombresEspacios.containsKey(externa.espacio)
             ? externa.espacio
             : Espacio.idPrincipal;
@@ -2994,7 +3148,8 @@ class ControladorBoveda extends ChangeNotifier {
           !restaurar) {
         continue;
       }
-      if (identical(actual, alLeer[actual.id])) {
+      if (identical(actual, alLeer[actual.id]) &&
+          !cambios.enConflicto.contains(actual.id)) {
         _anotarVersion(actual, externa.contenido, siempre: true);
         _reemplazar(
           actual.copiar(
@@ -3004,12 +3159,25 @@ class ControladorBoveda extends ChangeNotifier {
             modificadaEl: externa.modificadaEl,
           ),
         );
+        if (titulo != actual.titulo) {
+          (renombradas[actual.espacio] ??= {})[actual.titulo] = titulo;
+        }
+        leidas.add(actual.id);
         actualizadas++;
       } else {
-        // También se ha escrito aquí mientras tanto: se quedan las dos.
+        // También se ha escrito aquí mientras tanto: se quedan las dos. La
+        // copia se llama como el texto que guarda, así que el mismo texto no
+        // la repite, tampoco si ya se revisó y está en la papelera.
+        final idCopia = idCopiaExterna(
+          actual.id,
+          sha256.convert(utf8.encode(externa.contenido)).toString(),
+        );
+        if (notaPorId(idCopia) != null || _purgadas.containsKey(idCopia)) {
+          continue;
+        }
         _notas.add(
           Nota(
-            id: const Uuid().v4(),
+            id: idCopia,
             titulo: _tituloUnico(
               t('{titulo} (cambio externo)', {'titulo': actual.titulo}),
               espacio: actual.espacio,
@@ -3024,14 +3192,22 @@ class ControladorBoveda extends ChangeNotifier {
         copias.add(actual.titulo);
       }
     }
+    // Renombrar fuera es renombrar: quien enlazaba a la nota la sigue.
+    for (final MapEntry(key: espacio, value: titulos) in renombradas.entries) {
+      _seguirTitulos(espacio, titulos, ahora, recienLeidas: leidas);
+    }
     // Lo borrado fuera va a la papelera, de donde se puede recuperar.
     final borradas = [
       for (final id in cambios.desaparecidas)
         if (notaPorId(id) case final nota? when !nota.eliminada) nota,
     ];
     if (borradas.isNotEmpty) {
+      _borradasFuera.addAll(borradas.map((nota) => nota.id));
       enviarNotasPapelera(borradas.map((nota) => nota.id));
-    } else if (actualizadas > 0 || copias.isNotEmpty) {
+    } else if (actualizadas > 0 ||
+        copias.isNotEmpty ||
+        cambios.sinArchivo.isNotEmpty) {
+      // Una nota que se ha quedado sin archivo necesita otro guardado.
       _cambio();
     }
     return ResultadoCambiosExternos(
@@ -3053,6 +3229,9 @@ class ControladorBoveda extends ChangeNotifier {
     return otra == null || otra.id == actual.id ? limpio : actual.titulo;
   }
 
+  /// Termina cuando todo lo cambiado hasta ahora está escrito en el
+  /// almacenamiento, o cuando la escritura falla ([estadoGuardado] lo dice).
+  /// Si otro tiene el turno, la escritura espera a que acabe.
   Future<void> guardarPendientes() {
     if (!cargada || _revision == _revisionGuardada) return Future.value();
     return _guardadoEnCurso ??= _vaciarGuardados().whenComplete(
@@ -3063,11 +3242,11 @@ class ControladorBoveda extends ChangeNotifier {
   /// Copia la bóveda, o un espacio, a otro lugar y sigue guardando allí. Si
   /// algo falla se sigue usando el anterior. Mientras copia no hay otro guardado.
   Future<void> trasladar(TrasladoBoveda traslado) async {
-    while (_guardadoEnCurso != null) {
-      await _guardadoEnCurso;
+    while (_turno != null || _guardadoEnCurso != null) {
+      await (_turno ?? _guardadoEnCurso);
     }
     final fin = Completer<void>();
-    _guardadoEnCurso = fin.future;
+    _turno = fin.future;
     try {
       final copia = instantanea;
       try {
@@ -3082,7 +3261,7 @@ class ControladorBoveda extends ChangeNotifier {
       // Guardar de nuevo recoge lo cambiado y retira lo que ya no va aquí.
       _revision++;
     } finally {
-      _guardadoEnCurso = null;
+      _turno = null;
       fin.complete();
     }
     await guardarPendientes();
@@ -3094,15 +3273,12 @@ class ControladorBoveda extends ChangeNotifier {
   /// Lo editado mientras escribe se descarta: la bóveda nueva manda.
   Future<void> sustituirBoveda(Boveda Function(Boveda actual) construir) async {
     // Primero lo pendiente; luego se toma el turno sin ceder entre medias.
-    while (_guardadoEnCurso != null ||
-        (cargada && _revision != _revisionGuardada)) {
-      await guardarPendientes();
-      if (estadoGuardado == EstadoGuardado.error) {
-        throw StateError(errorGuardado ?? 'guardado');
-      }
+    if (!await _esperarLibre()) {
+      throw StateError(errorGuardado ?? 'guardado');
     }
     final fin = Completer<void>();
-    _guardadoEnCurso = fin.future;
+    _turno = fin.future;
+    var sinAlmacenar = false;
     try {
       final anterior = instantanea;
       try {
@@ -3115,21 +3291,38 @@ class ControladorBoveda extends ChangeNotifier {
         }
         rethrow;
       }
+      // Se relee sin soltar el turno: un guardado automático que se colara
+      // aquí escribiría la bóveda anterior encima de la nueva.
+      sinAlmacenar = await _leerBoveda();
       _revisionGuardada = _revision;
     } finally {
-      _guardadoEnCurso = null;
+      _turno = null;
       fin.complete();
     }
-    await inicializar();
+    if (sinAlmacenar) {
+      _revision++;
+      await guardarPendientes();
+    }
+    _notificar();
   }
 
   /// Vuelve a leer la bóveda, por ejemplo al conectar un disco.
   Future<void> recargar() async {
-    await guardarPendientes();
-    if (estadoGuardado == EstadoGuardado.error || _guardadoEnCurso != null) {
-      return;
+    if (!await _esperarLibre()) return;
+    final fin = Completer<void>();
+    _turno = fin.future;
+    var sinAlmacenar = false;
+    try {
+      sinAlmacenar = await _leerBoveda();
+    } finally {
+      _turno = null;
+      fin.complete();
     }
-    await inicializar();
+    if (sinAlmacenar) {
+      _revision++;
+      await guardarPendientes();
+    }
+    _notificar();
   }
 
   Future<void> _vaciarGuardados() async {
@@ -3138,14 +3331,28 @@ class ControladorBoveda extends ChangeNotifier {
     errorGuardado = null;
     if (habiaError) _notificar();
     try {
-      while (_revisionGuardada != _revision) {
+      while (true) {
+        // Mientras otro tiene el turno (se están leyendo los archivos, por
+        // ejemplo) no se escribe. Al volver puede que ya no haga falta.
+        while (_turno != null) {
+          await _turno;
+        }
+        if (_revisionGuardada == _revision) break;
         final revision = _revision;
+        final repositorio = this.repositorio;
         try {
           await repositorio.guardar(instantanea);
         } on ControlPerdido {
           // Lo escrito durante el intento aún no se ha apartado: otro intento
           // lo aparta antes de volver a fallar.
           if (_revision == revision) rethrow;
+          continue;
+        }
+        // Algún archivo había cambiado fuera y no se ha pisado: se trae lo
+        // que tiene y se guarda otra vez, ya con las dos versiones.
+        if (repositorio case final BovedaEnDisco disco
+            when disco.hayCambiosSinLeer) {
+          await _traerSinLeer(disco);
           continue;
         }
         _revisionGuardada = revision;
@@ -3156,6 +3363,21 @@ class ControladorBoveda extends ChangeNotifier {
       _estadoGuardado(EstadoGuardado.error);
       _notificar();
     }
+  }
+
+  /// Dentro de un guardado: lee lo que el almacenamiento no ha querido pisar
+  /// y lo incorpora. El guardado siguiente escribe ya las dos versiones.
+  Future<void> _traerSinLeer(BovedaEnDisco disco) async {
+    final alLeer = {for (final nota in _notas) nota.id: nota};
+    CambiosExternos cambios;
+    try {
+      cambios = await disco.leerCambiosExternos();
+    } catch (_) {
+      return;
+    }
+    if (cambios.vacios) return;
+    final resultado = _aplicarCambiosExternos(cambios, alLeer);
+    if (resultado.merecenAviso && !_cerrado) avisosDisco.value = resultado;
   }
 
   void _estadoGuardado(EstadoGuardado estado) {
@@ -3175,8 +3397,21 @@ class ControladorBoveda extends ChangeNotifier {
     avisosGuardado.dispose();
     avisosDisco.dispose();
     _avisosEstructura.dispose();
-    unawaited(guardarPendientes().then((_) => repositorio.cerrar()));
+    unawaited(_cerrarAlmacenamiento());
     super.dispose();
+  }
+
+  /// Lo último que se hace: escribir lo pendiente, también lo que una lectura
+  /// del disco aún en marcha pueda traer, y soltar el almacenamiento.
+  Future<void> _cerrarAlmacenamiento() async {
+    final repositorio = this.repositorio;
+    try {
+      await _trayendo;
+    } catch (_) {
+      // Lo que no se haya podido leer se verá al volver a abrir.
+    }
+    await guardarPendientes();
+    await repositorio.cerrar();
   }
 }
 

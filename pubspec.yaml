@@ -2,7 +2,7 @@ name: notekat
 description: "Un espacio local para tus notas Markdown y tus ideas conectadas."
 publish_to: 'none'
 
-version: 0.9.3+26
+version: 0.9.4+27
 
 environment:
   sdk: ^3.14.0
@@ -11,21 +11,21 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_markdown_plus: ^1.0.12
-  markdown: ^7.3.1
+  flutter_markdown_plus: ^1.1.0
+  markdown: ^7.4.0
   path_provider: ^2.1.6
   path: ^1.9.1
-  uuid: ^4.6.0
-  file_picker: ^13.3.3
+  uuid: ^4.7.0
+  file_picker: ^13.6.1
   url_launcher: ^6.3.3
-  idb_shim: ^2.11.3
+  idb_shim: ^2.11.5
   yaml: ^3.1.4
   flutter_localizations:
     sdk: flutter
   dio: ^5.11.1
   pdf: ^3.13.1
   archive: ^4.7.1
-  xml: ^7.1.0
+  xml: ^7.2.0
   crypto: ^3.0.8
   window_manager: ^0.5.2
   media_kit: ^1.2.6

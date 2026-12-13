@@ -1,18 +1,23 @@
-## Novedades de la 0.9.3
+## Novedades de la 0.9.4
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
 
-- **Las notas que cambias con otra aplicación se ponen al día solas**, sin reiniciar Notekat, también la que tienes abierta. Si cambian a la vez aquí y fuera, conservas las dos versiones; si borras el archivo, la nota va a la papelera.
-- **Enlaces a una sección** (`[[Nota#Sección]]`), **notas incrustadas** (`![[Nota]]`) y **menciones sin enlazar** en los detalles, para enlazarlas con un clic.
-- **Notas al pie** que llevan a su nota y vuelven, también al exportar, y **un logo de marca de agua por espacio**.
-- **Los bloques de código se leen en colores** según su lenguaje (` ```javascript `, ` ```python `…), también al exportar a HTML.
+- **Guardar ya no pisa lo que acabas de cambiar con otra aplicación.** Si una nota cambia a la vez aquí y fuera conservas las dos versiones, y Notekat no se cierra si no ha podido guardar lo último.
+- **Cambios por revisar**, en la cabecera: reúne lo pendiente (versiones por comparar, notas borradas fuera, adjuntos cuyo archivo falta) con lo que se puede hacer en cada caso.
+- **Restaurar una copia enseña antes qué va a cambiar** y deja siempre en el historial el texto que sustituye.
+- **Buscar y seguir leyendo**: un resultado se abre en la lectura, en la coincidencia, sin pasar a Editar.
+- **Búsquedas guardadas** en el panel lateral de cada espacio, que se ponen al día solas.
+- **Revisar los enlaces de un espacio** desde los detalles y **exportar a HTML o PDF con las notas incrustadas dentro**.
+- **Vista dividida con una sola cabecera** y detalles de la nota con apartados plegables.
+- En el teléfono, la navegación y la barra de formato se adaptan al texto ampliado y al teclado en pantalla.
 
-### De la 0.9.2
+### De la 0.9.3
 
-- **Soltar imágenes, PDF u otros archivos en la columna de notas** los adjunta en una nota nueva.
-- **Carpetas y espacios con color**, desde su menú, y **líneas en el árbol** que unen cada carpeta con lo que contiene.
-- Al sincronizar a mano se reponen los archivos que falten en la copia sincronizada, si este dispositivo los tiene.
-- Marcar casillas en notas con cientos de ellas y los números de línea en notas de miles de líneas ya no se atascan.
+- **Las notas que cambias con otra aplicación se ponen al día solas**, sin reiniciar Notekat, también la que tienes abierta.
+- **Enlaces a una sección** (`[[Nota#Sección]]`), **notas incrustadas** (`![[Nota]]`) y **menciones sin enlazar** en los detalles.
+- **Notas al pie** que llevan a su nota y vuelven, **un logo de marca de agua por espacio** y **bloques de código en colores**.
+
+De la 0.9.2: adjuntar archivos soltándolos en la columna de notas, carpetas y espacios con color y líneas en el árbol.
 
 De la 0.9.1: sincronización que solo envía lo que cambia, notas con nombre legible en disco, escritura más fluida y **Pestañas avanzadas** como plugin.
 
