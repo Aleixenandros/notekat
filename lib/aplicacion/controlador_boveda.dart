@@ -222,6 +222,10 @@ class ControladorBoveda extends ChangeNotifier {
 
   bool get numerosLinea => _preferencias['numeros_linea'] as bool? ?? false;
 
+  /// Al editar, el texto se ve con su formato y las marcas solo asoman en la
+  /// línea del cursor.
+  bool get vistaViva => _preferencias['vista_viva'] as bool? ?? false;
+
   /// Tamaños del texto de las notas, en tanto por ciento del normal.
   static const tamanosTexto = [80, 90, 100, 110, 125, 140, 160];
 
@@ -2190,8 +2194,10 @@ class ControladorBoveda extends ChangeNotifier {
     _notificar();
   }
 
-  void alternarTema() {
-    modoOscuro = !modoOscuro;
+  /// Pasa a la apariencia contraria a la que se ve. [oscuroAhora] es la que
+  /// se ve: con «Sistema» puede no coincidir con [modoOscuro].
+  void alternarTema({bool? oscuroAhora}) {
+    modoOscuro = !(oscuroAhora ?? modoOscuro);
     _preferencias['apariencia'] = modoOscuro ? 'oscuro' : 'claro';
     _cambio();
   }

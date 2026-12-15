@@ -437,6 +437,8 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Nota «{titulo}» creada con {cantidad} adjuntos.">Note « {titulo} » créée avec {cantidad} pièces jointes.</texto>
   <texto clave="Números de línea">Numéros de ligne</texto>
   <texto clave="Numera las líneas en el margen izquierdo al editar.">Numérote les lignes dans la marge gauche pendant l’édition.</texto>
+  <texto clave="Vista viva">Aperçu en direct</texto>
+  <texto clave="Al editar, el texto se ve con su formato y las marcas de Markdown solo asoman en la línea del cursor.">Pendant l’édition, le texte s’affiche mis en forme et les marques Markdown n’apparaissent que sur la ligne du curseur.</texto>
   <texto clave="Editor">Éditeur</texto>
   <texto clave="«{espacio}» se guarda ahora en su propia carpeta.">« {espacio} » est désormais enregistré dans son propre dossier.</texto>
   <texto clave="«{espacio}» se guarda ahora con los demás.">« {espacio} » est désormais enregistré avec les autres.</texto>

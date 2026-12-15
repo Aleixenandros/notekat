@@ -437,6 +437,8 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Nota «{titulo}» creada con {cantidad} adjuntos.">Note “{titulo}” created with {cantidad} attachments.</texto>
   <texto clave="Números de línea">Line numbers</texto>
   <texto clave="Numera las líneas en el margen izquierdo al editar.">Numbers the lines in the left margin while editing.</texto>
+  <texto clave="Vista viva">Live preview</texto>
+  <texto clave="Al editar, el texto se ve con su formato y las marcas de Markdown solo asoman en la línea del cursor.">While editing, text shows its formatting and Markdown marks only appear on the cursor’s line.</texto>
   <texto clave="Editor">Editor</texto>
   <texto clave="«{espacio}» se guarda ahora en su propia carpeta.">“{espacio}” is now saved in its own folder.</texto>
   <texto clave="«{espacio}» se guarda ahora con los demás.">“{espacio}” is now saved with the others.</texto>

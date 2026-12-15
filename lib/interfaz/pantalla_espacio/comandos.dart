@@ -261,11 +261,11 @@ extension _ComandosPantalla on _EstadoPantallaEspacio {
       ),
       comando(Icons.help_outline_rounded, 'Ayuda y atajos', _ayuda),
       comando(
-        c.modoOscuro ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-        c.modoOscuro
+        _oscuroAhora ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        _oscuroAhora
             ? 'Cambiar a apariencia clara'
             : 'Cambiar a apariencia oscura',
-        c.alternarTema,
+        _alternarTema,
       ),
       if (c.tamanoTexto < ControladorBoveda.tamanosTexto.last)
         comando(

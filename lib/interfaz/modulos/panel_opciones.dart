@@ -820,6 +820,18 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         value: c.numerosLinea,
         onChanged: (valor) => c.configurar('numeros_linea', valor),
       ),
+      SwitchListTile(
+        key: const Key('vista-viva-opcion'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t('Vista viva')),
+        subtitle: Text(
+          t(
+            'Al editar, el texto se ve con su formato y las marcas de Markdown solo asoman en la línea del cursor.',
+          ),
+        ),
+        value: c.vistaViva,
+        onChanged: (valor) => c.configurar('vista_viva', valor),
+      ),
       const SizedBox(height: 18),
       _apartado('Colores del editor'),
       Wrap(

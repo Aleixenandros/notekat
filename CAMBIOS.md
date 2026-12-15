@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## [0.9.5] — 2026-12-15
+
+### Editar
+- **Vista viva.** Al escribir, el texto se ve con su formato, como al leer: con `**hola**` se lee **hola**. Las marcas de Markdown solo asoman en la línea del cursor, o en las seleccionadas, para poder cambiarlas; el archivo guarda el mismo Markdown de siempre. Se activa con el botón ✨ de la barra de formato (en el teléfono, en **Más**) o en **Opciones → Apariencia → Vista viva**, y viene apagada.
+- En la vista viva, los títulos se ven más grandes y sin `#`; la negrita, la cursiva, el tachado, el resaltado, el subrayado y el código, sin sus signos; los enlaces y `[[Nota|alias]]`, solo con su texto. Las listas llevan viñetas, las citas una barra al lado, las líneas divisorias son una raya y las imágenes de los adjuntos y de la web se ven en su sitio.
+- **Las casillas de la vista viva se marcan con un toque**, sin mover el cursor y con **Deshacer**; las hechas se ven tachadas.
+- Los bloques de código, la cabecera YAML y las tablas se quedan como texto. En **Dividir** la mitad **Markdown** sigue enseñándolo tal cual: al lado está la vista previa.
+
+### Apariencia
+- **Un botón para pasar de apariencia clara a oscura y al revés** sin entrar en Opciones: en la barra lateral, encima de **Ayuda y atajos**; en el teléfono, al final del menú **Módulos**.
+- Con la apariencia **Sistema**, cambiarla (también desde la paleta de comandos) pasa siempre a la contraria de la que se ve. Antes, con el sistema en oscuro, la primera vez podía no cambiar nada.
+
 ## [0.9.4] — 2026-12-13
 
 ### Proteger lo que se escribe

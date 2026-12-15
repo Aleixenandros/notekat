@@ -1,6 +1,11 @@
-## Novedades de la 0.9.4
+## Novedades de la 0.9.5
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+
+- **Vista viva**: escribes y ves el texto con su formato, sin pasar a Leer ni dividir. Las marcas de Markdown solo asoman en la línea del cursor, las casillas se marcan con un toque y las imágenes se ven en su sitio. Se activa con el botón ✨ de la barra de formato.
+- **Un botón para cambiar entre apariencia clara y oscura**, en la barra lateral (en el teléfono, en **Módulos**).
+
+### De la 0.9.4
 
 - **Guardar ya no pisa lo que acabas de cambiar con otra aplicación.** Si una nota cambia a la vez aquí y fuera conservas las dos versiones, y Notekat no se cierra si no ha podido guardar lo último.
 - **Cambios por revisar**, en la cabecera: reúne lo pendiente (versiones por comparar, notas borradas fuera, adjuntos cuyo archivo falta) con lo que se puede hacer en cada caso.

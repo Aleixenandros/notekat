@@ -93,6 +93,16 @@ Cada mitad lleva su rótulo, **Markdown** y **Vista previa**, siempre a la vista
 
 Al cambiar entre **Editar**, **Dividir** y **Leer** se sigue en el mismo sitio de la nota. Entre Editar y Dividir queda arriba el mismo renglón, aunque el texto se reparta en otro ancho. La lectura no tiene renglones que comparar: se lleva a la misma parte recorrida, que queda cerca. Si no te desplazas mientras tanto, al volver al modo anterior todo está justo donde estaba. Lo mismo ocurre cuando la vista dividida deja de caber, al estrechar la ventana o mostrar las columnas de notas y de detalles, y cuando vuelve a caber.
 
+## Vista viva
+
+Con la **vista viva**, el texto se ve con su formato mientras se escribe, sin pasar a **Leer** ni dividir: con `**hola**` se lee **hola**. Se activa con el botón ✨ de la barra de formato (en el teléfono, en **Más**) o en **Opciones → Apariencia → Vista viva**, y se guarda con la bóveda.
+
+Las marcas de Markdown solo asoman en la línea del cursor, y en todas las de una selección, para poder cambiarlas; las demás se leen como en la lectura. Los títulos se ven más grandes y sin `#`; la negrita, la cursiva, el tachado, el resaltado, el subrayado y el código, sin sus signos; un enlace, solo con su texto, y `[[Nota|alias]]`, con el alias. Las listas llevan viñetas, las citas una barra al lado y las líneas divisorias son una raya. Las imágenes de los adjuntos y de la web se ven en su sitio, hasta 360 puntos de alto; al pulsarlas aparece su Markdown.
+
+Las casillas de una tarea se marcan con un toque, sin mover el cursor, y se desmarcan con **Deshacer** o con otro toque. Las hechas se ven tachadas.
+
+Nada de esto cambia el archivo: lo oculto sigue escrito y se copia, se busca y se guarda como siempre. Los bloques de código, la cabecera YAML, las tablas y las notas incrustadas se quedan como texto. En **Dividir** no se aplica: la mitad **Markdown** enseña el texto tal cual y al lado está la vista previa. Con la letra proporcional (**Opciones → Apariencia → Texto de las notas**) se parece más a la lectura. La vista viva usa los colores de la lectura en lugar de los [colores del editor](#colores-del-editor).
+
 ## Ordenar y duplicar
 
 El botón **Ordenar notas** del listado permite elegir última modificación, creación más reciente, título A–Z o título Z–A. La elección se conserva al cerrar la aplicación y respeta los filtros de carpeta, favoritas, etiquetas y búsqueda. Cambiar el orden mantiene las notas seleccionadas.
@@ -263,6 +273,8 @@ Restaurar y sincronizar no se cruzan: con una sincronización en marcha, **Resta
 En la web, si al abrir la bóveda el registro de una nota o de un adjunto está dañado en el almacenamiento del navegador, lo demás se abre con normalidad y se puede exportar. Un aviso lo indica y **Ver** enseña qué registro es (`notes/…` o `attachments/…`), con el título de la nota o el nombre del archivo cuando aún se leen. Notekat no cambia ni borra ese registro al guardar otras cosas, y conserva la ficha del adjunto: si vuelve a estar entero, se incorpora al recargar la página. También se recuperan al restaurar una copia de seguridad que los contenga y, el adjunto, al adjuntar de nuevo el mismo archivo.
 
 ## Tamaño y ancho del texto
+
+El botón del sol o la luna de la barra lateral, encima de **Ayuda y atajos**, pasa de la apariencia clara a la oscura y al revés sin abrir Opciones. En el teléfono está al final del menú **Módulos**. Con **Sistema**, pasa a la contraria de la que se ve y la deja elegida.
 
 **Opciones → Apariencia → Texto de las notas** ajusta cómo se ve el texto al leer y al escribir, sin cambiar el resto de la aplicación:
 

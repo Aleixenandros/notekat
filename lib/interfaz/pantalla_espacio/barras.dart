@@ -94,6 +94,16 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
         ),
         SizedBox(height: 12),
         _botonLateral(
+          _oscuroAhora ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          _oscuroAhora
+              ? 'Cambiar a apariencia clara'
+              : 'Cambiar a apariencia oscura',
+          false,
+          _alternarTema,
+          clave: const Key('alternar-tema'),
+        ),
+        SizedBox(height: 12),
+        _botonLateral(
           Icons.help_outline_rounded,
           t('Ayuda y atajos'),
           false,
@@ -109,6 +119,14 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
       ],
     ),
   );
+
+  /// Lo que se ve ahora, sea por elección o porque lo dicta el sistema.
+  bool get _oscuroAhora => Theme.of(context).brightness == Brightness.dark;
+
+  /// Valor del menú de módulos que, en vez de abrir uno, cambia la apariencia.
+  static const _valorTema = '__apariencia';
+
+  void _alternarTema() => c.alternarTema(oscuroAhora: _oscuroAhora);
 
   Widget _botonLateral(
     IconData icon,
@@ -639,15 +657,43 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
                         initialValue: _modulosDisponibles.containsKey(_modulo)
                             ? _modulo
                             : 'notas',
-                        onSelected: _cambiarModulo,
-                        itemBuilder: (_) => _modulosDisponibles.entries
-                            .map(
-                              (entrada) => PopupMenuItem(
-                                value: entrada.key,
-                                child: Text(t(entrada.value)),
-                              ),
-                            )
-                            .toList(),
+                        onSelected: (valor) => valor == _valorTema
+                            ? _alternarTema()
+                            : _cambiarModulo(valor),
+                        itemBuilder: (_) => [
+                          for (final entrada in _modulosDisponibles.entries)
+                            PopupMenuItem(
+                              value: entrada.key,
+                              child: Text(t(entrada.value)),
+                            ),
+                          // Sin barra lateral, el cambio de apariencia
+                          // espera aquí, a un toque.
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            key: const Key('movil-tema'),
+                            value: _valorTema,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _oscuroAhora
+                                      ? Icons.light_mode_outlined
+                                      : Icons.dark_mode_outlined,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  child: Text(
+                                    t(
+                                      _oscuroAhora
+                                          ? 'Cambiar a apariencia clara'
+                                          : 'Cambiar a apariencia oscura',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

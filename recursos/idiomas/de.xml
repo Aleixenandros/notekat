@@ -437,6 +437,8 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Nota «{titulo}» creada con {cantidad} adjuntos.">Notiz „{titulo}“ mit {cantidad} Anhängen erstellt.</texto>
   <texto clave="Números de línea">Zeilennummern</texto>
   <texto clave="Numera las líneas en el margen izquierdo al editar.">Nummeriert beim Bearbeiten die Zeilen am linken Rand.</texto>
+  <texto clave="Vista viva">Live-Vorschau</texto>
+  <texto clave="Al editar, el texto se ve con su formato y las marcas de Markdown solo asoman en la línea del cursor.">Beim Bearbeiten erscheint der Text formatiert; Markdown-Zeichen zeigen sich nur in der Zeile des Cursors.</texto>
   <texto clave="Editor">Editor</texto>
   <texto clave="«{espacio}» se guarda ahora en su propia carpeta.">„{espacio}“ wird jetzt im eigenen Ordner gespeichert.</texto>
   <texto clave="«{espacio}» se guarda ahora con los demás.">„{espacio}“ wird jetzt bei den anderen gespeichert.</texto>

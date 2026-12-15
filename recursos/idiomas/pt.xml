@@ -437,6 +437,8 @@ Escape: fechar primeiro a pesquisa; depois, sair do modo sem distrações</texto
   <texto clave="Nota «{titulo}» creada con {cantidad} adjuntos.">Nota «{titulo}» criada com {cantidad} anexos.</texto>
   <texto clave="Números de línea">Números de linha</texto>
   <texto clave="Numera las líneas en el margen izquierdo al editar.">Numera as linhas na margem esquerda ao editar.</texto>
+  <texto clave="Vista viva">Visualização ao vivo</texto>
+  <texto clave="Al editar, el texto se ve con su formato y las marcas de Markdown solo asoman en la línea del cursor.">Ao editar, o texto aparece formatado e as marcas de Markdown só surgem na linha do cursor.</texto>
   <texto clave="Editor">Editor</texto>
   <texto clave="«{espacio}» se guarda ahora en su propia carpeta.">«{espacio}» é agora guardado na sua própria pasta.</texto>
   <texto clave="«{espacio}» se guarda ahora con los demás.">«{espacio}» é agora guardado com os outros.</texto>

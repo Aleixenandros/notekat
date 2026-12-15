@@ -197,7 +197,10 @@ class EstadoEditorNota extends State<EditorNota> {
 
   void _prepararTexto() {
     _ultimoContenido = widget.nota.contenido;
-    _texto = ControladorTextoNota(text: _ultimoContenido);
+    _texto = ControladorTextoNota(text: _ultimoContenido)
+      ..foco = _foco
+      ..imagen = _imagenViva
+      ..alAlternarCasilla = _alternarCasillaViva;
     _texto.buscar(
       _buscarVisible ? _consulta.text : '',
       distinguirMayusculas: _distinguirMayusculas,
@@ -1662,7 +1665,11 @@ class EstadoEditorNota extends State<EditorNota> {
                   ),
                 if (_buscarVisible) _barraBusqueda(),
                 if (conFormato && !sobreTeclado)
-                  _barraFormato(context, compacto),
+                  _barraFormato(
+                    context,
+                    compacto,
+                    dividida: mode == ModoEditor.dividir,
+                  ),
                 Expanded(
                   // Con clave, el texto sigue siendo el mismo cuando la
                   // barra de formato cambia de sitio al salir el teclado.
@@ -1865,7 +1872,11 @@ class EstadoEditorNota extends State<EditorNota> {
   /// En pantallas anchas ocupa las líneas que necesite, para que todo quede a
   /// la vista; en las estrechas caben las acciones más usadas y el resto
   /// espera en «Más».
-  Widget _barraFormato(BuildContext context, bool compacto) {
+  Widget _barraFormato(
+    BuildContext context,
+    bool compacto, {
+    bool dividida = false,
+  }) {
     final c = widget.controller;
     Widget boton(_AccionFormato accion, {String? atajo, String? ayuda}) =>
         IconButton(
@@ -1933,6 +1944,17 @@ class EstadoEditorNota extends State<EditorNota> {
       ),
       onPressed: () => c.configurar('numeros_linea', !c.numerosLinea),
     );
+    final vistaViva = IconButton(
+      key: const Key('alternar-vista-viva'),
+      tooltip: t('Vista viva'),
+      isSelected: c.vistaViva,
+      icon: Icon(
+        Icons.auto_awesome_outlined,
+        size: 18,
+        color: c.vistaViva ? Theme.of(context).colorScheme.primary : null,
+      ),
+      onPressed: () => c.configurar('vista_viva', !c.vistaViva),
+    );
     Widget conTema(double lado, Widget hijo) => IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -1984,6 +2006,23 @@ class EstadoEditorNota extends State<EditorNota> {
                   ),
                 ],
               ),
+              // Al dividir, el Markdown se ve tal cual: al lado está la lectura.
+              if (!dividida)
+                (
+                  'Vista viva',
+                  vistaViva,
+                  [
+                    KeyedSubtree(
+                      key: const ValueKey('mas-Vista viva'),
+                      child: CheckboxMenuButton(
+                        value: c.vistaViva,
+                        onChanged: (_) =>
+                            c.configurar('vista_viva', !c.vistaViva),
+                        child: Text(t('Vista viva')),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ],
         ),
@@ -2004,6 +2043,7 @@ class EstadoEditorNota extends State<EditorNota> {
       _menuInsertar(),
       separador,
       numeros,
+      if (!dividida) vistaViva,
     ];
     return conTema(
       36,
@@ -2511,9 +2551,11 @@ class EstadoEditorNota extends State<EditorNota> {
     bool estrecho, {
     bool dividida = false,
   }) {
-    _texto.esquema = EsquemaEditor.valido(
-      widget.controller.preferencias['colores_editor'],
-    );
+    _texto
+      ..esquema = EsquemaEditor.valido(
+        widget.controller.preferencias['colores_editor'],
+      )
+      ..vistaViva = widget.controller.vistaViva && !dividida;
     return _conTamano(context, _edicion(context, estrecho, dividida: dividida));
   }
 
@@ -2526,151 +2568,165 @@ class EstadoEditorNota extends State<EditorNota> {
     bool dividida = false,
   }) => LayoutBuilder(
     key: _campoEdicion,
-    builder: (context, limites) => SingleChildScrollView(
-      controller: _desplazamientoEditor,
-      padding: EdgeInsets.fromLTRB(
-        estrecho ? 24 : 48,
-        dividida ? _margenDividida : 28,
-        estrecho ? 24 : 48,
-        40,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: _medida),
-          child: Column(
-            children: [
-              if (!dividida) ...[_titulo(context), const SizedBox(height: 20)],
-              KeyedSubtree(
-                key: ValueKey('edicion-${widget.nota.id}'),
-                child: CallbackShortcuts(
-                  // En web algunos atajos se delegan al navegador. El historial de
-                  // la nota debe recibirlos también después de un reemplazo.
-                  bindings: {
-                    if (!widget.nota.eliminada) ..._atajos,
-                    // Con sugerencias a la vista, estas teclas las recorren.
-                    if (_sugerenciasActivas) ...{
-                      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                          _moverSugerencia(1),
-                      const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                          _moverSugerencia(-1),
-                      const SingleActivator(LogicalKeyboardKey.enter):
-                          _aceptarSugerencia,
-                      const SingleActivator(LogicalKeyboardKey.numpadEnter):
-                          _aceptarSugerencia,
-                      const SingleActivator(LogicalKeyboardKey.tab):
-                          _aceptarSugerencia,
-                      const SingleActivator(LogicalKeyboardKey.escape):
-                          _descartarSugerencias,
-                    },
-                    const SingleActivator(
-                      LogicalKeyboardKey.keyZ,
-                      control: true,
-                    ): _restaurarEdicion,
-                    const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
-                        _restaurarEdicion,
-                    const SingleActivator(
-                      LogicalKeyboardKey.keyZ,
-                      control: true,
-                      shift: true,
-                    ): () =>
-                        _restaurarEdicion(rehacer: true),
-                    const SingleActivator(
-                      LogicalKeyboardKey.keyZ,
-                      meta: true,
-                      shift: true,
-                    ): () =>
-                        _restaurarEdicion(rehacer: true),
-                    const SingleActivator(
-                      LogicalKeyboardKey.keyY,
-                      control: true,
-                    ): () =>
-                        _restaurarEdicion(rehacer: true),
+    builder: (context, limites) {
+      // Lo que ocupa una línea del texto: hasta ahí llegan las líneas
+      // divisorias y las imágenes de la vista viva.
+      _texto.ancho =
+          math.min(_medida, limites.maxWidth - (estrecho ? 48 : 96)) -
+          (widget.controller.numerosLinea
+              ? NumerosLinea.ancho(context, _texto.text, _estiloNumeros)
+              : 0);
+      return _desplazableEdicion(context, limites, estrecho, dividida);
+    },
+  );
+
+  Widget _desplazableEdicion(
+    BuildContext context,
+    BoxConstraints limites,
+    bool estrecho,
+    bool dividida,
+  ) => SingleChildScrollView(
+    controller: _desplazamientoEditor,
+    padding: EdgeInsets.fromLTRB(
+      estrecho ? 24 : 48,
+      dividida ? _margenDividida : 28,
+      estrecho ? 24 : 48,
+      40,
+    ),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: _medida),
+        child: Column(
+          children: [
+            if (!dividida) ...[_titulo(context), const SizedBox(height: 20)],
+            KeyedSubtree(
+              key: ValueKey('edicion-${widget.nota.id}'),
+              child: CallbackShortcuts(
+                // En web algunos atajos se delegan al navegador. El historial de
+                // la nota debe recibirlos también después de un reemplazo.
+                bindings: {
+                  if (!widget.nota.eliminada) ..._atajos,
+                  // Con sugerencias a la vista, estas teclas las recorren.
+                  if (_sugerenciasActivas) ...{
+                    const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                        _moverSugerencia(1),
+                    const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                        _moverSugerencia(-1),
+                    const SingleActivator(LogicalKeyboardKey.enter):
+                        _aceptarSugerencia,
+                    const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                        _aceptarSugerencia,
+                    const SingleActivator(LogicalKeyboardKey.tab):
+                        _aceptarSugerencia,
+                    const SingleActivator(LogicalKeyboardKey.escape):
+                        _descartarSugerencias,
                   },
-                  child: Actions(
-                    actions: {
-                      PasteTextIntent: AccionPegarConImagen(_pegarImagen),
-                      UndoTextIntent: CallbackAction<UndoTextIntent>(
-                        onInvoke: (_) {
-                          _restaurarEdicion();
-                          return null;
-                        },
-                      ),
-                      RedoTextIntent: CallbackAction<RedoTextIntent>(
-                        onInvoke: (_) {
-                          _restaurarEdicion(rehacer: true);
-                          return null;
-                        },
-                      ),
-                    },
-                    child: _conNumeros(
-                      context,
-                      OverlayPortal(
-                        controller: _capaSugerencias,
-                        overlayChildBuilder: _listaSugerencias,
-                        child: TextField(
-                          key: Key('markdown-editor'),
-                          // Sin el control de la bóveda no se acepta texto.
-                          readOnly:
-                              widget.nota.eliminada ||
-                              AmbitoControlEscritura.soloLectura(context),
-                          controller: _texto,
-                          focusNode: _foco,
-                          contextMenuBuilder: _menuTexto,
-                          // Ocupa lo que se ve para poder pulsar en cualquier parte.
-                          minLines:
-                              ((limites.maxHeight -
-                                          (dividida
-                                              ? _margenDividida + 40
-                                              : 130)) /
-                                      (MediaQuery.textScalerOf(context)
-                                              .scale(_estiloEdicion.fontSize!) *
-                                          _estiloEdicion.height!))
-                                  .floor()
-                                  .clamp(1, 200),
-                          maxLines: null,
-                          inputFormatters: const [
-                            ContinuadorListas(),
-                            EnlazadorPegado(),
-                          ],
-                          // Imágenes que ofrecen los teclados táctiles.
-                          contentInsertionConfiguration:
-                              ContentInsertionConfiguration(
-                                onContentInserted: (contenido) {
-                                  if (contenido.data case final datos?) {
-                                    _adjuntarImagenes([datos]);
-                                  }
-                                },
-                              ),
-                          textAlignVertical: TextAlignVertical.top,
-                          keyboardType: TextInputType.multiline,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          smartDashesType: SmartDashesType.disabled,
-                          smartQuotesType: SmartQuotesType.disabled,
-                          style: _estiloEdicion.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: t(
-                              'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
+                  const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+                      _restaurarEdicion,
+                  const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+                      _restaurarEdicion,
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyZ,
+                    control: true,
+                    shift: true,
+                  ): () =>
+                      _restaurarEdicion(rehacer: true),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyZ,
+                    meta: true,
+                    shift: true,
+                  ): () =>
+                      _restaurarEdicion(rehacer: true),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyY,
+                    control: true,
+                  ): () =>
+                      _restaurarEdicion(rehacer: true),
+                },
+                child: Actions(
+                  actions: {
+                    PasteTextIntent: AccionPegarConImagen(_pegarImagen),
+                    UndoTextIntent: CallbackAction<UndoTextIntent>(
+                      onInvoke: (_) {
+                        _restaurarEdicion();
+                        return null;
+                      },
+                    ),
+                    RedoTextIntent: CallbackAction<RedoTextIntent>(
+                      onInvoke: (_) {
+                        _restaurarEdicion(rehacer: true);
+                        return null;
+                      },
+                    ),
+                  },
+                  child: _conNumeros(
+                    context,
+                    OverlayPortal(
+                      controller: _capaSugerencias,
+                      overlayChildBuilder: _listaSugerencias,
+                      child: TextField(
+                        key: Key('markdown-editor'),
+                        // Sin el control de la bóveda no se acepta texto.
+                        readOnly:
+                            widget.nota.eliminada ||
+                            AmbitoControlEscritura.soloLectura(context),
+                        controller: _texto,
+                        focusNode: _foco,
+                        contextMenuBuilder: _menuTexto,
+                        // Ocupa lo que se ve para poder pulsar en cualquier parte.
+                        minLines:
+                            ((limites.maxHeight -
+                                        (dividida
+                                            ? _margenDividida + 40
+                                            : 130)) /
+                                    (MediaQuery.textScalerOf(context)
+                                            .scale(_estiloEdicion.fontSize!) *
+                                        _estiloEdicion.height!))
+                                .floor()
+                                .clamp(1, 200),
+                        maxLines: null,
+                        inputFormatters: const [
+                          ContinuadorListas(),
+                          EnlazadorPegado(),
+                        ],
+                        // Imágenes que ofrecen los teclados táctiles.
+                        contentInsertionConfiguration:
+                            ContentInsertionConfiguration(
+                              onContentInserted: (contenido) {
+                                if (contenido.data case final datos?) {
+                                  _adjuntarImagenes([datos]);
+                                }
+                              },
                             ),
-                            hintStyle: _estiloEdicion.copyWith(
-                              color: TemaAplicacion.tenue(context),
-                            ),
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
+                        textAlignVertical: TextAlignVertical.top,
+                        keyboardType: TextInputType.multiline,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        style: _estiloEdicion.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: t(
+                            'Empieza a escribir…\n\nUsa # para títulos y [[ para conectar ideas.',
                           ),
+                          hintStyle: _estiloEdicion.copyWith(
+                            color: TemaAplicacion.tenue(context),
+                          ),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),
@@ -3097,6 +3153,51 @@ class EstadoEditorNota extends State<EditorNota> {
     _historial.separarGrupo();
     _texto.value = _texto.value.copyWith(text: contenido);
     _historial.separarGrupo();
+  }
+
+  /// La casilla de la vista viva: cambia el espacio o la equis de su
+  /// posición. Como en la lectura, no mueve el cursor y se puede deshacer.
+  void _alternarCasillaViva(int posicion) {
+    if (widget.nota.eliminada ||
+        !mounted ||
+        AmbitoControlEscritura.soloLectura(context)) {
+      return;
+    }
+    final texto = _texto.text;
+    if (posicion >= texto.length) return;
+    final marca = texto[posicion] == ' ' ? 'x' : ' ';
+    _historial.separarGrupo();
+    _texto.value = _texto.value.copyWith(
+      text: texto.replaceRange(posicion, posicion + 1, marca),
+      composing: TextRange.empty,
+    );
+    _historial.separarGrupo();
+  }
+
+  /// La imagen de la vista viva. Pulsarla deja ver su Markdown, así que no
+  /// abre el adjunto como en la lectura.
+  Widget? _imagenViva(String destino, String? alternativa) {
+    final uri = Uri.tryParse(destino);
+    if (uri == null) return null;
+    if (uri.scheme == 'adjunto') {
+      final adjunto = widget.controller.adjuntoPorId(uri.path);
+      if (adjunto == null) return null;
+      return Image.memory(
+        adjunto.bytes,
+        fit: BoxFit.contain,
+        semanticLabel: alternativa ?? adjunto.nombre,
+        errorBuilder: (_, _, _) => Text(adjunto.nombre),
+      );
+    }
+    if (uri.scheme == 'https' || uri.scheme == 'http') {
+      return Image.network(
+        uri.toString(),
+        fit: BoxFit.contain,
+        semanticLabel: alternativa,
+        errorBuilder: (_, _, _) => Text(alternativa ?? destino),
+      );
+    }
+    return null;
   }
 
   /// [origen] es la nota en la que está el enlace: la abierta o una

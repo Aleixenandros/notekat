@@ -21,6 +21,57 @@ enum ParteMarkdown {
 
 typedef TramoMarkdown = ({int inicio, int fin, ParteMarkdown parte});
 
+/// Lo que la vista viva dibuja en el sitio de un carácter del Markdown.
+enum PiezaViva {
+  /// El guion, asterisco o más de una lista sin numerar.
+  vineta,
+
+  /// El espacio o la equis de `[ ]`, `[x]`.
+  casilla,
+
+  /// El primer signo de una línea divisoria.
+  separador,
+
+  /// Cada `>` de una cita.
+  cita,
+
+  /// El `!` de `![texto](destino)`.
+  imagen,
+}
+
+typedef PiezaTexto = ({
+  int posicion,
+  PiezaViva pieza,
+  String? destino,
+  String? alternativa,
+});
+
+/// El Markdown como se ve en la vista viva: los [tramos] del resaltado, las
+/// [marcas] que se ocultan lejos del cursor y las [piezas], de un carácter
+/// cada una, que se dibujan con un widget.
+class AnalisisVivo {
+  const AnalisisVivo(this.tramos, this.marcas, this.piezas, this.bloques);
+  final List<TramoMarkdown> tramos;
+  final List<({int inicio, int fin})> marcas;
+  final List<PiezaTexto> piezas;
+
+  /// Las líneas de los bloques de código y de la cabecera YAML.
+  final List<({int inicio, int fin})> bloques;
+}
+
+/// Dónde apunta `_linea` lo que la vista viva necesita, relativo a la línea.
+class _Vivo {
+  const _Vivo(this.ocultar, this.pieza);
+  final void Function(int desde, int hasta) ocultar;
+  final void Function(
+    int posicion,
+    PiezaViva pieza, {
+    String? destino,
+    String? alternativa,
+  })
+  pieza;
+}
+
 /// Colores del editor, independientes del tema de la aplicación.
 class EsquemaEditor {
   const EsquemaEditor(this.nombre, [this._claro, this._oscuro]);
@@ -206,25 +257,50 @@ abstract final class ResaltadoMarkdown {
     r'(?<!\*)\*(?=[^\s*])[^*]+?(?<=\S)\*(?!\*)|(?<![\w_])_(?=[^\s_])[^_]+?(?<=\S)_(?![\w_])',
   );
 
-  static List<TramoMarkdown> analizar(String texto) {
+  static List<TramoMarkdown> analizar(String texto) => _analisis(texto).tramos;
+
+  /// Además de los tramos, lo que la vista viva oculta y lo que dibuja.
+  static AnalisisVivo analizarVivo(String texto) =>
+      _analisis(texto, vivo: true);
+
+  /// Una cabecera YAML al principio: `---`, claves y `---`. Se deja como texto.
+  static final _cabeceraYaml = RegExp(
+    r'^---[ \t]*\n(?:[\p{L}\p{N}_"'
+    "'"
+    r'][^:\n]*:[^\n]*\n(?:[^\n]*\n)*?)---[ \t]*(?:\n|$)',
+    unicode: true,
+  );
+  static final _signosEncabezado = RegExp(r'^ {0,3}#{1,6}[ \t]*');
+  static final _prefijoCita = RegExp(r'^[ \t>]*');
+
+  static AnalisisVivo _analisis(String texto, {bool vivo = false}) {
     final tramos = <TramoMarkdown>[];
-    if (texto.length > limite) return tramos;
+    final marcas = <({int inicio, int fin})>[];
+    final piezas = <PiezaTexto>[];
+    final bloques = <({int inicio, int fin})>[];
+    if (texto.length > limite) {
+      return AnalisisVivo(tramos, marcas, piezas, bloques);
+    }
+    // La cabecera YAML no es un separador ni un título: se ve como código.
+    final cabecera = vivo ? _cabeceraYaml.firstMatch(texto)?.end ?? 0 : 0;
     String? valla;
     var inicio = 0;
     for (final linea in texto.split('\n')) {
       final fin = inicio + linea.length;
+      final base = inicio;
       void anadir(int desde, int hasta, ParteMarkdown parte) {
         if (hasta > desde) {
-          tramos.add((
-            inicio: inicio + desde,
-            fin: inicio + hasta,
-            parte: parte,
-          ));
+          tramos.add((inicio: base + desde, fin: base + hasta, parte: parte));
         }
       }
 
       final marcaValla = _valla.firstMatch(linea)?[1];
-      if (valla != null) {
+      if (vivo && (inicio < cabecera || valla != null || marcaValla != null)) {
+        bloques.add((inicio: inicio, fin: fin));
+      }
+      if (inicio < cabecera) {
+        anadir(0, linea.length, ParteMarkdown.codigo);
+      } else if (valla != null) {
         anadir(0, linea.length, ParteMarkdown.codigo);
         if (marcaValla != null &&
             marcaValla[0] == valla[0] &&
@@ -236,26 +312,60 @@ abstract final class ResaltadoMarkdown {
         valla = marcaValla;
         anadir(0, linea.length, ParteMarkdown.codigo);
       } else if (linea.isNotEmpty && linea.length <= _limiteLinea) {
-        _linea(linea, anadir);
+        _linea(
+          linea,
+          anadir,
+          vivo
+              ? _Vivo(
+                  (desde, hasta) {
+                    if (hasta > desde) {
+                      marcas.add((inicio: base + desde, fin: base + hasta));
+                    }
+                  },
+                  (posicion, pieza, {destino, alternativa}) => piezas.add((
+                    posicion: base + posicion,
+                    pieza: pieza,
+                    destino: destino,
+                    alternativa: alternativa,
+                  )),
+                )
+              : null,
+        );
       }
       inicio = fin + 1;
     }
-    return tramos;
+    return AnalisisVivo(tramos, marcas, piezas, bloques);
   }
 
   static void _linea(
     String linea,
-    void Function(int, int, ParteMarkdown) anadir,
-  ) {
+    void Function(int, int, ParteMarkdown) anadir, [
+    _Vivo? vivo,
+  ]) {
     if (_separador.hasMatch(linea)) {
       anadir(0, linea.length, ParteMarkdown.separador);
+      if (vivo != null) {
+        final primero = linea.indexOf(RegExp(r'[-*_]'));
+        vivo.ocultar(0, primero);
+        vivo.pieza(primero, PiezaViva.separador);
+        vivo.ocultar(primero + 1, linea.length);
+      }
       return;
     }
     if (_encabezado.hasMatch(linea)) {
       anadir(0, linea.length, ParteMarkdown.encabezado);
+      // Un título vacío conserva sus signos: si no, la línea desaparece.
+      final signos = _signosEncabezado.firstMatch(linea)!.end;
+      if (signos < linea.length) vivo?.ocultar(0, signos);
     } else {
       if (_cita.hasMatch(linea)) {
         anadir(0, linea.length, ParteMarkdown.cita);
+        if (vivo != null) {
+          final prefijo = _prefijoCita.firstMatch(linea)![0]!;
+          for (var i = 0; i < prefijo.length; i++) {
+            if (prefijo[i] == '>') vivo.pieza(i, PiezaViva.cita);
+          }
+        }
       }
     }
     // Lo ya reconocido se tapa, con la misma longitud, para no interpretarlo
@@ -263,36 +373,112 @@ abstract final class ResaltadoMarkdown {
     var resto = linea;
     void tapar(int desde, int hasta) =>
         resto = resto.replaceRange(desde, hasta, '\u0001' * (hasta - desde));
+    // Oculta [antes] signos al principio de [m] y [despues] al final.
+    void bordes(Match m, int antes, int despues) {
+      vivo?.ocultar(m.start, m.start + antes);
+      vivo?.ocultar(m.end - despues, m.end);
+    }
 
     final lista = _lista.firstMatch(linea);
     if (lista != null) {
       final desde = lista.end - lista[1]!.length;
       anadir(desde, lista.end, ParteMarkdown.marca);
       tapar(desde, lista.end);
+      if (vivo != null && '-+*'.contains(linea[desde])) {
+        final corchete = linea.indexOf('[', desde);
+        if (corchete >= 0 && corchete < lista.end) {
+          vivo.ocultar(desde, corchete + 1);
+          vivo.pieza(corchete + 1, PiezaViva.casilla);
+          vivo.ocultar(corchete + 2, corchete + 3);
+        } else {
+          vivo.pieza(desde, PiezaViva.vineta);
+        }
+      }
     }
-    void buscar(RegExp patron, ParteMarkdown? parte, {bool tapa = true}) {
+    void buscar(
+      RegExp patron,
+      ParteMarkdown? parte, {
+      bool tapa = true,
+      void Function(Match)? viva,
+    }) {
       for (final m in patron.allMatches(resto).toList()) {
         if (parte != null) anadir(m.start, m.end, parte);
         if (tapa) tapar(m.start, m.end);
+        if (vivo != null) viva?.call(m);
       }
     }
 
-    buscar(_codigo, ParteMarkdown.codigo);
-    buscar(_escape, null);
-    buscar(_interno, ParteMarkdown.enlace);
-    buscar(_enlace, ParteMarkdown.enlace);
+    buscar(
+      _codigo,
+      ParteMarkdown.codigo,
+      viva: (m) => bordes(m, m[1]!.length, m[1]!.length),
+    );
+    buscar(_escape, null, viva: (m) => bordes(m, 1, 0));
+    buscar(
+      _interno,
+      ParteMarkdown.enlace,
+      viva: (m) {
+        // `[[Nota|alias]]` deja ver el alias; `![[Nota]]`, solo la nota.
+        final barra = m[0]!.indexOf('|');
+        bordes(m, barra >= 0 ? barra + 1 : 2, 2);
+        if (m.start > 0 && linea[m.start - 1] == '!') {
+          vivo!.ocultar(m.start - 1, m.start);
+        }
+      },
+    );
+    buscar(
+      _enlace,
+      ParteMarkdown.enlace,
+      viva: (m) {
+        final enlace = m[0]!;
+        final cierre = enlace.indexOf('](');
+        if (enlace.startsWith('!')) {
+          final destino = enlace.substring(cierre + 2, enlace.length - 1);
+          vivo!.pieza(
+            m.start,
+            PiezaViva.imagen,
+            destino: destino.split(RegExp(r'\s')).first,
+            alternativa: enlace.substring(2, cierre),
+          );
+          vivo.ocultar(m.start + 1, m.end);
+        } else {
+          bordes(m, 1, enlace.length - cierre);
+        }
+      },
+    );
     buscar(_url, ParteMarkdown.enlace);
     buscar(_etiqueta, ParteMarkdown.etiqueta, tapa: false);
-    buscar(_resaltado, ParteMarkdown.resaltado, tapa: false);
-    buscar(_subrayado, ParteMarkdown.subrayado, tapa: false);
-    buscar(_tachado, ParteMarkdown.tachado, tapa: false);
+    buscar(
+      _resaltado,
+      ParteMarkdown.resaltado,
+      tapa: false,
+      viva: (m) => bordes(m, 2, 2),
+    );
+    buscar(
+      _subrayado,
+      ParteMarkdown.subrayado,
+      tapa: false,
+      viva: (m) => bordes(m, 3, 4),
+    );
+    buscar(
+      _tachado,
+      ParteMarkdown.tachado,
+      tapa: false,
+      viva: (m) => bordes(m, 2, 2),
+    );
     for (final m in _negrita.allMatches(resto).toList()) {
       anadir(m.start, m.end, ParteMarkdown.negrita);
+      bordes(m, 2, 2);
       // Solo los signos: dentro puede haber una cursiva.
       tapar(m.start, m.start + 2);
       tapar(m.end - 2, m.end);
     }
-    buscar(_cursiva, ParteMarkdown.cursiva, tapa: false);
+    buscar(
+      _cursiva,
+      ParteMarkdown.cursiva,
+      tapa: false,
+      viva: (m) => bordes(m, 1, 1),
+    );
   }
 
   /// Reparte el texto en fragmentos contiguos; los estilos que se solapan se
