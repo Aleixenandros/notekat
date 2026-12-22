@@ -122,13 +122,13 @@ class _EstadoZonaSoltarAdjuntos extends State<ZonaSoltarAdjuntos> {
   }
 }
 
-/// Ctrl+V (o Cmd+V) en el editor: si el portapapeles no tiene texto pero sí
-/// una imagen, [pegarImagen] la adjunta. Si no, se pega como siempre.
-class AccionPegarConImagen extends Action<PasteTextIntent> {
-  AccionPegarConImagen(this.pegarImagen);
+/// Ctrl+V (o Cmd+V) en el editor: [pegar] conserva el formato de lo copiado y
+/// adjunta las imágenes. Si no hay nada de eso, se pega como siempre.
+class AccionPegar extends Action<PasteTextIntent> {
+  AccionPegar(this.pegar);
 
-  /// Devuelve si ha encontrado una imagen que pegar.
-  final Future<bool> Function() pegarImagen;
+  /// Devuelve si ha pegado algo.
+  final Future<bool> Function() pegar;
 
   @override
   bool get isActionEnabled => callingAction?.isActionEnabled ?? true;
@@ -142,7 +142,7 @@ class AccionPegarConImagen extends Action<PasteTextIntent> {
     // Solo durante la llamada se sabe cuál es el pegado de siempre.
     final deSiempre = callingAction;
     unawaited(() async {
-      if (!await pegarImagen()) deSiempre?.invoke(intent);
+      if (!await pegar()) deSiempre?.invoke(intent);
     }());
     return null;
   }

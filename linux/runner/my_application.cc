@@ -7,6 +7,7 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* canal_portapapeles;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -14,6 +15,34 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+// Entrega a Dart, sin interpretar, el HTML copiado en otra aplicación. Si no
+// lo ofrece, la respuesta es nula.
+static void html_recibido_cb(GtkClipboard* portapapeles,
+                             GtkSelectionData* datos,
+                             gpointer user_data) {
+  g_autoptr(FlMethodCall) llamada = FL_METHOD_CALL(user_data);
+  gint longitud = 0;
+  const guchar* bytes =
+      gtk_selection_data_get_data_with_length(datos, &longitud);
+  g_autoptr(FlValue) html = bytes != nullptr && longitud > 0
+                                ? fl_value_new_uint8_list(bytes, longitud)
+                                : fl_value_new_null();
+  fl_method_call_respond_success(llamada, html, nullptr);
+}
+
+static void llamada_portapapeles_cb(FlMethodChannel* canal,
+                                    FlMethodCall* llamada,
+                                    gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(llamada), "html") != 0) {
+    fl_method_call_respond_not_implemented(llamada, nullptr);
+    return;
+  }
+  gtk_clipboard_request_contents(
+      gtk_clipboard_get(GDK_SELECTION_CLIPBOARD),
+      gdk_atom_intern_static_string("text/html"), html_recibido_cb,
+      g_object_ref(llamada));
 }
 
 // Implements GApplication::activate.
@@ -73,6 +102,14 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_clear_object(&self->canal_portapapeles);
+  self->canal_portapapeles = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "notekat/portapapeles", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->canal_portapapeles, llamada_portapapeles_cb, nullptr, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -119,6 +156,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->canal_portapapeles);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

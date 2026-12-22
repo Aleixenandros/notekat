@@ -8,6 +8,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -16,8 +17,10 @@ import 'package:flutter/services.dart';
 import '../edicion/adjuntos_entrantes.dart';
 import '../edicion/autocompletado.dart';
 import '../edicion/controlador_texto_nota.dart';
+import '../edicion/edicion_tablas.dart';
 import '../edicion/operaciones_markdown.dart';
 import '../edicion/historial_edicion.dart';
+import '../edicion/portapapeles_html.dart';
 import '../edicion/resaltado_markdown.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -27,6 +30,7 @@ import '../../dominio/adjunto.dart';
 import '../../dominio/casillas.dart';
 import '../../dominio/destino_enlace.dart';
 import '../../dominio/formatos_markdown.dart';
+import '../../dominio/html_a_markdown.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import 'apertura_rapida.dart';
@@ -144,7 +148,10 @@ class EstadoEditorNota extends State<EditorNota> {
   /// Principio del disparo cerrado a mano: no vuelve a abrirse solo.
   int? _disparoDescartado;
 
-  /// En el navegador, las imágenes pegadas llegan por su propio evento.
+  /// La tabla en la que está el cursor: de ella dependen su botón y su menú.
+  final _tabla = ValueNotifier<TablaEnTexto?>(null);
+
+  /// En el navegador, lo pegado llega por su propio evento.
   late final void Function() _dejarDeEscucharPegado;
 
   @override
@@ -157,9 +164,10 @@ class EstadoEditorNota extends State<EditorNota> {
       if (mounted) _volverAlSitio();
     });
     _foco.addListener(_actualizarSugerencias);
-    _dejarDeEscucharPegado = escucharImagenesPegadas(
+    _dejarDeEscucharPegado = escucharPegado(
       activo: () => _foco.hasFocus && !widget.nota.eliminada,
-      alPegar: (imagenes) => _adjuntarImagenes(imagenes),
+      alPegarImagenes: (imagenes) => _adjuntarImagenes(imagenes),
+      alPegarHtml: _pegarHtml,
     );
     _desplazamientoEditor.addListener(_situarSugerencias);
     _desplazamientoEditor.addListener(
@@ -365,6 +373,7 @@ class EstadoEditorNota extends State<EditorNota> {
   void _alEditarTexto() {
     if (!_restaurandoHistorial) _historial.registrar(_texto.value);
     _actualizarSugerencias();
+    _tabla.value = _tablaActual;
     if (_texto.text == _ultimoContenido) return;
     _ultimoContenido = _texto.text;
     if (!widget.nota.eliminada) {
@@ -372,6 +381,9 @@ class EstadoEditorNota extends State<EditorNota> {
     }
     if (_buscarVisible && mounted) setState(() => _coincidencia = 0);
   }
+
+  TablaEnTexto? get _tablaActual =>
+      widget.nota.eliminada ? null : TablaEnTexto.en(_texto.value);
 
   /// La nota tal como está ahora en la bóveda. Escribir no reconstruye el
   /// editor entero (AUD-25): lo que muestra el texto la lee de aquí.
@@ -404,6 +416,7 @@ class EstadoEditorNota extends State<EditorNota> {
       _coincidencia = 0;
       _disparoDescartado = null;
       _actualizarSugerencias();
+      _tabla.value = _tablaActual;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         anterior.dispose();
         if (mounted) _volverAlSitio();
@@ -446,6 +459,7 @@ class EstadoEditorNota extends State<EditorNota> {
     for (final historial in _historiales.values) {
       historial.dispose();
     }
+    _tabla.dispose();
     _consulta.dispose();
     _reemplazo.dispose();
     _focoBusqueda.dispose();
@@ -576,6 +590,81 @@ class EstadoEditorNota extends State<EditorNota> {
     return true;
   }
 
+  Future<String> _textoPortapapeles() async {
+    try {
+      final datos = await Clipboard.getData(Clipboard.kTextPlain);
+      return datos?.text ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Pega lo copiado con su formato, o la imagen si no hay texto. Devuelve si
+  /// lo ha hecho; si no, queda pegar [plano], el texto tal cual.
+  Future<bool> _pegar([String? plano]) async {
+    if (widget.nota.eliminada) return false;
+    final id = widget.nota.id;
+    final texto = plano ?? await _textoPortapapeles();
+    if (texto.isEmpty) return _pegarImagen();
+    if (!mounted || widget.nota.id != id || !_admiteFormato(texto)) {
+      return false;
+    }
+    final html = await htmlPortapapeles();
+    if (html == null || !mounted || widget.nota.id != id) return false;
+    return _pegarHtml(html, texto);
+  }
+
+  /// Una dirección suelta sigue su propio camino, que la enlaza a lo elegido,
+  /// y en el código las marcas se verían como texto.
+  bool _admiteFormato(String plano) {
+    final seleccion = _texto.selection;
+    if (widget.nota.eliminada ||
+        !seleccion.isValid ||
+        EnlazadorPegado.esDireccion(plano)) {
+      return false;
+    }
+    final antes = _texto.text.substring(0, seleccion.start);
+    return !OperacionesMarkdown.dentroDeCodigo(antes) &&
+        '`'.allMatches(antes.split('\n').last).length.isEven;
+  }
+
+  bool _pegarHtml(String html, String plano) {
+    if (!_admiteFormato(plano)) return false;
+    final pegado = HtmlAMarkdown.convertir(html);
+    if (pegado == null) return false;
+    final valor = OperacionesMarkdown.pegar(
+      _texto.value,
+      pegado.texto,
+      enLinea: pegado.enLinea,
+    );
+    if (valor == null) return false;
+    _aplicar(valor);
+    return true;
+  }
+
+  /// Pega desde el menú o con Ctrl+Mayús+V, que no pasan por el atajo de
+  /// siempre.
+  Future<void> _pegarDelMenu({bool conFormato = true}) async {
+    final id = widget.nota.id;
+    final plano = await _textoPortapapeles();
+    if (!mounted || widget.nota.id != id) return;
+    if (conFormato && await _pegar(plano)) return;
+    if (!mounted || widget.nota.id != id || widget.nota.eliminada) return;
+    final valor = _texto.value;
+    if (plano.isEmpty || !valor.selection.isValid) return;
+    _campo?.userUpdateTextEditingValue(
+      valor
+          .replaced(valor.selection, plano)
+          .copyWith(
+            selection: TextSelection.collapsed(
+              offset: valor.selection.start + plano.length,
+            ),
+          ),
+      SelectionChangedCause.toolbar,
+    );
+    _mostrarCursor();
+  }
+
   void format(String apertura, String cierre, String relleno) {
     _aplicar(
       OperacionesMarkdown.rodear(_texto.value, apertura, cierre, t(relleno)),
@@ -599,7 +688,28 @@ class EstadoEditorNota extends State<EditorNota> {
       ? _aplicar(OperacionesMarkdown.textoNormal(_texto.value))
       : _formatearLineas(FormatoLinea.encabezado, 'Encabezado', nivel: nivel);
 
+  /// Un cambio en la tabla del cursor. Devuelve si estaba en una.
+  bool _enTabla(AccionTabla accion) {
+    if (_tablaActual == null) return false;
+    final valor = EdicionTablas.aplicar(
+      _texto.value,
+      accion,
+      // En inglés «1.500» es uno y medio; en los demás idiomas, mil quinientos.
+      comaDecimal: GestorIdiomas.instancia.actual != 'en',
+    );
+    if (valor != null) _aplicar(valor);
+    return true;
+  }
+
+  /// En una tabla se mueve la fila: la línea suelta podría acabar encima de
+  /// la cabecera o de los guiones y deshacerla.
+  bool get _filaSuelta => _tablaActual?.variasFilas == false;
+
   void _moverLineas(bool arriba) {
+    if (_filaSuelta) {
+      _enTabla(arriba ? AccionTabla.subirFila : AccionTabla.bajarFila);
+      return;
+    }
     final valor = OperacionesMarkdown.moverLineas(_texto.value, arriba: arriba);
     if (valor != null) _aplicar(valor);
   }
@@ -789,15 +899,24 @@ class EstadoEditorNota extends State<EditorNota> {
           format('~~', '~~', 'texto'),
       con(LogicalKeyboardKey.keyH, mayus: true): () =>
           format('==', '==', 'texto'),
-      con(LogicalKeyboardKey.keyD, mayus: true): () =>
-          _aplicar(OperacionesMarkdown.duplicarLineas(_texto.value)),
+      con(LogicalKeyboardKey.keyD, mayus: true): () => _filaSuelta
+          ? _enTabla(AccionTabla.duplicarFila)
+          : _aplicar(OperacionesMarkdown.duplicarLineas(_texto.value)),
+      // En el navegador ya lo hace él, y sin pedir permiso.
+      if (!kIsWeb)
+        con(LogicalKeyboardKey.keyV, mayus: true): () =>
+            _pegarDelMenu(conFormato: false),
       const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
           _moverLineas(true),
       const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
           _moverLineas(false),
-      const SingleActivator(LogicalKeyboardKey.tab): () =>
-          _aplicar(OperacionesMarkdown.tabular(_texto.value)),
+      const SingleActivator(LogicalKeyboardKey.tab): () => _aplicar(
+        EdicionTablas.pasarCelda(_texto.value) ??
+            OperacionesMarkdown.tabular(_texto.value),
+      ),
       const SingleActivator(LogicalKeyboardKey.tab, shift: true): () {
+        final celda = EdicionTablas.pasarCelda(_texto.value, atras: true);
+        if (celda != null) return _aplicar(celda);
         final valor = OperacionesMarkdown.quitarSangria(_texto.value);
         // Sin sangría que quitar, el teclado puede salir del editor.
         if (valor.text == _texto.text) {
@@ -830,6 +949,43 @@ class EstadoEditorNota extends State<EditorNota> {
           label: t('Pegar imagen'),
           onPressed: () => elegir(() => _pegarImagen(avisar: true)),
         ),
+      ];
+    } else {
+      final sinFormato = ContextMenuButtonItem(
+        label: t('Pegar sin formato'),
+        onPressed: () => elegir(() => _pegarDelMenu(conFormato: false)),
+      );
+      final tactil = switch (Theme.of(context).platform) {
+        TargetPlatform.android || TargetPlatform.iOS => true,
+        _ => false,
+      };
+      basicas = [
+        for (final boton in basicas)
+          if (boton.type == ContextMenuButtonType.paste) ...[
+            boton.copyWith(onPressed: () => elegir(_pegarDelMenu)),
+            if (!tactil) sinFormato,
+          ] else
+            boton,
+        // En la barra táctil, lo primero es lo que se ve sin pasar página.
+        if (tactil) sinFormato,
+      ];
+    }
+
+    // Lo más usado de las tablas; el resto está en el botón de la barra.
+    if (_tablaActual case final tabla?) {
+      basicas = [
+        ...basicas,
+        for (final (etiqueta, accion) in const [
+          ('Insertar fila debajo', AccionTabla.filaDebajo),
+          ('Insertar columna a la derecha', AccionTabla.columnaDerecha),
+          ('Eliminar fila', AccionTabla.eliminarFila),
+          ('Eliminar columna', AccionTabla.eliminarColumna),
+        ])
+          if (tabla.puede(accion))
+            ContextMenuButtonItem(
+              label: t(etiqueta),
+              onPressed: () => elegir(() => _enTabla(accion)),
+            ),
       ];
     }
 
@@ -1968,7 +2124,7 @@ class EstadoEditorNota extends State<EditorNota> {
       child: hijo,
     );
     if (compacto) {
-      return conTema(
+      Widget barra(bool enTabla) => conTema(
         _ladoCompacto,
         _barraCompacta(
           context,
@@ -1988,6 +2144,8 @@ class EstadoEditorNota extends State<EditorNota> {
               for (final accion in [..._inserciones.take(2), emoticono])
                 (accion.$2, boton(accion), [_entradaMas(accion)]),
               ('Insertar', _menuInsertar(), _entradasInsertar()),
+              // Con el cursor en una tabla, el primero en tener sitio.
+              if (enTabla) ('Tabla', _botonTabla(), const []),
             ],
             [
               (
@@ -2027,21 +2185,32 @@ class EstadoEditorNota extends State<EditorNota> {
           ],
         ),
       );
+      return ValueListenableBuilder(
+        valueListenable: _tabla,
+        builder: (context, tabla, _) => barra(tabla != null),
+      );
     }
+    // Más estrecho que en la compacta: al dividir una ventana de 1440 puntos,
+    // la barra cabe justo en una fila.
+    const separadorAncho = SizedBox(
+      height: 18,
+      child: VerticalDivider(width: 9),
+    );
     final botones = <Widget>[
       historial,
-      separador,
+      separadorAncho,
       _menuEncabezados(context),
       for (final accion in _formatosTexto) botonTexto(accion),
       boton(quitarFormato),
-      separador,
+      separadorAncho,
       for (final accion in _formatosLinea) boton(accion),
-      separador,
+      separadorAncho,
       boton(_inserciones.first),
       boton(_inserciones[1], atajo: 'Ctrl/Cmd+K'),
       boton(emoticono),
+      _botonTabla(),
       _menuInsertar(),
-      separador,
+      separadorAncho,
       numeros,
       if (!dividida) vistaViva,
     ];
@@ -2067,6 +2236,7 @@ class EstadoEditorNota extends State<EditorNota> {
   /// Lo que se ve primero cuando no cabe todo; lo que no está aquí va al
   /// final.
   static const _prioridadCompacta = [
+    'Tabla',
     'Lista',
     'Enlace web',
     'Negrita',
@@ -2298,6 +2468,109 @@ class EstadoEditorNota extends State<EditorNota> {
         selection: TextSelection.collapsed(offset: inicio + relleno.length),
       ),
     );
+  }
+
+  /// Fuera de una tabla inserta una; dentro, abre lo que se puede hacer con
+  /// ella desde la celda del cursor.
+  Widget _botonTabla() => ValueListenableBuilder(
+    valueListenable: _tabla,
+    builder: (context, tabla, _) => MenuAnchor(
+      consumeOutsideTap: true,
+      menuChildren: tabla == null ? const [] : _entradasTabla(tabla),
+      builder: (context, menu, _) => IconButton(
+        key: const Key('menu-tabla'),
+        tooltip: t(tabla == null ? 'Insertar tabla' : 'Tabla'),
+        icon: Icon(
+          Icons.table_chart_outlined,
+          size: 18,
+          color: tabla == null ? null : Theme.of(context).colorScheme.primary,
+        ),
+        onPressed: tabla == null
+            ? _insertarTabla
+            : () => menu.isOpen ? menu.close() : menu.open(),
+      ),
+    ),
+  );
+
+  List<Widget> _entradasTabla(TablaEnTexto tabla) {
+    Widget entrada(
+      IconData? icono,
+      String etiqueta,
+      AccionTabla accion, {
+      bool elegida = false,
+    }) => MenuItemButton(
+      key: ValueKey('tabla-${accion.name}'),
+      leadingIcon: SizedBox(
+        width: 18,
+        child: icono == null ? null : Icon(icono, size: 18),
+      ),
+      trailingIcon: elegida ? const Icon(Icons.check, size: 16) : null,
+      onPressed: tabla.puede(accion) ? () => _enTabla(accion) : null,
+      child: Text(t(etiqueta)),
+    );
+    final alineacion = tabla.alineacion;
+    return [
+      entrada(null, 'Insertar fila encima', AccionTabla.filaEncima),
+      entrada(Icons.add, 'Insertar fila debajo', AccionTabla.filaDebajo),
+      entrada(null, 'Duplicar fila', AccionTabla.duplicarFila),
+      entrada(Icons.arrow_upward, 'Subir fila', AccionTabla.subirFila),
+      entrada(Icons.arrow_downward, 'Bajar fila', AccionTabla.bajarFila),
+      entrada(null, 'Eliminar fila', AccionTabla.eliminarFila),
+      const Divider(height: 8),
+      entrada(
+        null,
+        'Insertar columna a la izquierda',
+        AccionTabla.columnaIzquierda,
+      ),
+      entrada(
+        Icons.add,
+        'Insertar columna a la derecha',
+        AccionTabla.columnaDerecha,
+      ),
+      entrada(
+        Icons.arrow_back,
+        'Mover columna a la izquierda',
+        AccionTabla.moverIzquierda,
+      ),
+      entrada(
+        Icons.arrow_forward,
+        'Mover columna a la derecha',
+        AccionTabla.moverDerecha,
+      ),
+      entrada(null, 'Eliminar columna', AccionTabla.eliminarColumna),
+      const Divider(height: 8),
+      entrada(
+        Icons.format_align_left,
+        'Alinear a la izquierda',
+        AccionTabla.alinearIzquierda,
+        elegida: alineacion == AlineacionColumna.izquierda,
+      ),
+      entrada(
+        Icons.format_align_center,
+        'Centrar',
+        AccionTabla.alinearCentro,
+        elegida: alineacion == AlineacionColumna.centro,
+      ),
+      entrada(
+        Icons.format_align_right,
+        'Alinear a la derecha',
+        AccionTabla.alinearDerecha,
+        elegida: alineacion == AlineacionColumna.derecha,
+      ),
+      const Divider(height: 8),
+      entrada(
+        Icons.sort_by_alpha,
+        'Ordenar de menor a mayor',
+        AccionTabla.ordenarAscendente,
+      ),
+      entrada(null, 'Ordenar de mayor a menor', AccionTabla.ordenarDescendente),
+      const Divider(height: 8),
+      entrada(
+        Icons.delete_outline,
+        'Eliminar tabla',
+        AccionTabla.eliminarTabla,
+      ),
+    ];
   }
 
   Widget _menuInsertar() => MenuAnchor(
@@ -2645,7 +2918,7 @@ class EstadoEditorNota extends State<EditorNota> {
                 },
                 child: Actions(
                   actions: {
-                    PasteTextIntent: AccionPegarConImagen(_pegarImagen),
+                    PasteTextIntent: AccionPegar(_pegar),
                     UndoTextIntent: CallbackAction<UndoTextIntent>(
                       onInvoke: (_) {
                         _restaurarEdicion();

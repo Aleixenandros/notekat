@@ -56,7 +56,7 @@ class AjustesExportacion {
   /// Carpeta, etiquetas y fecha bajo el título.
   final bool datos;
 
-  /// Pie con el número de página, en PDF.
+  /// Pie con el número de página, en PDF y Word.
   final bool paginas;
 
   static const marcaPredeterminada = 'Notekat';

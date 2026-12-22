@@ -247,7 +247,7 @@ class MaquetaPdf {
       const {'image/png', 'image/jpeg'}.contains(adjunto.tipoMime);
 
   /// Identificador del adjunto que muestra [nodo] si es una imagen adjunta.
-  static String? _idImagen(md.Node nodo) {
+  static String? idImagen(md.Node nodo) {
     if (nodo is! md.Element || nodo.tag != 'img') return null;
     final origen = nodo.attributes['src'] ?? '';
     return origen.startsWith('adjunto:') ? origen.substring(8) : null;
@@ -272,7 +272,7 @@ class MaquetaPdf {
   /// Separa un elemento de lista en su primera línea y los bloques que
   /// cuelgan de él, como una lista anidada. Con [incrustadas], una
   /// `![[Nota]]` es uno de esos bloques y no un enlace más de la línea.
-  static (List<md.Node>, List<md.Node>) _partirElemento(
+  static (List<md.Node>, List<md.Node>) partirElemento(
     md.Element elemento, {
     bool incrustadas = false,
   }) {
@@ -299,7 +299,7 @@ class MaquetaPdf {
     final ids = <String>{};
     void enLinea(Iterable<md.Node> linea) {
       for (final nodo in linea) {
-        if (_idImagen(nodo) case final id?) ids.add(id);
+        if (idImagen(nodo) case final id?) ids.add(id);
       }
     }
 
@@ -311,7 +311,7 @@ class MaquetaPdf {
             for (final elemento
                 in (nodo.children ?? const <md.Node>[])
                     .whereType<md.Element>()) {
-              final (linea, resto) = _partirElemento(elemento);
+              final (linea, resto) = partirElemento(elemento);
               enLinea(linea);
               recorrer(resto);
             }
@@ -553,7 +553,7 @@ class MaquetaPdf {
     }
 
     for (final nodo in nodos) {
-      final id = _idImagen(nodo);
+      final id = idImagen(nodo);
       final imagen = id == null ? null : _imagenAdjunta(id);
       if (imagen == null) {
         pendientes.add(nodo);
@@ -605,7 +605,7 @@ class MaquetaPdf {
     final resultado = <pdf.Widget>[];
     for (final elemento
         in (lista.children ?? const <md.Node>[]).whereType<md.Element>()) {
-      final (linea, resto) = _partirElemento(
+      final (linea, resto) = partirElemento(
         elemento,
         incrustadas: _actual != null,
       );
@@ -763,7 +763,7 @@ class MaquetaPdf {
         );
         yield pdf.TextSpan(text: ' ', style: _estilo(formato));
       case 'img':
-        final adjunto = adjuntos[_idImagen(nodo)];
+        final adjunto = adjuntos[idImagen(nodo)];
         final alternativo = nodo.attributes['alt'] ?? '';
         yield* _texto(
           adjunto != null

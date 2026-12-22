@@ -61,7 +61,7 @@ Nutze # für Überschriften und [[ zum Verknüpfen von Ideen.</texto>
   <texto clave="Escribe un nombre.">Gib einen Namen ein.</texto>
   <texto clave="Espacio para tu próxima idea.">Platz für deine nächste Idee.</texto>
   <texto clave="Esta nota está en la papelera.">Diese Notiz liegt im Papierkorb.</texto>
-  <texto clave="Exporta tus notas a Markdown, HTML, PDF y ODS.">Exportiere deine Notizen als Markdown, HTML, PDF und ODS.</texto>
+  <texto clave="Exporta tus notas a Markdown, HTML, PDF, Word y ODS.">Exportiere deine Notizen als Markdown, HTML, PDF, Word und ODS.</texto>
   <texto clave="Exportación completada.">Export abgeschlossen.</texto>
   <texto clave="Exportación de notas">Notizexport</texto>
   <texto clave="Exportando…">Export wird erstellt…</texto>
@@ -236,6 +236,8 @@ Strg / Cmd + Umschalt + H: hervorgehoben
 Strg / Cmd + Umschalt + D: Zeile duplizieren
 Alt + ↑ / Alt + ↓: Zeile verschieben
 Tab / Umschalt + Tab: Einzug vergrößern / verkleinern
+In einer Tabelle, Tab / Umschalt + Tab: nächste / vorherige Zelle. Enter: Zelle darunter oder, am Ende, neue Zeile; in einer leeren Zeile verlässt es die Tabelle.
+Strg / Cmd + V: mit Formatierung einfügen. Strg / Cmd + Umschalt + V: ohne Formatierung einfügen.
 Listen und Zitate gelten für alle ausgewählten Zeilen.
 Beim Tippen von [[ oder # werden Notizen und Schlagwörter vorgeschlagen. Wähle mit den Pfeiltasten und füge mit Enter oder Tab ein.
 Füge eine Webadresse über markiertem Text ein, um daraus einen Link zu machen.
@@ -419,10 +421,10 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Media">Mittel</texto>
   <texto clave="Intensa">Kräftig</texto>
   <texto clave="Contenido">Inhalt</texto>
-  <texto clave="Al principio del documento, en PDF y HTML.">Am Anfang des Dokuments, in PDF und HTML.</texto>
+  <texto clave="Al principio del documento, en PDF, HTML y Word.">Am Anfang des Dokuments, in PDF, HTML und Word.</texto>
   <texto clave="Carpeta, etiquetas y fecha">Ordner, Tags und Datum</texto>
-  <texto clave="Una línea con los datos de la nota, en PDF y HTML.">Eine Zeile mit den Angaben der Notiz, in PDF und HTML.</texto>
-  <texto clave="Página del PDF">PDF-Seite</texto>
+  <texto clave="Una línea con los datos de la nota, en PDF, HTML y Word.">Eine Zeile mit den Angaben der Notiz, in PDF, HTML und Word.</texto>
+  <texto clave="Página del PDF y de Word">PDF- und Word-Seite</texto>
   <texto clave="Carta">Letter</texto>
   <texto clave="A4">A4</texto>
   <texto clave="A5">A5</texto>
@@ -751,7 +753,7 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="T{numero}">Q{numero}</texto>
   <texto clave="Un hito marca una fecha clave: una entrega, una revisión…">Ein Meilenstein markiert ein wichtiges Datum: eine Lieferung, eine Prüfung …</texto>
   <texto clave="Un plugin importado no puede cambiar los ajustes de Notekat.">Ein importiertes Plugin darf die Einstellungen von Notekat nicht ändern.</texto>
-  <texto clave="Un texto o una imagen detrás del contenido, en PDF y HTML.">Ein Text oder Bild hinter dem Inhalt, in PDF und HTML.</texto>
+  <texto clave="Un texto o una imagen detrás del contenido, en PDF, HTML y Word.">Ein Text oder Bild hinter dem Inhalt, in PDF, HTML und Word.</texto>
   <texto clave="Una de las notas elegidas está vacía.">Eine der gewählten Notizen ist leer.</texto>
   <texto clave="Urgente">Dringend</texto>
   <texto clave="Vencen en siete días">In sieben Tagen fällig</texto>
@@ -1214,4 +1216,25 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Guía completa">Vollständige Anleitung</texto>
   <texto clave="Copiar ejemplo">Beispiel kopieren</texto>
   <texto clave="Ejemplo copiado.">Beispiel kopiert.</texto>
+  <texto clave="Pegar sin formato">Ohne Formatierung einfügen</texto>
+  <texto clave="Insertar tabla">Tabelle einfügen</texto>
+  <texto clave="Insertar fila encima">Zeile darüber einfügen</texto>
+  <texto clave="Insertar fila debajo">Zeile darunter einfügen</texto>
+  <texto clave="Duplicar fila">Zeile duplizieren</texto>
+  <texto clave="Subir fila">Zeile nach oben verschieben</texto>
+  <texto clave="Bajar fila">Zeile nach unten verschieben</texto>
+  <texto clave="Eliminar fila">Zeile löschen</texto>
+  <texto clave="Insertar columna a la izquierda">Spalte links einfügen</texto>
+  <texto clave="Insertar columna a la derecha">Spalte rechts einfügen</texto>
+  <texto clave="Mover columna a la izquierda">Spalte nach links verschieben</texto>
+  <texto clave="Mover columna a la derecha">Spalte nach rechts verschieben</texto>
+  <texto clave="Eliminar columna">Spalte löschen</texto>
+  <texto clave="Alinear a la izquierda">Linksbündig</texto>
+  <texto clave="Centrar">Zentrieren</texto>
+  <texto clave="Alinear a la derecha">Rechtsbündig</texto>
+  <texto clave="Ordenar de menor a mayor">Aufsteigend sortieren</texto>
+  <texto clave="Ordenar de mayor a menor">Absteigend sortieren</texto>
+  <texto clave="Eliminar tabla">Tabelle löschen</texto>
+  <texto clave="Datos de la nota">Angaben der Notiz</texto>
+  <texto clave="Celda de tabla">Tabellenzelle</texto>
 </idioma>

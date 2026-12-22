@@ -28,7 +28,7 @@ Sin cuentas, sin anuncios y sin seguimiento. Para Linux, Windows, macOS, Android
 | 🌳 **Todo en un árbol**<br>Carpetas plegables con sus notas debajo. | 🔗 **Ideas conectadas**<br>Enlaces `[[entre notas]]`, enlaces entrantes y mapa. |
 | ✍️ **Markdown a tu ritmo**<br>Editar, leer o ver ambas cosas a la vez. | 📎 **Adjuntos**<br>Imágenes, audio, vídeo y documentos dentro de la nota. |
 | ✅ **Tareas**<br>Con subtareas anidadas y filtros. | 🔄 **Sincronización sin intermediarios**<br>Tu Google Drive, tu WebDAV o tu NAS, también automática. |
-| 🎨 **Claro, oscuro y seis colores**<br>Zafiro, Esmeralda, Amatista, Bosque, Océano y Ámbar. | 📤 **Tus notas son tuyas**<br>Exporta a Markdown, HTML, PDF u ODS. |
+| 🎨 **Claro, oscuro y seis colores**<br>Zafiro, Esmeralda, Amatista, Bosque, Océano y Ámbar. | 📤 **Tus notas son tuyas**<br>Exporta a Markdown, HTML, PDF, Word u ODS. |
 
 <div align="center">
 
@@ -69,9 +69,11 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Nota diaria:** el botón del calendario o **Ctrl/Cmd+D** abren la nota de hoy, titulada con la fecha y lista para escribir. La carpeta y la plantilla se eligen en **Opciones → Escritura**.
 - **Código:** en la lectura, un doble clic o doble toque sobre un texto marcado como código lo copia; los bloques tienen además un botón de copiar.
 - **Historial:** hasta diez versiones anteriores de cada nota, con los cambios marcados por líneas y restauración reversible. [Cómo funciona](documentacion/editor.md#historial-de-versiones).
+- **Tablas:** Tab e Intro recorren las celdas y añaden filas; el botón **Tabla** inserta, mueve, alinea, ordena y elimina filas y columnas. [Cómo se usan](documentacion/editor.md#tablas).
+- **Pegar con formato:** lo copiado de una web o de un documento entra como Markdown; **Ctrl/Cmd+Mayús+V** pega solo el texto. [Qué se conserva](documentacion/editor.md#pegar-con-formato).
 - **Adjuntos:** imágenes con vista previa, reproductor de audio/vídeo y documentos que se abren o descargan desde el botón de clip. Copias locales, sincronización y exportación en ZIP con los originales; hasta 100 MB por archivo. [Uso y límites](documentacion/editor.md#adjuntos).
 - **Conexiones:** `[[Título]]`, `[[Título|alias]]`, enlaces a una sección (`[[Título#Sección]]`) y notas incrustadas (`![[Título]]`); enlaces entrantes con la frase de cada mención, menciones sin enlazar y mapa interactivo, completo o alrededor de una nota. Al renombrar una nota, en Notekat o cambiando su `title:` con otro editor, se actualizan sus enlaces internos. [Cómo funcionan](documentacion/editor.md#conexiones-y-mapa). **Copiar enlace interno**, en el menú de cada nota, deja su `[[Título]]` listo para pegarlo en otra.
-- **Compartir:** el botón de compartir de cada nota abre la hoja del sistema con su texto o con un archivo Markdown, HTML, PDF u ODS. En Linux copia el texto o lo lleva a un mensaje de correo. [Qué ofrece en cada plataforma](documentacion/editor.md#compartir-una-nota).
+- **Compartir:** el botón de compartir de cada nota abre la hoja del sistema con su texto o con un archivo Markdown, HTML, PDF, Word u ODS. En Linux copia el texto o lo lleva a un mensaje de correo. [Qué ofrece en cada plataforma](documentacion/editor.md#compartir-una-nota).
 - **Tareas:** tareas y subtareas anidadas, edición, eliminación con confirmación y filtros. Completar una tarea completa sus subtareas; los padres reflejan el estado de sus hijas.
 - **Idiomas:** español, inglés, francés, alemán y portugués. Selector en **Opciones → Idiomas** y editor XML con validación, importación y exportación. El contenido de las notas conserva su idioma original.
 - **Apariencia:** claro (predeterminado), oscuro o sistema, y un botón en la barra lateral (en el teléfono, en **Módulos**) para pasar de una a otra; temas Zafiro (predeterminado), Esmeralda, Amatista, Bosque, Océano y Ámbar. El texto de las notas tiene su propio tamaño, del 80 % al 160 %, su ancho de línea y, al escribir, letra de ancho fijo o proporcional. [Cómo se ajusta](documentacion/editor.md#tamaño-y-ancho-del-texto).
@@ -85,7 +87,7 @@ Para Android, conecta un dispositivo o inicia un emulador y ejecuta `flutter run
 - **Selección múltiple:** Ctrl/Cmd + clic, Mayús + clic para rangos o casillas. Permite mover, marcar favoritas, enviar a la papelera, restaurar y exportar las notas seleccionadas. «Seleccionar todas» respeta la búsqueda y la carpeta visibles. Con el foco en el listado, Ctrl/Cmd+A selecciona todas y Escape limpia la selección; Mayús+F10 abre el menú contextual.
 - **Tareas avanzadas:** plugin opcional con proyectos, hitos, dependencias, tablero, Gantt y hoja de ruta. También enseña el tablero de [cualquier programa que cumpla el formato](documentacion/origen_de_tareas.md) y mueve sus tarjetas.
 - **Pestañas avanzadas:** plugin opcional con grupos de pestañas con nombre y color, pestañas fijadas, fila vertical y el módulo **Pestañas**.
-- **Plugins:** activación en **Opciones → Plugins**. Al habilitar Exportación de notas, el menú de cada nota o selección ofrece **Exportar a… → Markdown, HTML, PDF u ODS**, con marca de agua de texto o imagen y otros ajustes en **Opciones → Exportación**. Varias notas en Markdown se reúnen en un ZIP.
+- **Plugins:** activación en **Opciones → Plugins**. Al habilitar Exportación de notas, el menú de cada nota o selección ofrece **Exportar a… → Markdown, HTML, PDF, Word u ODS**, con marca de agua de texto o imagen y otros ajustes en **Opciones → Exportación**. Varias notas en Markdown se reúnen en un ZIP.
 - **Acerca de:** en **Opciones → Acerca de**, versión, repositorio, licencias y comprobación de actualizaciones en GitHub Releases.
 
 ## Editor y ejemplos
@@ -138,7 +140,7 @@ Las etiquetas `v*` repiten las verificaciones y publican automáticamente una Gi
 
 Desde 0.2.1, el CI exige los doce paquetes y prueba los instaladores: DEB en Ubuntu, RPM en Fedora, MSI/EXE en Windows y DMG/PKG en macOS. Las pruebas de desinstalación conservan los datos de las notas. El `.exe` es un asistente que incluye el mismo MSI; ambos instalan la aplicación completa y el runtime de Visual C++.
 
-Abre `notekat-0.9.7-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
+Abre `notekat-0.9.8-windows-x64_portable.exe` directamente desde una carpeta con permiso de escritura. Es un único ejecutable con la aplicación y sus DLL incluidas; no necesita instalación ni permisos de administrador. Las notas, adjuntos y preferencias se guardan en `datos/boveda`, junto al EXE descargado. Cierra Notekat y copia el EXE junto con `datos/` para trasladarla; para actualizar, sustituye únicamente el EXE. La bóveda portable es independiente de la versión instalada. Los binarios se extraen temporalmente al abrir y se eliminan al cerrar.
 
 ## Organización
 
@@ -165,8 +167,8 @@ Notekat no es compatible del todo con una bóveda de Obsidian. Las carpetas de M
 
 - **Edición con otra aplicación:** solo donde las notas son archivos (escritorio y móvil). Notekat decide el nombre y la carpeta de cada archivo; desde fuera se cambian el texto y el `title:` de la cabecera. Los archivos borrados fuera que se avisan en **Cambios por revisar** dejan de avisarse al cerrar la aplicación, aunque sus notas siguen en la papelera.
 - **Navegador:** la bóveda vive en IndexedDB, en una sola pestaña con permiso de escritura, y se pierde al borrar los datos del sitio.
-- **Notas incrustadas:** se ven en la lectura. Al exportar quedan como enlace, salvo que se pida incluir su contenido en HTML o PDF.
-- **Imágenes:** Markdown admite imágenes locales y por URL en lectura; el PDF incrusta las adjuntas, pero no descarga las que están en una URL.
+- **Notas incrustadas:** se ven en la lectura. Al exportar quedan como enlace, salvo que se pida incluir su contenido en HTML, PDF o Word.
+- **Imágenes:** Markdown admite imágenes locales y por URL en lectura; el PDF y el Word incrustan las adjuntas, pero no descargan las que están en una URL.
 - **Actualizaciones:** se consultan y descargan manualmente.
 
 ## Privacidad

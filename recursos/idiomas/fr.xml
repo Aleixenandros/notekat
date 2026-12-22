@@ -61,7 +61,7 @@ Utilisez # pour les titres et [[ pour relier les idées.</texto>
   <texto clave="Escribe un nombre.">Saisissez un nom.</texto>
   <texto clave="Espacio para tu próxima idea.">Une place pour votre prochaine idée.</texto>
   <texto clave="Esta nota está en la papelera.">Cette note est dans la corbeille.</texto>
-  <texto clave="Exporta tus notas a Markdown, HTML, PDF y ODS.">Exportez vos notes en Markdown, HTML, PDF et ODS.</texto>
+  <texto clave="Exporta tus notas a Markdown, HTML, PDF, Word y ODS.">Exportez vos notes en Markdown, HTML, PDF, Word et ODS.</texto>
   <texto clave="Exportación completada.">Exportation terminée.</texto>
   <texto clave="Exportación de notas">Exportation de notes</texto>
   <texto clave="Exportando…">Exportation…</texto>
@@ -236,6 +236,8 @@ Ctrl / Cmd + Maj + H : surligné
 Ctrl / Cmd + Maj + D : dupliquer la ligne
 Alt + ↑ / Alt + ↓ : déplacer la ligne
 Tab / Maj + Tab : augmenter / diminuer le retrait
+Dans un tableau, Tab / Maj + Tab : cellule suivante / précédente. Entrée : cellule du dessous ou, à la fin, nouvelle ligne ; dans une ligne vide, quitte le tableau.
+Ctrl / Cmd + V : coller avec la mise en forme. Ctrl / Cmd + Maj + V : coller sans mise en forme.
 Les listes et citations s’appliquent à toutes les lignes sélectionnées.
 Saisir [[ ou # propose des notes et des étiquettes. Choisissez avec les flèches et insérez avec Entrée ou Tab.
 Collez une adresse web sur un texte sélectionné pour en faire un lien.
@@ -419,10 +421,10 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Media">Moyenne</texto>
   <texto clave="Intensa">Forte</texto>
   <texto clave="Contenido">Contenu</texto>
-  <texto clave="Al principio del documento, en PDF y HTML.">Au début du document, en PDF et HTML.</texto>
+  <texto clave="Al principio del documento, en PDF, HTML y Word.">Au début du document, en PDF, HTML et Word.</texto>
   <texto clave="Carpeta, etiquetas y fecha">Dossier, étiquettes et date</texto>
-  <texto clave="Una línea con los datos de la nota, en PDF y HTML.">Une ligne avec les informations de la note, en PDF et HTML.</texto>
-  <texto clave="Página del PDF">Page du PDF</texto>
+  <texto clave="Una línea con los datos de la nota, en PDF, HTML y Word.">Une ligne avec les informations de la note, en PDF, HTML et Word.</texto>
+  <texto clave="Página del PDF y de Word">Page du PDF et de Word</texto>
   <texto clave="Carta">Lettre</texto>
   <texto clave="A4">A4</texto>
   <texto clave="A5">A5</texto>
@@ -751,7 +753,7 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="T{numero}">T{numero}</texto>
   <texto clave="Un hito marca una fecha clave: una entrega, una revisión…">Un jalon marque une date clé : une livraison, une révision…</texto>
   <texto clave="Un plugin importado no puede cambiar los ajustes de Notekat.">Un plugin importé ne peut pas modifier les réglages de Notekat.</texto>
-  <texto clave="Un texto o una imagen detrás del contenido, en PDF y HTML.">Un texte ou une image derrière le contenu, en PDF et HTML.</texto>
+  <texto clave="Un texto o una imagen detrás del contenido, en PDF, HTML y Word.">Un texte ou une image derrière le contenu, en PDF, HTML et Word.</texto>
   <texto clave="Una de las notas elegidas está vacía.">L’une des notes choisies est vide.</texto>
   <texto clave="Urgente">Urgente</texto>
   <texto clave="Vencen en siete días">Échéance sous sept jours</texto>
@@ -1214,4 +1216,25 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Guía completa">Guide complet</texto>
   <texto clave="Copiar ejemplo">Copier l’exemple</texto>
   <texto clave="Ejemplo copiado.">Exemple copié.</texto>
+  <texto clave="Pegar sin formato">Coller sans mise en forme</texto>
+  <texto clave="Insertar tabla">Insérer un tableau</texto>
+  <texto clave="Insertar fila encima">Insérer une ligne au-dessus</texto>
+  <texto clave="Insertar fila debajo">Insérer une ligne au-dessous</texto>
+  <texto clave="Duplicar fila">Dupliquer la ligne</texto>
+  <texto clave="Subir fila">Monter la ligne</texto>
+  <texto clave="Bajar fila">Descendre la ligne</texto>
+  <texto clave="Eliminar fila">Supprimer la ligne</texto>
+  <texto clave="Insertar columna a la izquierda">Insérer une colonne à gauche</texto>
+  <texto clave="Insertar columna a la derecha">Insérer une colonne à droite</texto>
+  <texto clave="Mover columna a la izquierda">Déplacer la colonne à gauche</texto>
+  <texto clave="Mover columna a la derecha">Déplacer la colonne à droite</texto>
+  <texto clave="Eliminar columna">Supprimer la colonne</texto>
+  <texto clave="Alinear a la izquierda">Aligner à gauche</texto>
+  <texto clave="Centrar">Centrer</texto>
+  <texto clave="Alinear a la derecha">Aligner à droite</texto>
+  <texto clave="Ordenar de menor a mayor">Trier par ordre croissant</texto>
+  <texto clave="Ordenar de mayor a menor">Trier par ordre décroissant</texto>
+  <texto clave="Eliminar tabla">Supprimer le tableau</texto>
+  <texto clave="Datos de la nota">Informations de la note</texto>
+  <texto clave="Celda de tabla">Cellule de tableau</texto>
 </idioma>

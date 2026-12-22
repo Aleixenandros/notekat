@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [0.9.8] — 2026-12-22
+
+### Editar
+- **Tablas.** Con el cursor en una tabla, **Tab** e **Intro** recorren las celdas y añaden filas. El botón **Tabla** de la barra inserta, duplica, mueve y elimina filas y columnas, las alinea y ordena la tabla por una columna, con los números por su valor. [Cómo se usan](documentacion/editor.md#tablas).
+- **Pegar con formato.** Lo copiado de una web, un documento o un correo se pega como Markdown, con sus títulos, listas, enlaces y tablas. **Pegar sin formato** (**Ctrl/Cmd+Mayús+V**) pega solo el texto. [Qué se conserva](documentacion/editor.md#pegar-con-formato).
+
+### Exportar
+- **Word.** **Exportar a…** ofrece también un documento `.docx`, con estilos, listas, tablas, casillas y notas al pie de Word, las imágenes dentro y la marca de agua. [Detalles](documentacion/plugins.md#formatos).
+
 ## [0.9.7] — 2026-12-22
 
 ### Tareas avanzadas

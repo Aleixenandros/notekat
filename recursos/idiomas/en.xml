@@ -61,7 +61,7 @@ Use # for headings and [[ to connect ideas.</texto>
   <texto clave="Escribe un nombre.">Enter a name.</texto>
   <texto clave="Espacio para tu próxima idea.">Room for your next idea.</texto>
   <texto clave="Esta nota está en la papelera.">This note is in the trash.</texto>
-  <texto clave="Exporta tus notas a Markdown, HTML, PDF y ODS.">Export your notes to Markdown, HTML, PDF and ODS.</texto>
+  <texto clave="Exporta tus notas a Markdown, HTML, PDF, Word y ODS.">Export your notes to Markdown, HTML, PDF, Word and ODS.</texto>
   <texto clave="Exportación completada.">Export complete.</texto>
   <texto clave="Exportación de notas">Note export</texto>
   <texto clave="Exportando…">Exporting…</texto>
@@ -236,6 +236,8 @@ Ctrl / Cmd + Shift + H: highlight
 Ctrl / Cmd + Shift + D: duplicate the line
 Alt + ↑ / Alt + ↓: move the line
 Tab / Shift + Tab: increase / decrease indent
+In a table, Tab / Shift + Tab: next / previous cell. Enter: cell below or, at the end, new row; in an empty row, leaves the table.
+Ctrl / Cmd + V: paste with formatting. Ctrl / Cmd + Shift + V: paste without formatting.
 Lists and quotes apply to all selected lines.
 Typing [[ or # suggests notes and tags. Pick with the arrow keys and insert with Enter or Tab.
 Paste a web address over selected text to turn it into a link.
@@ -419,10 +421,10 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Media">Medium</texto>
   <texto clave="Intensa">Strong</texto>
   <texto clave="Contenido">Content</texto>
-  <texto clave="Al principio del documento, en PDF y HTML.">At the start of the document, in PDF and HTML.</texto>
+  <texto clave="Al principio del documento, en PDF, HTML y Word.">At the start of the document, in PDF, HTML and Word.</texto>
   <texto clave="Carpeta, etiquetas y fecha">Folder, tags and date</texto>
-  <texto clave="Una línea con los datos de la nota, en PDF y HTML.">A line with the note’s details, in PDF and HTML.</texto>
-  <texto clave="Página del PDF">PDF page</texto>
+  <texto clave="Una línea con los datos de la nota, en PDF, HTML y Word.">A line with the note’s details, in PDF, HTML and Word.</texto>
+  <texto clave="Página del PDF y de Word">PDF and Word page</texto>
   <texto clave="Carta">Letter</texto>
   <texto clave="A4">A4</texto>
   <texto clave="A5">A5</texto>
@@ -751,7 +753,7 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="T{numero}">Q{numero}</texto>
   <texto clave="Un hito marca una fecha clave: una entrega, una revisión…">A milestone marks a key date: a delivery, a review…</texto>
   <texto clave="Un plugin importado no puede cambiar los ajustes de Notekat.">An imported plugin cannot change Notekat’s settings.</texto>
-  <texto clave="Un texto o una imagen detrás del contenido, en PDF y HTML.">A text or an image behind the content, in PDF and HTML.</texto>
+  <texto clave="Un texto o una imagen detrás del contenido, en PDF, HTML y Word.">A text or an image behind the content, in PDF, HTML and Word.</texto>
   <texto clave="Una de las notas elegidas está vacía.">One of the chosen notes is empty.</texto>
   <texto clave="Urgente">Urgent</texto>
   <texto clave="Vencen en siete días">Due in seven days</texto>
@@ -1214,4 +1216,25 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Guía completa">Full guide</texto>
   <texto clave="Copiar ejemplo">Copy example</texto>
   <texto clave="Ejemplo copiado.">Example copied.</texto>
+  <texto clave="Pegar sin formato">Paste without formatting</texto>
+  <texto clave="Insertar tabla">Insert table</texto>
+  <texto clave="Insertar fila encima">Insert row above</texto>
+  <texto clave="Insertar fila debajo">Insert row below</texto>
+  <texto clave="Duplicar fila">Duplicate row</texto>
+  <texto clave="Subir fila">Move row up</texto>
+  <texto clave="Bajar fila">Move row down</texto>
+  <texto clave="Eliminar fila">Delete row</texto>
+  <texto clave="Insertar columna a la izquierda">Insert column to the left</texto>
+  <texto clave="Insertar columna a la derecha">Insert column to the right</texto>
+  <texto clave="Mover columna a la izquierda">Move column left</texto>
+  <texto clave="Mover columna a la derecha">Move column right</texto>
+  <texto clave="Eliminar columna">Delete column</texto>
+  <texto clave="Alinear a la izquierda">Align left</texto>
+  <texto clave="Centrar">Center</texto>
+  <texto clave="Alinear a la derecha">Align right</texto>
+  <texto clave="Ordenar de menor a mayor">Sort ascending</texto>
+  <texto clave="Ordenar de mayor a menor">Sort descending</texto>
+  <texto clave="Eliminar tabla">Delete table</texto>
+  <texto clave="Datos de la nota">Note details</texto>
+  <texto clave="Celda de tabla">Table cell</texto>
 </idioma>

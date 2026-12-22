@@ -10,6 +10,18 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // El HTML copiado en otra aplicación, para pegarlo con su formato.
+    FlutterMethodChannel(
+      name: "notekat/portapapeles",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    ).setMethodCallHandler { llamada, responder in
+      guard llamada.method == "html" else {
+        responder(FlutterMethodNotImplemented)
+        return
+      }
+      responder(NSPasteboard.general.string(forType: .html))
+    }
+
     super.awakeFromNib()
   }
 }

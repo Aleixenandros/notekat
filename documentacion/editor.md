@@ -36,9 +36,9 @@ const saludo = () => console.log("Hola Markdown");
 ```
 ````
 
-Conoce JavaScript y TypeScript (`js`, `ts`), Python (`py`), Dart, Java y Kotlin, C y C++, C#, Go, Rust, Swift, PHP, Ruby, Bash (`sh`), PowerShell, SQL, JSON, YAML, CSS y HTML/XML. Con otro lenguaje, o sin él, el bloque se lee sin colores. La exportación HTML conserva los colores; el PDF, no.
+Conoce JavaScript y TypeScript (`js`, `ts`), Python (`py`), Dart, Java y Kotlin, C y C++, C#, Go, Rust, Swift, PHP, Ruby, Bash (`sh`), PowerShell, SQL, JSON, YAML, CSS y HTML/XML. Con otro lenguaje, o sin él, el bloque se lee sin colores. Las exportaciones HTML y Word conservan los colores; el PDF, no.
 
-Las **notas al pie** se escriben `texto[^1]` y, en cualquier otro sitio de la nota, `[^1]: La nota.`. En la lectura la llamada sale como superíndice y las notas, numeradas al final; pulsar la llamada lleva a su nota y la flecha **↩** vuelve. La exportación HTML conserva los superíndices y los saltos; el PDF, los superíndices y la lista.
+Las **notas al pie** se escriben `texto[^1]` y, en cualquier otro sitio de la nota, `[^1]: La nota.`. En la lectura la llamada sale como superíndice y las notas, numeradas al final; pulsar la llamada lleva a su nota y la flecha **↩** vuelve. La exportación HTML conserva los superíndices y los saltos; el PDF, los superíndices y la lista; en Word son notas al pie de Word.
 
 Notekat no interpreta HTML: lo muestra escrito, dentro o fuera del código, y así sale también al exportar. Hay tres excepciones: `<u>texto</u>` subraya, `<br>` salta de línea (útil dentro de una tabla) y un comentario `<!-- … -->` en una línea propia no se ve en la lectura ni se exporta.
 
@@ -50,7 +50,7 @@ El botón de compartir de la cabecera envía la nota abierta a otra aplicación.
 
 | Dónde | Qué ofrece |
 | --- | --- |
-| Android, iOS, macOS y Windows | La hoja de compartir del sistema, con el **texto** de la nota o con un **archivo** Markdown, HTML, PDF u ODS. |
+| Android, iOS, macOS y Windows | La hoja de compartir del sistema, con el **texto** de la nota o con un **archivo** Markdown, HTML, PDF, Word u ODS. |
 | Linux | **Copiar el texto** y **Enviar por correo**: Linux no tiene hoja de compartir. Para obtener un archivo, usa **Exportar a…**. |
 | Web | Lo que admita el navegador: la hoja de compartir, con archivos o solo con texto, o las dos opciones de Linux. |
 
@@ -175,7 +175,7 @@ Si hay una nota que se llama «Plan#Hoy», `[[Plan#Hoy]]` lleva a ella y no a la
 
 ### Notas incrustadas
 
-`![[Nota]]` en una línea propia muestra en la lectura el contenido de esa nota dentro de un recuadro, y `![[Nota#Sección]]`, solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel. El recuadro sigue los cambios de la incrustada y su título la abre. Sus casillas se ven, pero se marcan en su nota. Una nota no se incrusta dentro de sí misma ni en un círculo (A dentro de B y B dentro de A): la segunda vez sale un aviso. Al exportar, el recuadro queda como un enlace a la nota; al exportar a HTML o PDF se puede marcar **Incluir contenido** para que el documento lleve dentro lo incrustado ([detalles](plugins.md#notas-incrustadas-incluir-contenido)).
+`![[Nota]]` en una línea propia muestra en la lectura el contenido de esa nota dentro de un recuadro, y `![[Nota#Sección]]`, solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel. El recuadro sigue los cambios de la incrustada y su título la abre. Sus casillas se ven, pero se marcan en su nota. Una nota no se incrusta dentro de sí misma ni en un círculo (A dentro de B y B dentro de A): la segunda vez sale un aviso. Al exportar, el recuadro queda como un enlace a la nota; al exportar a HTML, PDF o Word se puede marcar **Incluir contenido** para que el documento lleve dentro lo incrustado ([detalles](plugins.md#notas-incrustadas-incluir-contenido)).
 
 **Ver alrededor en el mapa**, en el menú de la nota y en la paleta, muestra solo esa nota con las que enlaza y las que la enlazan. Con el botón derecho o una pulsación larga sobre otra nota del mapa, se centra en ella; **Ver el mapa completo** vuelve al espacio entero.
 
@@ -190,6 +190,25 @@ En el teléfono, mientras escribes con el teclado en pantalla, esa misma barra b
 La barra de formato aplica listas, listas numeradas, tareas, citas y títulos a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
 
 Pegar una dirección web (`https://…`, `http://…` o `mailto:…`) sobre un texto seleccionado lo convierte en enlace, `[texto](dirección)`, con el cursor detrás. Sin selección, o si lo seleccionado ya es una dirección u ocupa varias líneas, se pega como siempre. Un **Deshacer** devuelve el texto anterior.
+
+### Pegar con formato
+
+Lo copiado de una página web, de un documento o de un correo se pega con su formato, convertido a Markdown: títulos, negrita, cursiva, tachado, enlaces, listas, casillas, citas, código y tablas. Los colores, los tipos de letra y las medidas se pierden, y las imágenes de una página siguen en su dirección de internet, sin guardarse en la bóveda.
+
+- **Pegar sin formato**, en el menú del botón derecho o con **Ctrl/Cmd+Mayús+V**, pega solo el texto. En el teléfono está en la barra que sale al mantener pulsado.
+- Dentro de un bloque de código o entre comillas invertidas se pega siempre el texto tal cual, y también lo copiado de un editor de código.
+- En la celda de una tabla entra lo que cabe en una línea; si lo copiado tiene varios párrafos, se pega como texto.
+- Un **Deshacer** quita todo lo pegado.
+
+### Tablas
+
+El botón **Tabla** de la barra inserta una tabla o, con el cursor dentro de una, la modifica: añade, duplica, mueve o elimina filas y columnas, alinea una columna, ordena las filas por ella o elimina la tabla. En el teléfono, el botón aparece al entrar en una tabla. Las acciones más usadas están también en el menú del botón derecho.
+
+- **Tab** y **Mayús+Tab** pasan a la celda siguiente y a la anterior; desde la última, Tab añade una fila.
+- **Intro** baja a la celda de debajo y, en la última fila, añade otra. En una fila vacía al final, la quita y sale de la tabla.
+- **Alt+↑** y **Alt+↓** mueven la fila, y **Ctrl/Cmd+Mayús+D** la duplica.
+- Al ordenar, los números y los importes se ordenan por su valor, y lo demás, alfabéticamente.
+- Las columnas se alinean con espacios para que la tabla se lea también en Markdown, salvo si es muy ancha.
 
 Un solo Intro pasa a la línea siguiente en la lectura y en lo exportado; una línea en blanco separa párrafos.
 
@@ -300,7 +319,7 @@ El botón **#** de la barra del editor, o **Opciones → Apariencia**, muestra e
 
 Abre el botón **Adjuntos** (clip) del editor y pulsa **Añadir archivos**. Puedes seleccionar varios archivos: se copian a la bóveda y se insertan en la posición del cursor. Las imágenes aparecen dentro de la nota; los demás archivos, como enlaces. No se modifica el original ni se depende de su ubicación después de importarlo.
 
-También puedes **pegar una captura** con **Ctrl/Cmd+V**: si el portapapeles no tiene texto pero sí una imagen, se guarda como adjunto con el nombre «Captura» y la fecha, y se inserta en el cursor. Si hay texto, se pega el texto como siempre, aunque la aplicación de origen haya copiado también una imagen. Pegar otra vez la misma imagen reutiliza su copia. Sin texto en el portapapeles, el menú contextual ofrece **Pegar imagen**. En el escritorio puedes **soltar archivos** sobre la nota para adjuntarlos; soltados en la columna de notas, los Markdown se importan como notas nuevas y los demás (imágenes, PDF…) se adjuntan en una nota nueva, en la carpeta abierta, con el nombre del archivo si es uno solo. Los archivos que no son Markdown y vienen dentro de una carpeta soltada no se adjuntan: para eso está [Importar una carpeta](#importar-una-carpeta).
+También puedes **pegar una captura** con **Ctrl/Cmd+V**: si el portapapeles no tiene texto pero sí una imagen, se guarda como adjunto con el nombre «Captura» y la fecha, y se inserta en el cursor. Si hay texto, se pega el texto, [con su formato](#pegar-con-formato), aunque la aplicación de origen haya copiado también una imagen. Pegar otra vez la misma imagen reutiliza su copia. Sin texto en el portapapeles, el menú contextual ofrece **Pegar imagen**. En el escritorio puedes **soltar archivos** sobre la nota para adjuntarlos; soltados en la columna de notas, los Markdown se importan como notas nuevas y los demás (imágenes, PDF…) se adjuntan en una nota nueva, en la carpeta abierta, con el nombre del archivo si es uno solo. Los archivos que no son Markdown y vienen dentro de una carpeta soltada no se adjuntan: para eso está [Importar una carpeta](#importar-una-carpeta).
 
 Pulsa una imagen, un enlace de archivo o una fila de la lista de adjuntos para abrirlo:
 
@@ -334,6 +353,8 @@ Las bóvedas con adjuntos utilizan el formato 2. Los clientes anteriores rechaza
 Si una nota contiene adjuntos, la exportación crea un **ZIP** con el documento Markdown, HTML u ODS y una carpeta `adjuntos/` con los archivos originales. El menú **Exportar a…** dice de antemano qué saldrá, por ejemplo «HTML (ZIP con adjuntos)» o «PDF». Markdown y HTML utilizan enlaces relativos; extrae el ZIP completo para mantenerlos. El HTML incluye las imágenes locales y convierte los `[[enlaces]]` entre notas del mismo archivo en enlaces que llevan a ellas.
 
 El **PDF** incrusta las imágenes PNG y JPEG y conserva negrita, cursiva, código, enlaces (los `[[ ]]` llevan a la nota dentro del mismo PDF), listas anidadas, casillas, citas y tablas; los títulos sirven de marcadores. Si todos los adjuntos van dentro como imagen, sale un PDF solo. Si hay alguno que no se puede imprimir (audio, vídeo, otro PDF…), aparece por su nombre y sale un ZIP con el PDF y los originales. Cancelar o fallar una exportación conserva la selección.
+
+El documento de **Word** (`.docx`) está pensado para seguir escribiendo en él: usa los estilos de Word para los títulos, sus listas, tablas, casillas y notas al pie. Lleva dentro las imágenes PNG, JPEG y GIF, también las de las tablas. Como con el PDF, si algún adjunto no va dentro sale un ZIP, y el documento lo enlaza: extrae el ZIP completo para mantener esos enlaces.
 
 Solo se incluyen los archivos referenciados por las notas seleccionadas. La importación de notas Markdown sigue siendo de texto: un ZIP exportado no se importa automáticamente como bóveda. Para trasladar las notas con sus adjuntos entre instalaciones de Notekat, utiliza la sincronización.
 

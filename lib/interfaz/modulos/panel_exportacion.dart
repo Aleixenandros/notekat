@@ -312,7 +312,7 @@ class _EstadoPanelExportacion extends State<PanelExportacion> {
         _interruptor(
           'exp_marca',
           'Añadir marca de agua',
-          'Un texto o una imagen detrás del contenido, en PDF y HTML.',
+          'Un texto o una imagen detrás del contenido, en PDF, HTML y Word.',
           a.marcaAgua,
         ),
         if (a.marcaAgua) ...[
@@ -347,16 +347,16 @@ class _EstadoPanelExportacion extends State<PanelExportacion> {
         _interruptor(
           'exp_titulo',
           'Título de la nota',
-          'Al principio del documento, en PDF y HTML.',
+          'Al principio del documento, en PDF, HTML y Word.',
           a.titulo,
         ),
         _interruptor(
           'exp_datos',
           'Carpeta, etiquetas y fecha',
-          'Una línea con los datos de la nota, en PDF y HTML.',
+          'Una línea con los datos de la nota, en PDF, HTML y Word.',
           a.datos,
         ),
-        _apartado('Página del PDF'),
+        _apartado('Página del PDF y de Word'),
         _opciones('exp_papel', const {
           PapelExportacion.a4: 'A4',
           PapelExportacion.a5: 'A5',

@@ -14,13 +14,14 @@ import '../dominio/nota.dart';
 import '../idiomas/gestor_idiomas.dart';
 import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
+import 'exportacion_docx.dart';
 import 'exportacion_pdf.dart';
 import 'incrustaciones_exportacion.dart';
 import 'plugin_notekat.dart';
 
 export 'plugin_notekat.dart';
 
-enum FormatoExportacion { markdown, html, pdf, ods }
+enum FormatoExportacion { markdown, html, pdf, docx, ods }
 
 class ArchivoExportado {
   const ArchivoExportado(this.nombre, this.tipoMime, this.bytes);
@@ -45,7 +46,8 @@ class PluginExportacion extends PluginNotekat {
   @override
   String get nombre => 'Exportación de notas';
   @override
-  String get descripcion => 'Exporta tus notas a Markdown, HTML, PDF y ODS.';
+  String get descripcion =>
+      'Exporta tus notas a Markdown, HTML, PDF, Word y ODS.';
   @override
   String get ayudaActivacion =>
       'Haz clic derecho sobre una nota y elige «Exportar a…». En móvil, mantén pulsada la nota o usa su botón de opciones.';
@@ -65,19 +67,24 @@ class PluginExportacion extends PluginNotekat {
   bool estaHabilitado(Map<String, dynamic> preferencias) =>
       preferencias[clavePreferencia] as bool? ?? true;
 
-  static String nombreFormato(FormatoExportacion formato) =>
-      formato == FormatoExportacion.markdown
-      ? 'Markdown'
-      : formato.name.toUpperCase();
+  static String nombreFormato(FormatoExportacion formato) => switch (formato) {
+    FormatoExportacion.markdown => 'Markdown',
+    FormatoExportacion.docx => 'Word',
+    _ => formato.name.toUpperCase(),
+  };
 
   /// Los formatos que pueden llevar dentro el contenido de las notas
   /// incrustadas. Markdown conserva lo escrito y el ODS, también.
   static bool incluyeContenido(FormatoExportacion formato) =>
-      formato == FormatoExportacion.html || formato == FormatoExportacion.pdf;
+      formato == FormatoExportacion.html || _llevaImagenes(formato);
+
+  /// Los que guardan las imágenes dentro y pueden prescindir del ZIP.
+  static bool _llevaImagenes(FormatoExportacion formato) =>
+      formato == FormatoExportacion.pdf || formato == FormatoExportacion.docx;
 
   /// Si [exportar] entregará un ZIP. Con adjuntos, casi siempre: el
-  /// documento los enlaza y viajan a su lado. El PDF es la excepción cuando
-  /// todos son imágenes PNG o JPEG que ya lleva dentro. Con [incrustadas]
+  /// documento los enlaza y viajan a su lado. El PDF y el documento de Word
+  /// son la excepción cuando todos son imágenes que ya llevan dentro. Con [incrustadas]
   /// cuentan también los adjuntos del contenido que se incluye.
   bool saleComoZip(
     List<Nota> notas,
@@ -91,10 +98,14 @@ class PluginExportacion extends PluginNotekat {
     if (ids.isEmpty) {
       return formato == FormatoExportacion.markdown && notas.length > 1;
     }
-    if (formato != FormatoExportacion.pdf) return true;
+    if (!_llevaImagenes(formato)) return true;
+    final word = formato == FormatoExportacion.docx;
     final imprimibles = {
       for (final adjunto in adjuntos)
-        if (MaquetaPdf.esImprimible(adjunto)) adjunto.id,
+        if (word
+            ? MaquetaDocx.esIncrustable(adjunto)
+            : MaquetaPdf.esImprimible(adjunto))
+          adjunto.id,
     };
     if (!ids.every(imprimibles.contains)) return true;
     final pintados = plan != null
@@ -107,7 +118,10 @@ class PluginExportacion extends PluginNotekat {
               if (nota.idsAdjuntos.isNotEmpty) _analizar(nota.contenido),
           ];
     final incrustables = {
-      for (final nodos in pintados) ...MaquetaPdf.imagenesIncrustables(nodos),
+      for (final nodos in pintados)
+        ...word
+            ? MaquetaDocx.imagenesIncrustables(nodos)
+            : MaquetaPdf.imagenesIncrustables(nodos),
     };
     return !ids.every(incrustables.contains);
   }
@@ -140,8 +154,9 @@ class PluginExportacion extends PluginNotekat {
   }
 
   /// Sin [incrustadas], cada `![[Nota]]` sale como un enlace. Con el plan
-  /// compuesto para estas mismas [notas], el HTML y el PDF llevan dentro lo
-  /// que el plan dice, y nada más; los demás formatos no cambian.
+  /// compuesto para estas mismas [notas], el HTML, el PDF y el documento de
+  /// Word llevan dentro lo que el plan dice, y nada más; los demás formatos
+  /// no cambian.
   Future<ArchivoExportado> exportar(
     List<Nota> notas,
     FormatoExportacion formato, {
@@ -168,6 +183,14 @@ class PluginExportacion extends PluginNotekat {
       documento = ArchivoExportado(
         '${_nombreArchivo(notas)}.pdf',
         'application/pdf',
+        bytes,
+      );
+      if (ids.every(incrustados.contains)) return documento;
+    } else if (formato == FormatoExportacion.docx) {
+      final (bytes, incrustados) = _docx(notas, ajustes, archivos, plan);
+      documento = ArchivoExportado(
+        '${_nombreArchivo(notas)}.docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         bytes,
       );
       if (ids.every(incrustados.contains)) return documento;
@@ -291,12 +314,9 @@ class PluginExportacion extends PluginNotekat {
           'text/html',
           Uint8List.fromList(utf8.encode(contenido)),
         );
-      case FormatoExportacion.pdf:
-        return ArchivoExportado(
-          '$nombre.pdf',
-          'application/pdf',
-          (await _pdf(notas, ajustes, const {}, plan)).$1,
-        );
+      case FormatoExportacion.pdf || FormatoExportacion.docx:
+        // [exportar] los compone aparte, con los adjuntos que llevan dentro.
+        throw StateError(formato.name);
       case FormatoExportacion.ods:
         return ArchivoExportado(
           '$nombre.ods',
@@ -516,6 +536,40 @@ class PluginExportacion extends PluginNotekat {
         nota.etiquetas.map((etiqueta) => '#$etiqueta').join(' '),
       '${fecha.year}-${dos(fecha.month)}-${dos(fecha.day)}',
     ].join(' · ');
+  }
+
+  /// El documento de Word y los adjuntos que lleva dentro como imagen.
+  (Uint8List, Set<String>) _docx(
+    List<Nota> notas,
+    AjustesExportacion ajustes,
+    Map<String, Adjunto> adjuntos,
+    PlanIncrustaciones? plan,
+  ) {
+    final maqueta = MaquetaDocx(
+      ajustes: ajustes,
+      adjuntos: adjuntos,
+      anclas: indiceTitulos(
+        notas.map((nota) => (id: nota.id, titulo: nota.titulo)),
+      ),
+      plan: plan,
+    );
+    final bytes = maqueta.componer(
+      [
+        for (final (indice, nota) in notas.indexed)
+          (
+            id: nota.id,
+            titulo: ajustes.titulo ? nota.titulo : null,
+            datos: ajustes.datos ? _datos(nota) : null,
+            nodos: plan?.raices[indice].nodos ?? _analizar(nota.contenido),
+            contenido: plan?.raices[indice],
+          ),
+      ],
+      titulo: notas.length == 1 ? notas.first.titulo : 'Notekat',
+      fecha: notas
+          .map((nota) => nota.modificadaEl)
+          .reduce((a, b) => a.isAfter(b) ? a : b),
+    );
+    return (bytes, maqueta.incrustados);
   }
 
   /// El PDF y los adjuntos que lleva dentro como imagen.

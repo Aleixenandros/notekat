@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
+import 'edicion_tablas.dart';
+
 enum FormatoLinea { encabezado, lista, listaNumerada, tarea, cita }
 
 /// Cambios de texto y selección compartidos por botones y atajos del editor.
@@ -234,7 +236,7 @@ abstract final class OperacionesMarkdown {
     final desde = posicion == 0 ? 0 : texto.lastIndexOf('\n', posicion - 1) + 1;
     final salto = texto.indexOf('\n', posicion);
     final linea = texto.substring(desde, salto < 0 ? texto.length : salto);
-    if (_dentroDeCodigo(texto.substring(0, desde))) return null;
+    if (dentroDeCodigo(texto.substring(0, desde))) return null;
     if (RegExp(r'^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,})$')
         .hasMatch(linea)) {
       return null;
@@ -261,7 +263,9 @@ abstract final class OperacionesMarkdown {
     );
   }
 
-  static bool _dentroDeCodigo(String anterior) {
+  /// Si lo que sigue a [anterior], que acaba en un salto de línea, queda
+  /// dentro de un bloque de código.
+  static bool dentroDeCodigo(String anterior) {
     String? valla;
     for (final linea in anterior.split('\n')) {
       final marca = RegExp(r'^ {0,3}(`{3,}|~{3,})').firstMatch(linea)?[1];
@@ -406,6 +410,38 @@ abstract final class OperacionesMarkdown {
     );
   }
 
+  /// Pega Markdown ya convertido. Lo que cabe en una línea entra donde está
+  /// el cursor; los bloques, separados de lo que tienen alrededor. Nulo si
+  /// ahí se rompería algo: un bloque dentro de la celda de una tabla.
+  static TextEditingValue? pegar(
+    TextEditingValue valor,
+    String texto, {
+    required bool enLinea,
+  }) {
+    if (TablaEnTexto.en(valor) != null) {
+      if (!enLinea) return null;
+      return insertar(
+        valor,
+        texto
+            .replaceAll(RegExp(r'(?<!\\)\|'), r'\|')
+            .replaceAll(RegExp(r'\n+'), '<br>'),
+      );
+    }
+    if (enLinea) return insertar(valor, texto);
+    final fin = valor.selection.isValid
+        ? valor.selection.end
+        : valor.text.length;
+    final pegado = insertarBloque(
+      valor,
+      texto,
+      elegir: TextRange.collapsed(texto.length),
+    );
+    // Al final de la nota no quedan líneas en blanco detrás.
+    return valor.text.substring(fin).trim().isEmpty
+        ? pegado.copyWith(text: pegado.text.substring(0, pegado.selection.end))
+        : pegado;
+  }
+
   static TextEditingValue insertar(TextEditingValue valor, String texto) {
     final seleccion = valor.selection;
     final inicio = seleccion.isValid ? seleccion.start : valor.text.length;
@@ -501,7 +537,8 @@ abstract final class OperacionesMarkdown {
   }
 }
 
-/// Continúa listas y citas al pulsar Intro, con cualquier teclado.
+/// Continúa listas y citas al pulsar Intro, con cualquier teclado. En una
+/// tabla baja a la celda de debajo.
 class ContinuadorListas extends TextInputFormatter {
   const ContinuadorListas();
 
@@ -519,7 +556,8 @@ class ContinuadorListas extends TextInputFormatter {
         newValue.text != oldValue.text.replaceRange(posicion, posicion, '\n')) {
       return newValue;
     }
-    return OperacionesMarkdown.continuarLinea(oldValue.text, posicion) ??
+    return EdicionTablas.intro(oldValue.text, posicion) ??
+        OperacionesMarkdown.continuarLinea(oldValue.text, posicion) ??
         newValue;
   }
 }
@@ -534,6 +572,8 @@ class EnlazadorPegado extends TextInputFormatter {
     r'^(https?://|mailto:)[^\s<>]+$',
     caseSensitive: false,
   );
+
+  static bool esDireccion(String texto) => _direccion.hasMatch(texto.trim());
 
   @override
   TextEditingValue formatEditUpdate(

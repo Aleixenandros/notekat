@@ -93,28 +93,29 @@ Omite las casillas escritas dentro de bloques de código (` ``` ` o `~~~`) y las
 
 1. Activa **Exportación de notas** en **Opciones → Plugins**.
 2. Vuelve a Notas y pulsa el botón derecho sobre una nota. En móvil puedes mantenerla pulsada o usar su botón de opciones.
-3. Abre **Exportar a…** y elige Markdown, HTML, PDF u ODS.
+3. Abre **Exportar a…** y elige Markdown, HTML, PDF, Word u ODS.
 
 El menú actúa sobre la nota pulsada, aunque otra esté abierta en el editor. El botón de opciones del editor ofrece las mismas acciones para la nota abierta. Al desactivar el plugin desaparece la exportación de ambos menús.
 
 Para exportar varias notas, selecciónalas con **Ctrl/Cmd + clic**, con **Mayús + clic** para un rango, o activa **Seleccionar notas** y usa las casillas. Abre el menú de una nota marcada o **Acciones de la selección**. La selección también permite mover a carpeta, añadir o quitar favoritas, enviar a la papelera y restaurar. Enviar varias notas a la papelera permite deshacer todo el lote. «Seleccionar todas» incluye solo las notas visibles; cambiar de búsqueda o filtro limpia la selección. Con el foco en el listado, Ctrl/Cmd+A selecciona las notas visibles y Escape limpia la selección. Mayús+F10 o la tecla de menú contextual abren las acciones del elemento enfocado. Estos atajos no sustituyen la selección de texto dentro del editor. Un clic normal tras usar Ctrl/Cmd abre la nota y termina la selección; el modo de casillas activado expresamente se mantiene hasta cancelarlo.
 
-El formato se elige en cada exportación. En **Opciones → Exportación** se configuran la marca de agua (un texto o una imagen, desactivada de fábrica, en PDF y HTML), el título y los datos de la nota, el papel (A4, A5 o Carta), la orientación y el número de página. Con más de un espacio y la marca de imagen, **Imagen de cada espacio** permite dar a cada uno su propio logo: las notas de ese espacio se exportan con él y las de los demás, con la imagen general. Las imágenes se guardan en este equipo y no viajan al exportar los ajustes del plugin. Markdown y ODS no se modifican. PDF, HTML y ODS reúnen las notas seleccionadas en un documento; Markdown utiliza un ZIP cuando hay varias.
+El formato se elige en cada exportación. En **Opciones → Exportación** se configuran la marca de agua (un texto o una imagen, desactivada de fábrica, en PDF, HTML y Word), el título y los datos de la nota, el papel (A4, A5 o Carta), la orientación y el número de página. Con más de un espacio y la marca de imagen, **Imagen de cada espacio** permite dar a cada uno su propio logo: las notas de ese espacio se exportan con él y las de los demás, con la imagen general. Las imágenes se guardan en este equipo y no viajan al exportar los ajustes del plugin. Markdown y ODS no se modifican. PDF, HTML, Word y ODS reúnen las notas seleccionadas en un documento; Markdown utiliza un ZIP cuando hay varias.
 
 ## Formatos
 
 - **Markdown:** contenido original en UTF-8. Una selección múltiple genera un ZIP con identificadores en los nombres para evitar colisiones.
 - **HTML:** documento independiente con estilos, títulos, listas, tablas, código y enlaces seguros. Se escapan los fragmentos HTML del contenido y se aplica una política de contenido sin scripts. Puede llevar dentro el contenido de las [notas incrustadas](#notas-incrustadas-incluir-contenido).
 - **PDF:** documento paginado, fuentes incluidas, con marcadores en los títulos, negrita, cursiva, código, resaltado, tachado, enlaces que se pueden pulsar (los `[[ ]]` llevan a la nota dentro del mismo PDF), listas anidadas, casillas, citas, tablas e imágenes PNG y JPEG incrustadas. Inter no tiene variantes de negrita ni cursiva para el PDF, así que se dibujan a partir de la normal; el texto se puede buscar y copiar. Los adjuntos que no se imprimen aparecen por su nombre y salen con el PDF en un ZIP. Puede llevar dentro el contenido de las [notas incrustadas](#notas-incrustadas-incluir-contenido).
+- **Word:** documento `.docx` con los estilos de Word (Título, Título 1 a 6, Cita…), así que se puede cambiar su aspecto de una vez y sacar un índice. Las listas, las tablas con cabecera repetida, las casillas que se marcan con un clic y las notas al pie son las de Word; el código sale en colores y los `[[ ]]` llevan a la nota dentro del documento. Cada nota empieza página. Las imágenes PNG, JPEG y GIF van dentro; los demás adjuntos se enlazan y salen con el documento en un ZIP. La marca de agua va en la cabecera. Puede llevar dentro el contenido de las [notas incrustadas](#notas-incrustadas-incluir-contenido).
 - **ODS:** libro OpenDocument con una hoja `Notas`. Cada nota ocupa una fila con título, carpeta, contenido Markdown, etiquetas y fecha de modificación. Las celdas son texto, no fórmulas.
 
 El selector nativo permite elegir el destino. En web inicia la descarga. Los archivos exportados son copias: exportar no mueve ni elimina las notas.
 
-Si las notas contienen adjuntos, cualquiera de los formatos se entrega en un ZIP con el documento y los archivos originales referenciados. Markdown y HTML usan rutas relativas; el HTML muestra las imágenes locales. Extrae el ZIP completo para conservar esos enlaces. Consulta [los detalles y límites de los adjuntos](editor.md#adjuntos).
+Si las notas contienen adjuntos, los formatos se entregan en un ZIP con el documento y los archivos originales referenciados; el PDF y el Word salen solos si llevan dentro todas las imágenes. Markdown, HTML y Word usan rutas relativas; el HTML muestra las imágenes locales. Extrae el ZIP completo para conservar esos enlaces. Consulta [los detalles y límites de los adjuntos](editor.md#adjuntos).
 
 ### Notas incrustadas: «Incluir contenido»
 
-Una [nota incrustada](editor.md#notas-incrustadas) (`![[Nota]]` o `![[Nota#Sección]]`) se exporta como un enlace: en el archivo solo entra lo que has elegido. Si al exportar a **HTML** o **PDF** alguna de las notas incrusta otras, antes de guardar aparece un cuadro con la casilla **Incluir contenido**, sin marcar, y lo que entraría en el archivo si la marcas:
+Una [nota incrustada](editor.md#notas-incrustadas) (`![[Nota]]` o `![[Nota#Sección]]`) se exporta como un enlace: en el archivo solo entra lo que has elegido. Si al exportar a **HTML**, **PDF** o **Word** alguna de las notas incrusta otras, antes de guardar aparece un cuadro con la casilla **Incluir contenido**, sin marcar, y lo que entraría en el archivo si la marcas:
 
 - **Notas que se incluirían**, y de cuáles solo una sección.
 - **Adjuntos que arrastran**: los de esas notas que no viajaban ya con las elegidas. Si con ellos el archivo pasa a ser un ZIP, lo dice.
@@ -126,7 +127,7 @@ Con el contenido incluido:
 
 - Cada incrustada sale en su sitio, en un recuadro con su título («Nota» o «Nota › Sección»). `![[Nota#Sección]]` trae solo esa sección, desde su encabezado hasta el siguiente de igual o mayor nivel.
 - Los encabezados llevan ancla: un enlace `[[Nota#Sección]]` salta a esa sección dentro del archivo si está en él, sea en una nota elegida o en un recuadro. Si la sección no está, el enlace queda como texto.
-- Las notas al pie de cada incrustada van dentro de su recuadro, con su propia numeración y, en HTML, sus saltos de ida y vuelta: dos notas que usan `[^1]` no se mezclan. Una sección se lleva las notas al pie que llama, aunque estén definidas al final de su nota.
+- Las notas al pie de cada incrustada van dentro de su recuadro, con su propia numeración y, en HTML, sus saltos de ida y vuelta (en Word, al pie de la página y numeradas seguidas): dos notas que usan `[^1]` no se mezclan. Una sección se lleva las notas al pie que llama, aunque estén definidas al final de su nota.
 - Una nota no se repite dentro de sí misma. Si A incrusta B y B incrusta A, la segunda A queda como un enlace que vuelve a donde A ya está en el documento.
 - Lo que no se puede incluir queda como su enlace, seguido del motivo, y la exportación sigue.
 - Valen las reglas de la lectura: solo notas del mismo espacio y fuera de la papelera, y hasta cuatro notas una dentro de otra, contando la que se exporta. Un documento lleva dentro, como mucho, 200 incrustadas.
