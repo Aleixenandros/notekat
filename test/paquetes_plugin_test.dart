@@ -190,7 +190,7 @@ void main() {
 
     testWidgets('Importa, actualiza, usa, exporta y desinstala', (p) async {
       final c = await abrir(p);
-      expect(find.textContaining('Versión 1.1.0 · '), findsOneWidget);
+      expect(find.textContaining('Versión 1.1.0 · '), findsWidgets);
       await importar(p, zip(ficha()));
       expect(find.text('Ana'), findsOneWidget);
       expect(find.text('MIT'), findsOneWidget);

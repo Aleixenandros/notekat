@@ -19,6 +19,22 @@ El menú **Más acciones** exporta a CSV o crea una nota con el plan. Los días 
 
 Las tareas, los proyectos y los hitos [se comparten al sincronizar](sincronizacion.md#tareas-proyectos-e-hitos).
 
+### Orígenes de datos
+
+Tareas avanzadas puede enseñar el tablero de otro programa y mover sus tarjetas, si ofrece una API con [el formato de Notekat](origen_de_tareas.md). Los estados los decide ese programa; Notekat pinta los que reciba.
+
+1. En **Tareas**, pulsa **Nuevo → Añadir origen de datos** (o **Opciones → Tareas avanzadas → Añadir origen de datos**).
+2. Escribe la **dirección** de su tablero, tu usuario y tu contraseña en ese programa, y elige el **espacio** al que pertenece. Notekat comprueba la conexión antes de guardarlo.
+3. En ese espacio aparece una fila para pasar de **Mis tareas** al tablero del origen. Arrastra una tarjeta, usa su menú o cambia el estado desde su ficha.
+
+- Cada origen es de un solo espacio y no se ve en los demás. Si eliminas el espacio, el origen queda en Opciones como «Sin espacio» para asociarlo a otro o quitarlo.
+- Las tareas del origen se consultan en directo: no se guardan en la bóveda, ni se sincronizan, ni van en las copias de seguridad. Sin conexión no se pueden abrir.
+- Si otra persona ha movido la tarea antes que tú, se queda donde ella la puso y Notekat te avisa.
+- La contraseña va al almacén seguro del sistema, si dejas activado **Recordar el acceso en este dispositivo**. En la versión web se pide cada vez.
+- La dirección tiene que ser `https://`.
+
+Un programa que no pueda ofrecer ese formato necesita en el código una clase que cumpla `TransporteTareas` (`lib/sincronizacion/transporte_tareas.dart`) y que `GestorOrigenesTareas._transporteDe` sepa cuándo usarla.
+
 ## Pestañas avanzadas
 
 La fila de pestañas sencilla es del núcleo: abrir, cerrar, reordenar, reabrir, recorrerlas con el teclado y recordarlas por espacio. Todo lo que va más allá está en el plugin **Pestañas avanzadas** (`PluginPestanas`), y las mejoras futuras de las pestañas crecen en él:

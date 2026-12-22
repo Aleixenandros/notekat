@@ -53,6 +53,7 @@ import 'componentes/logotipo_notekat.dart';
 import 'ventana_escritorio.dart';
 import '../idiomas/gestor_idiomas.dart';
 import 'modulos/panel_calendario.dart';
+import 'modulos/planificacion/panel_origenes.dart';
 import 'modulos/panel_casillas.dart';
 import 'modulos/panel_modulo_plugin.dart';
 import 'modulos/panel_tareas.dart';
@@ -71,6 +72,7 @@ import '../plugins/paquetes/paquete_plugin.dart';
 import '../plugins/plugin_exportacion.dart';
 import '../plugins/registro_plugins.dart';
 import '../sincronizacion/gestor_calendario.dart';
+import '../sincronizacion/gestor_origenes_tareas.dart';
 import '../sincronizacion/gestor_sincronizacion.dart';
 import 'componentes/dialogo_texto.dart';
 import 'componentes/selector_emoticonos.dart';
@@ -113,6 +115,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   int _aperturasOpciones = 0;
   late final _sincronizacion = GestorSincronizacion(c);
   late final _calendario = GestorCalendario(c);
+  late final _origenesTareas = GestorOrigenesTareas(c);
   ControladorBoveda get c => widget.controller;
   bool get _concentracionActiva =>
       _sinDistracciones &&
@@ -367,6 +370,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   void dispose() {
     _sincronizacion.dispose();
     _calendario.dispose();
+    _origenesTareas.dispose();
     c.avisosDisco.removeListener(_avisarCambiosExternos);
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_teclaSinFoco);
@@ -1074,14 +1078,19 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         _cambiarModulo('notas');
       },
     ),
-    'tareas' when c.planificacionHabilitada => PanelPlanificacion(
-      key: ValueKey('plan-${c.espacioActivo}'),
-      controlador: c,
-      alAbrirNota: (id) {
-        c.seleccionarNota(id);
-        _cambiarModulo('notas');
-      },
-      alAbrirAjustes: () => _abrirOpciones('planificacion'),
+    'tareas' when c.planificacionHabilitada => PanelOrigenes(
+      key: ValueKey('origenes-${c.espacioActivo}'),
+      gestor: _origenesTareas,
+      propias: (alAnadirOrigen) => PanelPlanificacion(
+        key: ValueKey('plan-${c.espacioActivo}'),
+        controlador: c,
+        alAbrirNota: (id) {
+          c.seleccionarNota(id);
+          _cambiarModulo('notas');
+        },
+        alAbrirAjustes: () => _abrirOpciones('planificacion'),
+        alAnadirOrigen: alAnadirOrigen,
+      ),
     ),
     'tareas' => PanelTareas(controlador: c),
     'casillas' when c.casillasHabilitadas => PanelCasillas(
@@ -1109,6 +1118,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       controlador: c,
       sincronizacion: _sincronizacion,
       calendario: _calendario,
+      origenesTareas: _origenesTareas,
       ubicacion: widget.ubicacion,
       alAbrirBoveda: widget.alAbrirBoveda,
       seccionInicial: _seccionOpciones,

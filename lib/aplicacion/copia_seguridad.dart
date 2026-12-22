@@ -89,6 +89,8 @@ class CopiaSeguridad {
     'google_drive_permiso',
     'cal_google_id',
     'cal_google_nombre',
+    // Direcciones y usuarios de otros programas.
+    'origenes_tareas',
     'ultima_sincronizacion',
     'ultima_sincronizacion_destino',
     'ultima_sincronizacion_calendario',

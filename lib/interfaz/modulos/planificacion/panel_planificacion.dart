@@ -36,11 +36,15 @@ class PanelPlanificacion extends StatefulWidget {
     required this.controlador,
     required this.alAbrirNota,
     required this.alAbrirAjustes,
+    this.alAnadirOrigen,
     this.ahora,
   });
   final ControladorBoveda controlador;
   final ValueChanged<String> alAbrirNota;
   final VoidCallback alAbrirAjustes;
+
+  /// Conecta el tablero de otro programa.
+  final VoidCallback? alAnadirOrigen;
   final DateTime? ahora;
 
   @override
@@ -413,6 +417,15 @@ class _EstadoPanelPlanificacion extends State<PanelPlanificacion>
           ],
           child: Text(t('Proyecto con plantilla')),
         ),
+      if (widget.alAnadirOrigen case final anadir?) ...[
+        const Divider(),
+        MenuItemButton(
+          key: const Key('menu-nuevo-origen'),
+          leadingIcon: const Icon(Icons.cloud_outlined, size: 18),
+          onPressed: anadir,
+          child: Text(t('Añadir origen de datos')),
+        ),
+      ],
     ],
     builder: (context, menu, _) => compacto
         ? IconButton.filled(

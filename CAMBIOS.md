@@ -1,5 +1,21 @@
 # Historial de cambios
 
+## [0.9.7] — 2026-12-22
+
+### Tareas avanzadas
+- **Añadir un origen de datos es más sencillo**: ya no hay que elegir el programa, solo escribir su dirección. Vale la del tablero (`https://ejemplo.es/api/tareas`) o la del sitio (`https://ejemplo.es`): con esta última, Notekat lo busca en `/api/tareas`.
+- Si dejas el nombre en blanco, se usa el del tablero.
+- **Cómo debe responder su API** está siempre a la vista al añadirlo.
+
+## [0.9.6] — 2026-12-22
+
+### Tareas avanzadas
+- **Orígenes de datos.** El módulo Tareas puede enseñar el tablero de otro programa y mover sus tarjetas, si ofrece una API con [este formato](documentacion/origen_de_tareas.md). Se añaden desde **Nuevo → Añadir origen de datos** o en **Opciones → Tareas avanzadas**.
+- Cada origen pertenece a un espacio y solo se ve en él. Sus tareas se consultan en directo y no entran en la bóveda, la sincronización ni las copias. La contraseña va al almacén seguro del sistema.
+- **Los estados los decide el origen**: Notekat pinta las columnas que reciba, sean tres o siete, con sus nombres y en su orden.
+- Al añadir uno, **Cómo debe responder su API** explica el formato con un ejemplo para copiar. Si la respuesta no lo cumple, el aviso dice qué campo revisar.
+- Si otra persona mueve una tarea antes que tú, no se pisa su cambio.
+
 ## [0.9.5] — 2026-12-15
 
 ### Editar

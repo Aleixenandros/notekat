@@ -22,6 +22,7 @@ import 'panel_acerca.dart';
 import '../edicion/resaltado_markdown.dart';
 import '../tema_aplicacion.dart';
 import '../../sincronizacion/gestor_calendario.dart';
+import '../../sincronizacion/gestor_origenes_tareas.dart';
 import '../../sincronizacion/gestor_sincronizacion.dart';
 
 class PanelOpciones extends StatefulWidget {
@@ -32,6 +33,7 @@ class PanelOpciones extends StatefulWidget {
     this.alAbrirModulo,
     required this.sincronizacion,
     required this.calendario,
+    required this.origenesTareas,
     this.seccionInicial = 'apariencia',
     this.ubicacion,
     this.alAbrirBoveda,
@@ -43,6 +45,7 @@ class PanelOpciones extends StatefulWidget {
   final ValueChanged<String>? alAbrirModulo;
   final GestorSincronizacion sincronizacion;
   final GestorCalendario calendario;
+  final GestorOrigenesTareas origenesTareas;
   final String seccionInicial;
   final UbicacionBoveda? ubicacion;
   final Future<void> Function(String ruta)? alAbrirBoveda;
@@ -256,7 +259,12 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
           PanelAjustesCalendario(gestor: widget.calendario),
         ]),
         'planificacion' when widget.controlador.planificacionHabilitada =>
-          _pagina([PanelAjustesPlanificacion(controlador: widget.controlador)]),
+          _pagina([
+            PanelAjustesPlanificacion(
+              controlador: widget.controlador,
+              origenes: widget.origenesTareas,
+            ),
+          ]),
         _ => _apariencia(),
       };
       if (compacto) {

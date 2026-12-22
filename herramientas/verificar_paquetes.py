@@ -23,6 +23,9 @@ def esperados(numero):
 
 def verificar(carpeta, plataforma, numero):
     grupos = esperados(numero)
+    if plataforma == 'todos' and not (carpeta / grupos['ios'][0]).exists():
+        # Sin máquina para iOS se publica lo demás: lo decide puede_publicarse.py.
+        del grupos['ios']
     nombres = sum(grupos.values(), []) if plataforma == 'todos' else grupos[plataforma]
     cabeceras = {'.deb': b'!<arch>\n', '.rpm': bytes.fromhex('edabeedb'),
                  '.msi': bytes.fromhex('d0cf11e0a1b11ae1'), '.exe': b'MZ', '.pkg': b'xar!'}

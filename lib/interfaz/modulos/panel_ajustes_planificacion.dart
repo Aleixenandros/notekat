@@ -4,12 +4,19 @@ import 'package:flutter/material.dart';
 import '../../aplicacion/controlador_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/ajustes_planificacion.dart';
+import '../../sincronizacion/gestor_origenes_tareas.dart';
 import '../tema_aplicacion.dart';
+import 'planificacion/ajustes_origenes.dart';
 
 /// Opciones del plugin de tareas avanzadas.
 class PanelAjustesPlanificacion extends StatelessWidget {
-  const PanelAjustesPlanificacion({super.key, required this.controlador});
+  const PanelAjustesPlanificacion({
+    super.key,
+    required this.controlador,
+    required this.origenes,
+  });
   final ControladorBoveda controlador;
+  final GestorOrigenesTareas origenes;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +88,10 @@ class PanelAjustesPlanificacion extends StatelessWidget {
           icon: const Icon(Icons.restart_alt, size: 18),
           label: Text(t('Restablecer')),
         ),
+        const SizedBox(height: 24),
+        const Divider(),
+        const SizedBox(height: 20),
+        AjustesOrigenes(gestor: origenes),
       ],
     );
   }

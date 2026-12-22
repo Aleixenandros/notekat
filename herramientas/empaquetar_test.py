@@ -27,6 +27,13 @@ class DistribucionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r'notekat_0.2.1_amd64.deb'):
                 verificar(carpeta, 'linux', '0.2.1')
 
+    def test_para_publicar_solo_puede_faltar_ios(self):
+        with tempfile.TemporaryDirectory() as temporal:
+            with self.assertRaisesRegex(ValueError, 'notekat-linux.tar.gz'):
+                verificar(Path(temporal), 'todos', '0.2.1')
+            with self.assertRaisesRegex(ValueError, 'notekat-ios-sin-firmar.zip'):
+                verificar(Path(temporal), 'ios', '0.2.1')
+
     def test_rechaza_un_zip_renombrado_como_ejecutable_o_msi(self):
         with tempfile.TemporaryDirectory() as temporal:
             carpeta = Path(temporal)
