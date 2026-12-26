@@ -1,7 +1,10 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../dominio/color_resaltado.dart';
+import '../../dominio/coloreado_codigo.dart';
 import '../tema_aplicacion.dart';
 
 /// Partes del Markdown que se distinguen al editar.
@@ -21,6 +24,9 @@ enum ParteMarkdown {
 }
 
 typedef TramoMarkdown = ({int inicio, int fin, ParteMarkdown parte});
+
+/// Un trozo de un bloque de código cuyo lenguaje se conoce.
+typedef TramoCodigo = ({int inicio, int fin, TipoFicha tipo});
 
 /// Lo que la vista viva dibuja en el sitio de un carácter del Markdown.
 enum PiezaViva {
@@ -51,13 +57,22 @@ typedef PiezaTexto = ({
 /// [marcas] que se ocultan lejos del cursor y las [piezas], de un carácter
 /// cada una, que se dibujan con un widget.
 class AnalisisVivo {
-  const AnalisisVivo(this.tramos, this.marcas, this.piezas, this.bloques);
+  const AnalisisVivo(
+    this.tramos,
+    this.marcas,
+    this.piezas,
+    this.bloques,
+    this.codigo,
+  );
   final List<TramoMarkdown> tramos;
   final List<({int inicio, int fin})> marcas;
   final List<PiezaTexto> piezas;
 
   /// Las líneas de los bloques de código y de la cabecera YAML.
   final List<({int inicio, int fin})> bloques;
+
+  /// Las partes del código escrito en un lenguaje conocido, sin las vallas.
+  final List<TramoCodigo> codigo;
 }
 
 /// Dónde apunta `_linea` lo que la vista viva necesita, relativo a la línea.
@@ -261,6 +276,9 @@ abstract final class ResaltadoMarkdown {
 
   static List<TramoMarkdown> analizar(String texto) => _analisis(texto).tramos;
 
+  /// Los tramos y las partes del código, sin lo que solo usa la vista viva.
+  static AnalisisVivo analizarConCodigo(String texto) => _analisis(texto);
+
   /// Además de los tramos, lo que la vista viva oculta y lo que dibuja.
   static AnalisisVivo analizarVivo(String texto) =>
       _analisis(texto, vivo: true);
@@ -280,12 +298,15 @@ abstract final class ResaltadoMarkdown {
     final marcas = <({int inicio, int fin})>[];
     final piezas = <PiezaTexto>[];
     final bloques = <({int inicio, int fin})>[];
+    final codigo = <TramoCodigo>[];
     if (texto.length > limite) {
-      return AnalisisVivo(tramos, marcas, piezas, bloques);
+      return AnalisisVivo(tramos, marcas, piezas, bloques, codigo);
     }
     // La cabecera YAML no es un separador ni un título: se ve como código.
     final cabecera = vivo ? _cabeceraYaml.firstMatch(texto)?.end ?? 0 : 0;
     String? valla;
+    String? lenguaje;
+    var desdeCodigo = 0;
     var inicio = 0;
     for (final linea in texto.split('\n')) {
       final fin = inicio + linea.length;
@@ -308,10 +329,15 @@ abstract final class ResaltadoMarkdown {
             marcaValla[0] == valla[0] &&
             marcaValla.length >= valla.length &&
             linea.trim().replaceAll(valla[0], '').isEmpty) {
+          _colorear(texto, desdeCodigo, inicio, lenguaje, codigo);
           valla = null;
         }
       } else if (marcaValla != null) {
         valla = marcaValla;
+        lenguaje = ColoreadoCodigo.lenguaje(
+          linea.trimLeft().substring(marcaValla.length),
+        );
+        desdeCodigo = math.min(fin + 1, texto.length);
         anadir(0, linea.length, ParteMarkdown.codigo);
       } else if (linea.isNotEmpty && linea.length <= _limiteLinea) {
         _linea(
@@ -336,7 +362,54 @@ abstract final class ResaltadoMarkdown {
       }
       inicio = fin + 1;
     }
-    return AnalisisVivo(tramos, marcas, piezas, bloques);
+    // Mientras se escribe, el bloque todavía no tiene su valla de cierre.
+    if (valla != null) {
+      _colorear(texto, desdeCodigo, texto.length, lenguaje, codigo);
+    }
+    return AnalisisVivo(tramos, marcas, piezas, bloques, codigo);
+  }
+
+  /// Las fichas de los últimos bloques: al escribir en una nota, los demás
+  /// bloques no cambian y no hace falta leerlos otra vez.
+  static final _fichas = <(String, String), List<Ficha>>{};
+  static const _maximoFichas = 32;
+
+  static void _colorear(
+    String texto,
+    int inicio,
+    int fin,
+    String? lenguaje,
+    List<TramoCodigo> salida,
+  ) {
+    if (inicio >= fin || !ColoreadoCodigo.conoce(lenguaje)) return;
+    final clave = (lenguaje!, texto.substring(inicio, fin));
+    final fichas =
+        _fichas.remove(clave) ?? ColoreadoCodigo.fichas(clave.$2, lenguaje);
+    _fichas[clave] = fichas;
+    if (_fichas.length > _maximoFichas) _fichas.remove(_fichas.keys.first);
+    var posicion = inicio;
+    for (final ficha in fichas) {
+      final hasta = posicion + ficha.texto.length;
+      salida.add((inicio: posicion, fin: hasta, tipo: ficha.tipo));
+      posicion = hasta;
+    }
+  }
+
+  /// Los estilos de [codigo]: los mismos colores que al leer.
+  static Iterable<({int inicio, int fin, TextStyle estilo})> estilosCodigo(
+    BuildContext context,
+    List<TramoCodigo> codigo,
+  ) sync* {
+    if (codigo.isEmpty) return;
+    final estilos = TemaAplicacion.estilosCodigo(context);
+    final normal = TextStyle(color: Theme.of(context).colorScheme.onSurface);
+    for (final tramo in codigo) {
+      yield (
+        inicio: tramo.inicio,
+        fin: tramo.fin,
+        estilo: estilos[tramo.tipo] ?? normal,
+      );
+    }
   }
 
   static void _linea(

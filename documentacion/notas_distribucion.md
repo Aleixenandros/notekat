@@ -1,6 +1,13 @@
-## Novedades de la 0.10.0
+## Novedades de la 0.10.1
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+
+- **Diagramas en las notas**: un bloque `mermaid` de flujo, de secuencia, de estados o de tarta se ve dibujado al leer, sin conexión, y sale así en HTML, PDF y Word. [Qué admiten](https://github.com/Aleixenandros/notekat/blob/main/documentacion/editor.md#diagramas).
+- **El código sale en colores también al escribir y en el PDF.**
+- En Android, guardar una exportación encima de un archivo que ya existe lo sustituye entero. Antes podían quedar restos del anterior o perderse el archivo.
+- Al importar un ZIP, un archivo que no se puede leer sale en **Archivos omitidos**, en lugar de dar una nota vacía.
+
+### De la 0.10.0
 
 - **El teléfono estrena diseño**: la nota ocupa casi toda la pantalla, con un botón **+** flotante para crear, una barra corta para buscar y moverse, las pestañas en tarjetas y un panel de formato en el sitio del teclado.
 - **Notekat recibe de otras aplicaciones**: en Android, comparte con él texto, enlaces, fotos y archivos; en todas las plataformas instaladas, abre un `.md` con Notekat. También hay enlaces `notekat://` y, en Android, un widget para crear una nota o abrir la de hoy.

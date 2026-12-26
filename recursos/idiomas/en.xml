@@ -1288,4 +1288,6 @@ Escape: close search first; then exit distraction-free mode</texto>
   <texto clave="Hacer una foto">Take a photo</texto>
   <texto clave="Elegir fotos">Choose photos</texto>
   <texto clave="Foto">Photo</texto>
+  <texto clave="Diagrama">Diagram</texto>
+  <texto clave="Ampliar">Enlarge</texto>
 </idioma>

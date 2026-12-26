@@ -32,7 +32,7 @@ En la lectura, un doble clic o un doble toque sobre un texto marcado como códig
 
 El botón **Código** y **Ctrl/Cmd+E** rodean lo seleccionado con comillas invertidas. Si la selección abarca varias líneas crean un bloque de código, que es lo que conserva cada línea al leer; con el bloque seleccionado, lo quitan. **Bloque de código** hace lo mismo con la línea en la que estás.
 
-Tras las comillas de apertura se puede indicar el lenguaje, y en la lectura el bloque sale en colores: palabras clave, cadenas, números, comentarios, funciones y tipos.
+Tras las comillas de apertura se puede indicar el lenguaje, y el bloque sale en colores, en la lectura y al escribir: palabras clave, cadenas, números, comentarios, funciones y tipos. En el editor, los [colores](#colores-del-editor) **Sobrio** y **Sin color** no lo colorean.
 
 ````markdown
 ```javascript
@@ -40,13 +40,38 @@ const saludo = () => console.log("Hola Markdown");
 ```
 ````
 
-Conoce JavaScript y TypeScript (`js`, `ts`), Python (`py`), Dart, Java y Kotlin, C y C++, C#, Go, Rust, Swift, PHP, Ruby, Bash (`sh`), PowerShell, SQL, JSON, YAML, CSS y HTML/XML. Con otro lenguaje, o sin él, el bloque se lee sin colores. Las exportaciones HTML y Word conservan los colores; el PDF, no.
+Conoce JavaScript y TypeScript (`js`, `ts`), Python (`py`), Dart, Java y Kotlin, C y C++, C#, Go, Rust, Swift, PHP, Ruby, Bash (`sh`), PowerShell, SQL, JSON, YAML, CSS y HTML/XML. Con otro lenguaje, o sin él, el bloque se lee sin colores. Las exportaciones HTML, PDF y Word conservan los colores.
 
 Las **notas al pie** se escriben `texto[^1]` y, en cualquier otro sitio de la nota, `[^1]: La nota.`. En la lectura la llamada sale como superíndice y las notas, numeradas al final; pulsar la llamada lleva a su nota y la flecha **↩** vuelve. La exportación HTML conserva los superíndices y los saltos; el PDF, los superíndices y la lista; en Word son notas al pie de Word.
 
 Notekat no interpreta HTML: lo muestra escrito, dentro o fuera del código, y así sale también al exportar. Hay tres excepciones: `<u>texto</u>` subraya, `<br>` salta de línea (útil dentro de una tabla) y un comentario `<!-- … -->` en una línea propia no se ve en la lectura ni se exporta.
 
 Si una nota traída de otro programa empieza por una cabecera YAML (`---`, unas claves con su valor y `---`), la lectura y la exportación la muestran como un bloque de código, no como una línea divisoria y un título.
+
+## Diagramas
+
+Un bloque de código con el lenguaje `mermaid` se ve en la lectura como un diagrama. Lo dibuja Notekat, sin conexión y con los colores del tema:
+
+````markdown
+```mermaid
+flowchart TD
+  A[Pedir presupuesto] --> B{¿Cabe?}
+  B -->|Sí| C([Empezar])
+  B -->|No| D[Buscar otro]
+  D -.-> A
+```
+````
+
+| Tipo | Qué admite |
+| --- | --- |
+| Flujo (`flowchart`, `graph`) | Las cuatro direcciones, las formas de caja más usadas, flechas y líneas continuas, de puntos y gruesas, con texto, y grupos con `subgraph`. |
+| Secuencia (`sequenceDiagram`) | Participantes y actores, mensajes, notas, activaciones, numeración y los marcos `loop`, `alt`, `opt`, `par`, `critical`, `break` y `rect`. |
+| Estados (`stateDiagram`, `stateDiagram-v2`) | Estados, transiciones con texto, inicio y fin, y estados compuestos. Con notas al margen se queda como código. |
+| Tarta (`pie`) | Título, valores y porcentajes. |
+
+Los colores propios de un diagrama (`style`, `classDef`) no se aplican. Los demás tipos de Mermaid, o un diagrama con algo que Notekat no reconoce, se quedan como código: nunca se dibuja uno a medias.
+
+Al pulsar un diagrama se abre **ampliado**, para acercarlo y moverlo; el botón de copiar copia su código. Las exportaciones HTML, PDF y Word llevan el dibujo.
 
 ## Compartir una nota
 

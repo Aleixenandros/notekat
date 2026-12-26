@@ -189,6 +189,18 @@ void main() {
     },
   );
 
+  test('El PDF colorea el código de un lenguaje conocido', () async {
+    Future<String> pdfDe(String lenguaje) async => legible(
+      (await plugin.exportar([
+        nota('a', 'A', '```$lenguaje\n/* dos\nlíneas */\nconst a = 1;\n```'),
+      ], FormatoExportacion.pdf)).bytes,
+    );
+    // El rojo de las palabras clave, 0xCF222E.
+    final rojo = RegExp(r'0\.811\d* 0\.133\d* 0\.18\d* rg');
+    expect(await pdfDe('js'), matches(rojo));
+    expect(await pdfDe(''), isNot(matches(rojo)));
+  });
+
   test('El HTML enlaza las notas del mismo archivo con anclas', () async {
     final html = utf8.decode(
       (await plugin.exportar([

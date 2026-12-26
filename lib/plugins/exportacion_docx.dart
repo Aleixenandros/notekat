@@ -12,6 +12,7 @@ import '../dominio/color_resaltado.dart';
 import '../dominio/coloreado_codigo.dart';
 import '../dominio/formatos_markdown.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'diagrama_exportado.dart';
 import 'ajustes_exportacion.dart';
 import 'exportacion_pdf.dart';
 import 'incrustaciones_exportacion.dart';
@@ -473,6 +474,10 @@ class MaquetaDocx {
       case 'ul' || 'ol':
         return _lista(nodo, sitio);
       case 'pre':
+        if (_diagramas[nodo.textContent] case final diagrama?
+            when esDiagrama(nodo)) {
+          return _parrafo(_diagrama(diagrama, sitio), sitio);
+        }
         return _parrafo(_codigo(nodo), sitio, estilo: 'Codigo');
       case 'blockquote':
         return _bloques(
@@ -892,6 +897,52 @@ class MaquetaDocx {
       ancho: (ancho * 9525 * escala).round(),
       alto: (alto * 9525 * escala).round(),
       orientacion: imagen.orientation,
+    );
+  }
+
+  /// Los diagramas de las notas, por su código.
+  final _diagramas = <String, ({DibujoDiagrama dibujo, Adjunto imagen})>{};
+
+  /// Dibuja los diagramas que haya en [nodos]. Hay que llamarlo antes de
+  /// [componer], que no puede esperar a que se pinten.
+  Future<void> prepararDiagramas(Iterable<md.Node> nodos) async {
+    for (final nodo in nodos) {
+      if (nodo is! md.Element) continue;
+      if (nodo.tag != 'pre') {
+        await prepararDiagramas(nodo.children ?? const []);
+      } else if (!_diagramas.containsKey(nodo.textContent)) {
+        final dibujo = diagramaDe(nodo);
+        if (dibujo == null) continue;
+        _diagramas[nodo.textContent] = (
+          dibujo: dibujo,
+          imagen: Adjunto.crear(
+            'diagrama.png',
+            await PinturaDiagrama.png(dibujo),
+          ),
+        );
+      }
+    }
+  }
+
+  String _diagrama(
+    ({DibujoDiagrama dibujo, Adjunto imagen}) diagrama,
+    _Sitio sitio,
+  ) {
+    final (:dibujo, :imagen) = diagrama;
+    final ruta = 'media/${imagen.id}.png';
+    _medios[ruta] = imagen;
+    final escala = [
+      1.0,
+      sitio.libre / (dibujo.ancho * 15),
+      _altoUtil * .8 / (dibujo.alto * 15),
+    ].reduce(math.min);
+    return _dibujo(
+      relacion: _parte.relacion('image', ruta),
+      nombre: imagen.nombre,
+      descripcion: dibujo.descripcion,
+      ancho: (dibujo.ancho * 9525 * escala).round(),
+      alto: (dibujo.alto * 9525 * escala).round(),
+      orientacion: PdfImageOrientation.topLeft,
     );
   }
 

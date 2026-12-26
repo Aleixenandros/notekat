@@ -14,6 +14,7 @@ import '../dominio/coloreado_codigo.dart';
 import '../dominio/formatos_markdown.dart';
 import '../dominio/nota.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'diagrama_exportado.dart';
 import 'ajustes_exportacion.dart';
 import '../dominio/adjunto.dart';
 import 'exportacion_docx.dart';
@@ -189,7 +190,7 @@ class PluginExportacion extends PluginNotekat {
       );
       if (ids.every(incrustados.contains)) return documento;
     } else if (formato == FormatoExportacion.docx) {
-      final (bytes, incrustados) = _docx(notas, ajustes, archivos, plan);
+      final (bytes, incrustados) = await _docx(notas, ajustes, archivos, plan);
       documento = ArchivoExportado(
         '${_nombreArchivo(notas)}.docx',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -305,7 +306,7 @@ class PluginExportacion extends PluginNotekat {
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\'${ajustes.imagen == null ? '' : ' data:'}">'
             '<title>${_escapar(nombre)}</title><style>body{font:16px/1.8 system-ui;max-width:850px;margin:48px auto;padding:24px;color:#262330}'
             'h1,h2,h3{line-height:1.3}article{margin-bottom:64px}pre,blockquote{padding:18px;background:#f5f2fa;border-radius:8px}'
-            'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
+            'pre{white-space:pre-wrap}img,.diagrama svg{max-width:100%;height:auto}.diagrama{margin:1em 0;break-inside:avoid}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
             '.notas-pie{margin-top:32px;padding-top:8px;border-top:1px solid #ddd;font-size:14px}sup a{text-decoration:none}'
             '${plan == null ? '' : _estiloIncrustadas}'
             '${_estiloColores(articulos.join())}'
@@ -430,6 +431,9 @@ class PluginExportacion extends PluginNotekat {
       return '<p>${_htmlSeguro(nodo.children ?? [], anclas, nota: nota)}</p>';
     }
     if (!permitidas.contains(nodo.tag)) return _escapar(nodo.textContent);
+    if (diagramaDe(nodo) case final dibujo?) {
+      return '<div class="diagrama">${PinturaDiagrama.svg(dibujo)}</div>';
+    }
     if (nodo.tag == 'input') {
       return nodo.attributes.containsKey('checked') ? '[x] ' : '[ ] ';
     }
@@ -574,12 +578,12 @@ class PluginExportacion extends PluginNotekat {
   }
 
   /// El documento de Word y los adjuntos que lleva dentro como imagen.
-  (Uint8List, Set<String>) _docx(
+  Future<(Uint8List, Set<String>)> _docx(
     List<Nota> notas,
     AjustesExportacion ajustes,
     Map<String, Adjunto> adjuntos,
     PlanIncrustaciones? plan,
-  ) {
+  ) async {
     final maqueta = MaquetaDocx(
       ajustes: ajustes,
       adjuntos: adjuntos,
@@ -588,17 +592,24 @@ class PluginExportacion extends PluginNotekat {
       ),
       plan: plan,
     );
+    final contenidos = [
+      for (final (indice, nota) in notas.indexed)
+        (
+          id: nota.id,
+          titulo: ajustes.titulo ? nota.titulo : null,
+          datos: ajustes.datos ? _datos(nota) : null,
+          nodos: plan?.raices[indice].nodos ?? _analizar(nota.contenido),
+          contenido: plan?.raices[indice],
+        ),
+    ];
+    // Word no dibuja SVG en todas sus versiones: los diagramas van en PNG.
+    await maqueta.prepararDiagramas([
+      for (final contenido in contenidos) ...contenido.nodos,
+      for (final incrustacion in plan?.incrustaciones ?? const <Incrustacion>[])
+        ...?incrustacion.contenido?.nodos,
+    ]);
     final bytes = maqueta.componer(
-      [
-        for (final (indice, nota) in notas.indexed)
-          (
-            id: nota.id,
-            titulo: ajustes.titulo ? nota.titulo : null,
-            datos: ajustes.datos ? _datos(nota) : null,
-            nodos: plan?.raices[indice].nodos ?? _analizar(nota.contenido),
-            contenido: plan?.raices[indice],
-          ),
-      ],
+      contenidos,
       titulo: notas.length == 1 ? notas.first.titulo : 'Notekat',
       fecha: notas
           .map((nota) => nota.modificadaEl)
@@ -752,7 +763,7 @@ class PluginExportacion extends PluginNotekat {
   );
 
   Uint8List _ods(List<Nota> notas) {
-    final constructor = XmlBuilder();
+    final constructor = XmlNodeBuilder();
     constructor.processing('xml', 'version="1.0" encoding="UTF-8"');
     constructor.element(
       'office:document-content',

@@ -1,5 +1,19 @@
 # Historial de cambios
 
+## [0.10.1] — 2026-12-26
+
+### Escribir y leer
+- **Diagramas.** Un bloque `mermaid` de flujo, de secuencia, de estados o de tarta se ve dibujado en la lectura, sin conexión. Al pulsarlo se amplía. [Qué admiten](documentacion/editor.md#diagramas).
+- **El código sale en colores también al escribir**, no solo al leer.
+
+### Exportar
+- Los diagramas van dibujados en HTML, PDF y Word.
+- **El PDF lleva el código en colores**, como ya hacían HTML y Word.
+
+### Archivos
+- En Android, guardar una exportación encima de un archivo que ya existe lo sustituye entero. Antes podían quedar restos del anterior o perderse el archivo.
+- Al importar, un archivo del ZIP que no se puede leer sale en **Archivos omitidos**. Antes daba una nota vacía.
+
 ## [0.10.0] — 2026-12-26
 
 ### En el teléfono

@@ -31,6 +31,7 @@ class ControladorTextoNota extends TextEditingController {
   AnalisisVivo? _analisisVivo;
   String? _textoResaltado;
   List<TramoMarkdown> _tramos = const [];
+  List<TramoCodigo> _codigo = const [];
   String _consulta = '';
   bool _distinguirMayusculas = false;
   String? _textoAnalizado;
@@ -77,7 +78,9 @@ class ControladorTextoNota extends TextEditingController {
     final estilos = EsquemaEditor.estilos(context, esquema);
     if (estilos.isNotEmpty && _textoResaltado != text) {
       _textoResaltado = text;
-      _tramos = ResaltadoMarkdown.analizar(text);
+      final analisis = ResaltadoMarkdown.analizarConCodigo(text);
+      _tramos = analisis.tramos;
+      _codigo = analisis.codigo;
     }
     final resaltado = TextStyle(
       backgroundColor: Theme.of(context).colorScheme.primary
@@ -107,6 +110,9 @@ class ControladorTextoNota extends TextEditingController {
                       )
                     : propio,
               ),
+        // El esquema sobrio apaga los colores, también los del código.
+        if (estilos.isNotEmpty && esquema != 'sobrio')
+          ...ResaltadoMarkdown.estilosCodigo(context, _codigo),
         for (final coincidencia in coincidencias)
           (
             inicio: coincidencia.start,
@@ -225,6 +231,7 @@ class ControladorTextoNota extends TextEditingController {
       for (final tramo in analisis.tramos)
         if (estiloDe(tramo) case final estilo?)
           (inicio: tramo.inicio, fin: tramo.fin, estilo: estilo),
+      ...ResaltadoMarkdown.estilosCodigo(context, analisis.codigo),
     ];
     for (final pieza in analisis.piezas) {
       if (activa(pieza.posicion, pieza.posicion + 1)) continue;

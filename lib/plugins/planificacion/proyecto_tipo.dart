@@ -29,7 +29,7 @@ class ProyectoTipo {
     final idsHitos = {
       for (final (i, hito) in hitos.indexed) hito.id: 'h${i + 1}',
     };
-    final b = XmlBuilder();
+    final b = XmlNodeBuilder();
     b.processing('xml', 'version="1.0" encoding="UTF-8"');
     Map<String, String> llenos(Map<String, String> atributos) => {
       for (final a in atributos.entries)

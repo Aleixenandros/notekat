@@ -13,6 +13,9 @@ import 'package:markdown/markdown.dart' as md;
 import '../../dominio/aviso_destacado.dart';
 import '../../dominio/casillas.dart';
 import '../../dominio/coloreado_codigo.dart';
+import '../../dominio/diagramas/diagrama.dart';
+import 'bloque_diagrama.dart';
+import 'pintor_diagrama.dart';
 import '../../dominio/formatos_markdown.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../tema_aplicacion.dart';
@@ -465,12 +468,21 @@ class _EstadoBloqueCodigo extends State<BloqueCodigo> {
   List<Ficha>? _fichas;
   (String, String?)? _de;
 
-  TextSpan _coloreado(BuildContext context) {
+  /// Lo que dibuja un bloque `mermaid`; nulo si es otro lenguaje o si pide
+  /// algo que Notekat no dibuja, y entonces se lee el código.
+  DibujoDiagrama? _dibujo;
+
+  void _leer() {
     final clave = (widget.codigo, widget.lenguaje);
-    if (_de != clave) {
-      _de = clave;
-      _fichas = ColoreadoCodigo.fichas(widget.codigo, widget.lenguaje);
-    }
+    if (_de == clave) return;
+    _de = clave;
+    _dibujo = widget.lenguaje == Diagrama.lenguaje
+        ? PinturaDiagrama.leer(widget.codigo)
+        : null;
+    _fichas = ColoreadoCodigo.fichas(widget.codigo, widget.lenguaje);
+  }
+
+  TextSpan _coloreado(BuildContext context) {
     final estilos = TemaAplicacion.estilosCodigo(context);
     return TextSpan(
       children: [
@@ -484,32 +496,41 @@ class _EstadoBloqueCodigo extends State<BloqueCodigo> {
   Widget build(BuildContext context) => RevelarAlPasar(
     construir: (context, visible) {
       final codigo = widget.codigo;
+      _leer();
+      final dibujo = _dibujo;
       // Con ratón el botón aparece al pasar; sin él se le reserva su sitio.
       final fijo = !RendererBinding.instance.mouseTracker.mouseIsConnected;
       // El botón queda fuera: pulsarlo dos veces no cuenta como doble clic.
       return Stack(
         children: [
-          Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (toque) {
-              if (toque.buttons == kPrimaryButton) _toques.abajo(toque);
-            },
-            onPointerUp: _toques.arriba,
-            onPointerCancel: (_) => _toques.cancelar(),
-            child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                16,
-                16,
-                fijo ? 44 : 16,
-                16,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                // Se selecciona con el resto de la nota.
-                child: Text.rich(_coloreado(context), style: widget.estilo),
+          if (dibujo != null)
+            Padding(
+              // Deja libre el sitio del botón de copiar.
+              padding: const EdgeInsets.fromLTRB(8, 40, 8, 12),
+              child: BloqueDiagrama(dibujo: dibujo),
+            )
+          else
+            Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (toque) {
+                if (toque.buttons == kPrimaryButton) _toques.abajo(toque);
+              },
+              onPointerUp: _toques.arriba,
+              onPointerCancel: (_) => _toques.cancelar(),
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  16,
+                  16,
+                  fijo ? 44 : 16,
+                  16,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  // Se selecciona con el resto de la nota.
+                  child: Text.rich(_coloreado(context), style: widget.estilo),
+                ),
               ),
             ),
-          ),
           PositionedDirectional(
             top: 6,
             end: 6,

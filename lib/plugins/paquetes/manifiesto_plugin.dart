@@ -377,7 +377,7 @@ class ManifiestoPlugin {
       );
 
   String aXml() {
-    final b = XmlBuilder();
+    final b = XmlNodeBuilder();
     b.processing('xml', 'version="1.0" encoding="UTF-8"');
     void texto(String elemento, String valor) {
       if (valor.isNotEmpty) b.element(elemento, nest: valor);

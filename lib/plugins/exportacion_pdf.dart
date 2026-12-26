@@ -10,9 +10,11 @@ import 'package:pdf/widgets.dart' as pdf;
 
 import '../dominio/adjunto.dart';
 import '../dominio/color_resaltado.dart';
+import '../dominio/coloreado_codigo.dart';
 import '../dominio/destino_enlace.dart';
 import '../dominio/formatos_markdown.dart';
 import '../idiomas/gestor_idiomas.dart';
+import 'diagrama_exportado.dart';
 import 'incrustaciones_exportacion.dart';
 
 /// Las fuentes del PDF, leídas de los recursos una sola vez por sesión.
@@ -241,6 +243,9 @@ class MaquetaPdf {
   static const tamano = 11.0;
   static const acento = PdfColor.fromInt(0xFF7051B8);
   static const _sangria = 16.0;
+
+  /// Deja el texto de un diagrama al tamaño del de la nota.
+  static const _escalaDiagrama = tamano / Medidas.letra;
   static const _tamanosTitulo = [20.0, 17.0, 15.0, 13.0, 12.0, 11.0];
 
   static String anclaDe(String id) => 'nota-$id';
@@ -382,6 +387,49 @@ class MaquetaPdf {
     }
   }
 
+  /// Los mismos colores que la lectura con el tema claro.
+  static const _coloresCodigo = {
+    TipoFicha.palabraClave: PdfColor.fromInt(0xFFCF222E),
+    TipoFicha.literal: PdfColor.fromInt(0xFF0550AE),
+    TipoFicha.cadena: PdfColor.fromInt(0xFF0A3069),
+    TipoFicha.numero: PdfColor.fromInt(0xFF0550AE),
+    TipoFicha.comentario: PdfColor.fromInt(0xFF6E7781),
+    TipoFicha.funcion: PdfColor.fromInt(0xFF8250DF),
+    TipoFicha.tipo: PdfColor.fromInt(0xFF953800),
+    TipoFicha.propiedad: PdfColor.fromInt(0xFF0550AE),
+    TipoFicha.etiqueta: PdfColor.fromInt(0xFF116329),
+  };
+
+  /// El código de [bloque] en líneas, cada una con sus trozos de color. Se
+  /// lee entero antes de partirlo: un comentario puede ocupar varias.
+  static List<List<pdf.InlineSpan>> _lineasCodigo(md.Element bloque) {
+    final codigo = bloque.textContent
+        .replaceFirst(RegExp(r'\n$'), '')
+        .replaceAll('\t', '    ');
+    final clase = (bloque.children ?? const <md.Node>[])
+        .whereType<md.Element>()
+        .firstOrNull
+        ?.attributes['class'];
+    final lineas = [<pdf.InlineSpan>[]];
+    for (final ficha in ColoreadoCodigo.fichas(
+      codigo,
+      ColoreadoCodigo.lenguaje(clase),
+    )) {
+      final color = _coloresCodigo[ficha.tipo];
+      for (final (indice, trozo) in ficha.texto.split('\n').indexed) {
+        if (indice > 0) lineas.add([]);
+        if (trozo.isEmpty) continue;
+        lineas.last.add(
+          pdf.TextSpan(
+            text: trozo,
+            style: color == null ? null : pdf.TextStyle(color: color),
+          ),
+        );
+      }
+    }
+    return lineas;
+  }
+
   List<pdf.Widget> _bloque(md.Node nodo, double sangria) {
     pdf.Widget sangrar(pdf.Widget widget) => sangria == 0
         ? widget
@@ -424,8 +472,20 @@ class MaquetaPdf {
       case 'ul' || 'ol':
         return _lista(nodo, sangria);
       case 'pre':
-        final lineas = nodo.textContent.replaceAll('\t', '    ').split('\n');
-        if (lineas.length > 1 && lineas.last.isEmpty) lineas.removeLast();
+        if (diagramaDe(nodo) case final dibujo?) {
+          return [
+            sangrar(
+              pdf.SvgImage(
+                svg: PinturaDiagrama.svg(dibujo),
+                width: dibujo.ancho * _escalaDiagrama,
+                height: math.min(dibujo.alto * _escalaDiagrama, altoImagen),
+                customFontLookup: (_, _, _) => texto,
+              ),
+            ),
+            pdf.SizedBox(height: 10),
+          ];
+        }
+        final lineas = _lineasCodigo(nodo);
         return [
           for (final (indice, linea) in lineas.indexed)
             sangrar(
@@ -438,9 +498,17 @@ class MaquetaPdf {
                   8,
                   indice == lineas.length - 1 ? 6 : 0,
                 ),
-                child: pdf.Text(
-                  linea.isEmpty ? ' ' : linea,
-                  style: pdf.TextStyle(font: mono, fontSize: 9, lineSpacing: 2),
+                child: pdf.RichText(
+                  text: pdf.TextSpan(
+                    style: pdf.TextStyle(
+                      font: mono,
+                      fontSize: 9,
+                      lineSpacing: 2,
+                    ),
+                    children: linea.isEmpty
+                        ? const [pdf.TextSpan(text: ' ')]
+                        : linea,
+                  ),
                 ),
               ),
             ),

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notekat/aplicacion/controlador_boveda.dart';
 import 'package:notekat/aplicacion_notekat.dart';
+import 'package:notekat/dominio/coloreado_codigo.dart';
 import 'package:notekat/idiomas/gestor_idiomas.dart';
 import 'package:notekat/interfaz/edicion/controlador_texto_nota.dart';
 import 'package:notekat/interfaz/edicion/resaltado_markdown.dart';
@@ -71,6 +72,81 @@ void main() {
     ResaltadoMarkdown.analizar('* **a** `b` [[c]] *d* _e_\n' * 5000);
     ResaltadoMarkdown.analizar('${'`*_[' * 900}\n' * 10);
     expect(reloj.elapsedMilliseconds, lessThan(3000));
+  });
+
+  group('Código en colores', () {
+    List<(String, TipoFicha)> codigo(String texto) => [
+      for (final t in ResaltadoMarkdown.analizarConCodigo(texto).codigo)
+        (texto.substring(t.inicio, t.fin), t.tipo),
+    ];
+
+    test('en los bloques con un lenguaje conocido, vallas aparte', () {
+      const texto = 'a\n```python\ndef uno():\n    # nota\n```\nfin "x"';
+      final partes = codigo(texto);
+      expect(partes.map((p) => p.$1).join(), 'def uno():\n    # nota\n');
+      expect(partes, contains(('def', TipoFicha.palabraClave)));
+      expect(partes, contains(('# nota', TipoFicha.comentario)));
+      expect(codigo('```\ndef uno()\n```'), isEmpty);
+      expect(codigo('```raro\ndef uno()\n```'), isEmpty);
+      expect(codigo('```python'), isEmpty);
+      expect(codigo('```python\n```'), isEmpty);
+    });
+
+    test('mientras se escribe, sin cerrar el bloque', () {
+      expect(codigo('~~~ js\nconst a').first, (
+        'const',
+        TipoFicha.palabraClave,
+      ));
+    });
+
+    test('dos bloques iguales, cada uno en su sitio', () {
+      const bloque = '```js\nconst a = 1;\n```\n';
+      final tramos = ResaltadoMarkdown.analizarConCodigo('$bloque$bloque')
+          .codigo;
+      final mitad = tramos.length ~/ 2;
+      for (var i = 0; i < mitad; i++) {
+        expect(tramos[i + mitad].inicio, tramos[i].inicio + bloque.length);
+        expect(tramos[i + mitad].tipo, tramos[i].tipo);
+      }
+    });
+
+    testWidgets('en el editor, con y sin vista viva; no en sobrio', (p) async {
+      late BuildContext contexto;
+      await p.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (c) {
+              contexto = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      const texto = '```js\nconst a = 1;\n```';
+      final control = ControladorTextoNota(text: texto);
+      addTearDown(control.dispose);
+      List<TextSpan> trozos() {
+        final raiz = control.buildTextSpan(
+          context: contexto,
+          withComposing: false,
+        );
+        expect(raiz.toPlainText(), texto);
+        return raiz.children!.cast<TextSpan>();
+      }
+
+      final clave = TemaAplicacion.estilosCodigo(
+        contexto,
+      )[TipoFicha.palabraClave]!.color;
+      Color? deConst() =>
+          trozos().firstWhere((s) => s.text == 'const').style!.color;
+      expect(deConst(), clave);
+      control.vistaViva = true;
+      expect(deConst(), clave);
+      control
+        ..vistaViva = false
+        ..esquema = 'sobrio';
+      expect(trozos().every((s) => s.style?.color != clave), isTrue);
+    });
   });
 
   testWidgets('Los colores se leen en todos los temas', (p) async {
