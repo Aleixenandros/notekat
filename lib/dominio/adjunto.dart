@@ -72,6 +72,12 @@ class Adjunto {
   bool get esAudio => tipoMime.startsWith('audio/');
   bool get esVideo => tipoMime.startsWith('video/');
   String get enlace => 'adjunto:$id';
+
+  /// El identificador que lleva [enlace], sin lo que diga cómo se ve, como
+  /// `#invert`.
+  static String idDeEnlace(String enlace) =>
+      enlace.substring('adjunto:'.length).split('#').first;
+
   String get rutaExportada => 'adjuntos/$id/$nombre';
   String get enlaceExportado =>
       Uri(path: rutaExportada)

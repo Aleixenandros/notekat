@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../dominio/clave_busqueda.dart';
 import '../../dominio/nota.dart';
 import '../../dominio/ruta_carpeta.dart';
 import '../../idiomas/gestor_idiomas.dart';
@@ -188,7 +189,9 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
     if (_enComandos || consulta.isEmpty) return const [];
     return [
       for (final guardada in widget.busquedas)
-        if (Autocompletado.clave(guardada.titulo).contains(consulta)) guardada,
+        if (Autocompletado.clave(guardada.titulo)
+            .contains(patronClave(consulta)))
+          guardada,
     ];
   }
 
@@ -200,9 +203,10 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
     final porTitulo = <Nota>[];
     final porContenido = <Nota>[];
     for (final nota in widget.notas) {
-      if (Autocompletado.clave(nota.titulo).contains(consulta)) {
+      if (Autocompletado.clave(nota.titulo).contains(patronClave(consulta))) {
         porTitulo.add(nota);
-      } else if (Autocompletado.clave(nota.contenido).contains(consulta)) {
+      } else if (Autocompletado.clave(nota.contenido)
+          .contains(patronClave(consulta))) {
         porContenido.add(nota);
       }
     }
@@ -212,12 +216,12 @@ class _EstadoAperturaRapida extends State<AperturaRapida> {
   String? _fragmento(Nota nota) {
     final consulta = Autocompletado.clave(_busqueda.trim());
     if (consulta.isEmpty ||
-        Autocompletado.clave(nota.titulo).contains(consulta)) {
+        Autocompletado.clave(nota.titulo).contains(patronClave(consulta))) {
       return null;
     }
     final texto = nota.contenido.replaceAll(RegExp(r'\s+'), ' ');
     // La clave tiene la misma longitud: el fragmento sale del original.
-    final posicion = Autocompletado.clave(texto).indexOf(consulta);
+    final posicion = Autocompletado.clave(texto).indexOf(patronClave(consulta));
     if (posicion < 0) return null;
     final inicio = math.max(0, posicion - 28);
     final fin = math.min(texto.length, posicion + consulta.length + 80);

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
+import '../../dominio/color_resaltado.dart';
 import 'edicion_tablas.dart';
 
 enum FormatoLinea { encabezado, lista, listaNumerada, tarea, cita }
@@ -60,6 +61,81 @@ abstract final class OperacionesMarkdown {
     );
   }
 
+  static final _yaResaltado = RegExp(
+    r'(?<![\w=])==(?=[^\s=])(?:(?!==|\n).)+?(?<=\S)==(?![\w=])',
+  );
+
+  /// Resalta la selección en [color], o en el de siempre. Si ya está dentro
+  /// de un resaltado, lo cambia de color; con el que tenía, o sin elegir
+  /// ninguno, lo quita.
+  static TextEditingValue resaltar(
+    TextEditingValue valor,
+    String relleno, {
+    ColorResaltado? color,
+  }) {
+    // El amarillo es el de siempre y no necesita decirse.
+    final signo = color == null || color == ColorResaltado.amarillo
+        ? ''
+        : color.signo;
+    final seleccion = valor.selection;
+    final previo = seleccion.isValid
+        ? _yaResaltado
+              .allMatches(valor.text)
+              .where(
+                (m) => m.start <= seleccion.start && m.end >= seleccion.end,
+              )
+              .firstOrNull
+        : null;
+    if (previo == null) return rodear(valor, '==$signo', '==', relleno);
+    final anterior = ColorResaltado.en(previo[0]!, 2)?.signo ?? '';
+    final texto = previo[0]!.substring(
+      2 + anterior.length,
+      previo[0]!.length - 2,
+    );
+    final anteriorEfectivo = anterior == ColorResaltado.amarillo.signo
+        ? ''
+        : anterior;
+    final abre = color == null || signo == anteriorEfectivo ? '' : '==$signo';
+    return TextEditingValue(
+      text: valor.text.replaceRange(
+        previo.start,
+        previo.end,
+        '$abre$texto${abre.isEmpty ? '' : '=='}',
+      ),
+      selection: TextSelection(
+        baseOffset: previo.start + abre.length,
+        extentOffset: previo.start + abre.length + texto.length,
+      ),
+    );
+  }
+
+  /// Un aviso destacado de la clase [tipo] con lo seleccionado, o con
+  /// [relleno] elegido para escribir encima.
+  static TextEditingValue aviso(
+    TextEditingValue valor,
+    String tipo,
+    String relleno,
+  ) {
+    final elegido = valor.selection.isValid
+        ? valor.selection.textInside(valor.text).trim()
+        : '';
+    final cabecera = '> [!$tipo]\n';
+    final cuerpo = (elegido.isEmpty ? relleno : elegido)
+        .split('\n')
+        .map((linea) => linea.isEmpty ? '>' : '> $linea')
+        .join('\n');
+    return insertarBloque(
+      valor,
+      '$cabecera$cuerpo',
+      elegir: elegido.isEmpty
+          ? TextRange(
+              start: cabecera.length + 2,
+              end: cabecera.length + cuerpo.length,
+            )
+          : null,
+    );
+  }
+
   /// Principio y final de las líneas que toca la selección.
   static (int, int) _lineas(TextEditingValue valor) {
     final seleccion = valor.selection;
@@ -100,7 +176,10 @@ abstract final class OperacionesMarkdown {
         RegExp(r'\*\*(?=\S)(.+?)(?<=\S)\*\*'),
         RegExp(r'(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)'),
         RegExp(r'~~(?=\S)(.+?)(?<=\S)~~'),
-        RegExp(r'==(?=\S)(.+?)(?<=\S)=='),
+        RegExp(
+          '==(?:${ColorResaltado.values.map((c) => c.signo).join('|')})?'
+          r'(?=\S)(.+?)(?<=\S)==',
+        ),
         RegExp(r'<u>(.+?)</u>', caseSensitive: false),
         RegExp(r'(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)'),
         RegExp(r'(?<![\w_])_(?=[^\s_])([^_]+?)(?<=\S)_(?![\w_])'),
@@ -126,7 +205,8 @@ abstract final class OperacionesMarkdown {
     var (inicio, fin) = (seleccion.start, seleccion.end);
     for (var crecio = true; crecio;) {
       crecio = false;
-      for (final (abre, cierra) in const [
+      for (final (abre, cierra) in [
+        for (final color in ColorResaltado.values) ('==${color.signo}', '=='),
         ('**', '**'),
         ('__', '__'),
         ('~~', '~~'),

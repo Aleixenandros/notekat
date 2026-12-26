@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_fondo">#FFFFFF</color>
+    <color name="widget_boton">#EFF3F9</color>
+    <color name="widget_texto">#10203A</color>
+    <color name="widget_acento">#1D4F9E</color>
+    <color name="widget_sobre_acento">#FFFFFF</color>
+    <color name="icono_acceso">#1D4F9E</color>
+</resources>

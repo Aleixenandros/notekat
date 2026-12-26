@@ -53,13 +53,14 @@ class BusquedaGuardada {
   BusquedaGuardada copiar({
     String? nombre,
     String? carpeta,
+    String? etiqueta,
     OrdenNotas? orden,
   }) => BusquedaGuardada(
     id: id,
     nombre: nombre ?? this.nombre,
     consulta: consulta,
     carpeta: carpeta ?? this.carpeta,
-    etiqueta: etiqueta,
+    etiqueta: etiqueta ?? this.etiqueta,
     favoritas: favoritas,
     orden: orden ?? this.orden,
   );
@@ -280,6 +281,21 @@ extension BusquedasGuardadas on ControladorBoveda {
     }
     _cambio();
     return true;
+  }
+
+  /// Las búsquedas guardadas siguen a su etiqueta cuando cambia de nombre.
+  void _seguirEtiqueta(String vieja, String nueva) {
+    if (!busquedasGuardadas.any(
+      (guardada) => EtiquetasNota.contiene(vieja, guardada.etiqueta),
+    )) {
+      return;
+    }
+    _escribirBusquedas([
+      for (final guardada in busquedasGuardadas)
+        guardada.copiar(
+          etiqueta: EtiquetasNota.mover(guardada.etiqueta, vieja, nueva),
+        ),
+    ]);
   }
 
   /// Las búsquedas guardadas siguen a su carpeta cuando cambia de nombre o

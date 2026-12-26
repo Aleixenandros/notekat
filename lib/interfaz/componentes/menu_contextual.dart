@@ -45,7 +45,10 @@ class _EstadoMenuContextual extends State<MenuContextual> {
         child: IconButton(
           tooltip: widget.descripcion,
           focusNode: _foco,
-          visualDensity: VisualDensity.compact,
+          // Donde los botones son para el dedo, este también.
+          visualDensity:
+              IconButtonTheme.of(context).style?.visualDensity ??
+              VisualDensity.compact,
           padding: widget.compacto ? EdgeInsets.zero : null,
           constraints: widget.compacto
               ? const BoxConstraints.tightFor(width: 28, height: 28)

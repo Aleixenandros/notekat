@@ -8,6 +8,9 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* canal_portapapeles;
+  // Lo que ha llegado de otros programas y Dart aún no ha pedido.
+  FlMethodChannel* canal_entrada;
+  GPtrArray* pendientes;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -45,9 +48,56 @@ static void llamada_portapapeles_cb(FlMethodChannel* canal,
       g_object_ref(llamada));
 }
 
+static void llamada_entrada_cb(FlMethodChannel* canal,
+                               FlMethodCall* llamada,
+                               gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (g_strcmp0(fl_method_call_get_name(llamada), "pendientes") != 0) {
+    fl_method_call_respond_not_implemented(llamada, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) lista = fl_value_new_list();
+  for (guint i = 0; i < self->pendientes->len; i++) {
+    const gchar* dato =
+        static_cast<const gchar*>(g_ptr_array_index(self->pendientes, i));
+    g_autoptr(FlValue) entrada = fl_value_new_map();
+    fl_value_set_string_take(entrada, "argumento", fl_value_new_string(dato));
+    fl_value_append(lista, entrada);
+  }
+  g_ptr_array_set_size(self->pendientes, 0);
+  fl_method_call_respond_success(llamada, lista, nullptr);
+}
+
+// Implements GApplication::open. Llega también lo que se abre con Notekat ya
+// en marcha: el segundo proceso lo entrega aquí y termina.
+static void my_application_open(GApplication* application,
+                                GFile** archivos,
+                                gint cantidad,
+                                const gchar* pista) {
+  MyApplication* self = MY_APPLICATION(application);
+  for (gint i = 0; i < cantidad; i++) {
+    gchar* ruta = g_file_get_path(archivos[i]);
+    g_ptr_array_add(self->pendientes,
+                    ruta != nullptr ? ruta : g_file_get_uri(archivos[i]));
+  }
+  g_application_activate(application);
+  if (self->canal_entrada != nullptr) {
+    fl_method_channel_invoke_method(self->canal_entrada, "llega", nullptr,
+                                    nullptr, nullptr, nullptr);
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+
+  // Dos procesos escribirían a la vez en la misma bóveda: volver a abrir
+  // Notekat enseña la ventana que ya hay.
+  GList* ventanas = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (ventanas != nullptr) {
+    gtk_window_present(GTK_WINDOW(ventanas->data));
+    return;
+  }
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
@@ -110,6 +160,12 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(
       self->canal_portapapeles, llamada_portapapeles_cb, nullptr, nullptr);
 
+  self->canal_entrada = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "notekat/entrada", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->canal_entrada, llamada_entrada_cb, self, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -121,6 +177,16 @@ static gboolean my_application_local_command_line(GApplication* application,
   // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
 
+  // Otra bóveda en otra ventana, a petición expresa.
+  gchar** entradas = self->dart_entrypoint_arguments;
+  if (entradas[0] != nullptr && g_str_equal(entradas[0], "--otra-ventana")) {
+    g_application_set_flags(
+        application, static_cast<GApplicationFlags>(
+                         g_application_get_flags(application) |
+                         G_APPLICATION_NON_UNIQUE));
+    entradas++;
+  }
+
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
     g_warning("Failed to register: %s", error->message);
@@ -128,7 +194,21 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
+  // Las rutas se resuelven desde la carpeta de quien llama. Las opciones no
+  // son archivos.
+  g_autoptr(GPtrArray) archivos = g_ptr_array_new_with_free_func(g_object_unref);
+  for (; *entradas != nullptr; entradas++) {
+    if (!g_str_has_prefix(*entradas, "-")) {
+      g_ptr_array_add(archivos, g_file_new_for_commandline_arg(*entradas));
+    }
+  }
+  if (archivos->len > 0) {
+    g_application_open(application,
+                       reinterpret_cast<GFile**>(archivos->pdata),
+                       static_cast<gint>(archivos->len), "");
+  } else {
+    g_application_activate(application);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -157,11 +237,14 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->canal_portapapeles);
+  g_clear_object(&self->canal_entrada);
+  g_clear_pointer(&self->pendientes, g_ptr_array_unref);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
@@ -169,7 +252,9 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication* self) {}
+static void my_application_init(MyApplication* self) {
+  self->pendientes = g_ptr_array_new_with_free_func(g_free);
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
@@ -178,7 +263,13 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // En depuración, «flutter run» convive con el Notekat instalado.
+#ifdef NDEBUG
+  const int opciones = G_APPLICATION_HANDLES_OPEN;
+#else
+  const int opciones = G_APPLICATION_HANDLES_OPEN | G_APPLICATION_NON_UNIQUE;
+#endif
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     opciones, nullptr));
 }

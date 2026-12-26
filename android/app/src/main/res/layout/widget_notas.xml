@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fondo"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:padding="6dp">
+
+    <TextView
+        android:id="@+id/widget_nueva"
+        style="@style/BotonWidget"
+        android:background="@drawable/widget_boton_principal"
+        android:drawableStart="@drawable/ic_nota_nueva"
+        android:drawableTint="@color/widget_sobre_acento"
+        android:text="@string/nota_nueva"
+        android:textColor="@color/widget_sobre_acento" />
+
+    <TextView
+        android:id="@+id/widget_hoy"
+        style="@style/BotonWidget"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_boton"
+        android:drawableStart="@drawable/ic_nota_hoy"
+        android:drawableTint="@color/widget_texto"
+        android:text="@string/nota_hoy"
+        android:textColor="@color/widget_texto" />
+</LinearLayout>

@@ -486,12 +486,13 @@ void main() {
       expect(p.takeException(), isNull);
     });
 
-    testWidgets('En el móvil el botón cabe y comparte', (p) async {
+    testWidgets('En el móvil se comparte desde el menú de la nota', (p) async {
       for (final ancho in [320.0, 360.0, 390.0]) {
         await preparar(p, movil: true, ventana: Size(ancho, 760));
-        expect(boton, findsOneWidget, reason: 'a $ancho px');
         expect(p.takeException(), isNull, reason: 'a $ancho px');
-        await p.tap(boton);
+        await p.tap(find.byTooltip('Opciones de la nota'));
+        await p.pumpAndSettle();
+        await p.tap(find.byKey(const Key('menu-compartir')));
         await p.pumpAndSettle();
         await p.tap(find.byKey(const Key('compartir-texto')));
         await p.pumpAndSettle();

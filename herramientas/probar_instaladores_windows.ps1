@@ -44,13 +44,51 @@ function Comprobar-Salida($proceso) {
     }
 }
 
+# Con la aplicación abierta, lo que se abre desde fuera lo recoge esa ventana:
+# el segundo proceso termina y la nota acaba en la bóveda del primero.
+function Comprobar-Entrada($ejecutable) {
+    $nota = Join-Path $env:RUNNER_TEMP "Nota de fuera $([Guid]::NewGuid().ToString('N')).md"
+    Set-Content $nota 'Texto de otro programa' -Encoding utf8
+    $aplicacion = Start-Process $ejecutable -PassThru
+    try {
+        Start-Sleep -Seconds 5
+        $segundo = Start-Process $ejecutable -ArgumentList "`"$nota`"" -PassThru
+        $null = $segundo.Handle
+        if (-not $segundo.WaitForExit(15000)) {
+            Stop-Process -Id $segundo.Id
+            throw 'El archivo abierto desde fuera ha arrancado una segunda aplicación'
+        }
+        Comprobar-Salida $segundo
+        $carpetaNotas = Join-Path (Split-Path $testigo) 'notes'
+        $encontrada = $null
+        for ($intento = 0; $intento -lt 15 -and -not $encontrada; $intento++) {
+            Start-Sleep -Seconds 1
+            $encontrada = Get-ChildItem $carpetaNotas -Recurse -Filter (Split-Path $nota -Leaf) -ErrorAction SilentlyContinue
+        }
+        if (-not $encontrada) { throw 'La nota abierta desde fuera no ha llegado a la bóveda' }
+        $aplicacion.CloseMainWindow() | Out-Null
+        if (-not $aplicacion.WaitForExit(10000)) { throw 'La aplicación no se cierra tras recibir un archivo' }
+    } finally {
+        if (-not $aplicacion.HasExited) { Stop-Process -Id $aplicacion.Id -ErrorAction SilentlyContinue }
+    }
+}
+
+function Comprobar-Registro {
+    $orden = (Get-Item 'Registry::HKEY_LOCAL_MACHINE\Software\Classes\notekat\shell\open\command').GetValue('')
+    if ($orden -ne "`"$carpeta\notekat.exe`" `"%1`"") { throw "Los enlaces notekat no están registrados: $orden" }
+    $abrirCon = Get-Item 'Registry::HKEY_LOCAL_MACHINE\Software\Classes\.md\OpenWithProgids'
+    if ('Notekat.markdown' -notin $abrirCon.GetValueNames()) { throw 'Notekat no se ofrece para abrir los .md' }
+}
+
 function Comprobar-Instalacion {
     foreach ($archivo in @('notekat.exe', 'flutter_windows.dll', 'vcruntime140.dll', 'data/flutter_assets/AssetManifest.bin')) {
         if (-not (Test-Path (Join-Path $carpeta $archivo))) { throw "Falta $archivo" }
     }
     $acceso = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Notekat/Notekat.lnk'
     if (-not (Test-Path $acceso)) { throw 'Falta el acceso del menú Inicio' }
+    Comprobar-Registro
     Abrir-Aplicacion (Join-Path $carpeta 'notekat.exe')
+    Comprobar-Entrada (Join-Path $carpeta 'notekat.exe')
     $datosAnteriores = Get-Content $bovedaAnterior -Raw | ConvertFrom-Json -AsHashtable
     if ($datosAnteriores.preferencias['prueba_instalador'] -ne 'Conservar la bóveda') {
         throw 'No se han conservado las preferencias'
@@ -59,6 +97,7 @@ function Comprobar-Instalacion {
 
 function Comprobar-Desinstalacion {
     if (Test-Path (Join-Path $carpeta 'notekat.exe')) { throw 'El ejecutable sigue instalado' }
+    if (Test-Path 'Registry::HKEY_LOCAL_MACHINE\Software\Classes\notekat') { throw 'Los enlaces notekat siguen registrados' }
     if ((Get-Content $testigo) -ne 'Conservar las notas del usuario') { throw 'Se han modificado los datos del usuario' }
 }
 

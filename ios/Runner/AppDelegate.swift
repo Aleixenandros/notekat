@@ -13,6 +13,8 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
+    EntradaExterna.unica.conectar(engineBridge.applicationRegistrar.messenger())
+
     // El HTML copiado en otra aplicación, para pegarlo con su formato.
     FlutterMethodChannel(
       name: "notekat/portapapeles",

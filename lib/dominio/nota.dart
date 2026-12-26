@@ -1,5 +1,6 @@
 import 'package:markdown/markdown.dart' as md;
 
+import 'color_resaltado.dart';
 import 'destino_enlace.dart';
 import 'formatos_markdown.dart';
 
@@ -69,10 +70,18 @@ class Nota {
   /// lugar de su identificador.
   String get extracto => _extractos[this] ??= contenido
       .replaceAllMapped(
-        RegExp(r'!?\[((?:\\.|[^\]\\])*)\]\(adjunto:[a-f0-9]{64}\)'),
+        RegExp(r'!?\[((?:\\.|[^\]\\])*)\]\(adjunto:[a-f0-9]{64}(?:#\w+)?\)'),
         (enlace) => enlace[1]!,
       )
-      .replaceAll(RegExp(r'</?u>|==', caseSensitive: false), '')
+      .replaceAll(ColorResaltado.enMarca, '')
+      .replaceAll(
+        RegExp(
+          r'</?u>|==|^ {0,3}>[ \t]*\[!.+?\][-+]?',
+          multiLine: true,
+          caseSensitive: false,
+        ),
+        '',
+      )
       .replaceAll(RegExp(r'[#*_>`\[\]]'), '')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
@@ -148,6 +157,47 @@ String _sinCodigo(String value) {
         ),
         blank,
       );
+}
+
+/// Las etiquetas de una nota, `#nombre` o `#grupo/nombre`.
+abstract final class EtiquetasNota {
+  static final _valida = RegExp(r'^[\p{L}\p{N}_/-]+$', unicode: true);
+
+  static bool esValida(String etiqueta) =>
+      _valida.hasMatch(etiqueta) &&
+      !etiqueta.startsWith('/') &&
+      !etiqueta.endsWith('/') &&
+      !etiqueta.contains('//');
+
+  /// Si [etiqueta] es [grupo] o está dentro: `obra/planos` lo está en `obra`.
+  static bool contiene(String grupo, String etiqueta) =>
+      etiqueta == grupo || etiqueta.startsWith('$grupo/');
+
+  /// Cómo queda [etiqueta] al llamar [nueva] a [vieja], también si está
+  /// dentro de ella.
+  static String mover(String etiqueta, String vieja, String nueva) =>
+      contiene(vieja, etiqueta)
+      ? '$nueva${etiqueta.substring(vieja.length)}'
+      : etiqueta;
+
+  /// [contenido] con la etiqueta [vieja], y las que tenga dentro, con el
+  /// nombre [nueva]. Lo que está escrito como código no cambia.
+  static String renombrar(String contenido, String vieja, String nueva) {
+    final buscable = _sinCodigo(contenido);
+    var resultado = contenido;
+    final halladas = RegExp(
+      '(?<=^|\\s)#(${RegExp.escape(vieja)})(?=/|(?![\\p{L}\\p{N}_-]))',
+      unicode: true,
+    ).allMatches(buscable).toList();
+    for (final etiqueta in halladas.reversed) {
+      resultado = resultado.replaceRange(
+        etiqueta.start + 1,
+        etiqueta.end,
+        nueva,
+      );
+    }
+    return resultado;
+  }
 }
 
 class SintaxisEnlaceInterno extends md.InlineSyntax {

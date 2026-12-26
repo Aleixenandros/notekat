@@ -20,14 +20,18 @@ import '../aplicacion/importacion.dart'
         LoteImportacion,
         PlanImportacion,
         archivosDeZip,
+        extensionesTexto,
         leerLote;
 import 'componentes/escucha_diferida.dart';
 import 'componentes/menu_color.dart';
 import 'edicion/adjuntos_entrantes.dart';
+import 'componentes/dialogo_guardar_entrada.dart';
 import 'componentes/dialogo_importacion.dart';
 import 'componentes/dialogo_incrustadas.dart';
 import 'componentes/selector_carpeta.dart';
 import '../compartir/compartir.dart';
+import '../entrada/archivo_externo.dart';
+import '../entrada/entrada_externa.dart';
 import '../datos/ubicacion_boveda.dart';
 import 'tema_aplicacion.dart';
 import 'componentes/vista_mapa.dart';
@@ -35,7 +39,12 @@ import 'componentes/editor_nota.dart';
 import 'componentes/inspector_nota.dart';
 import 'componentes/panel_boveda.dart';
 import 'componentes/controles_ventana.dart';
+import 'componentes/boton_crear.dart';
+import 'componentes/botones_telefono.dart';
+import 'componentes/tarjetas_pestanas.dart';
 import 'componentes/cabecera_boveda.dart';
+import 'componentes/menu_contextual.dart';
+import 'componentes/ruta_nota.dart';
 import 'componentes/compartir_nota.dart';
 import 'componentes/separador_panel.dart';
 import 'componentes/pestanas_notas.dart';
@@ -63,6 +72,7 @@ import 'modulos/panel_opciones.dart';
 import '../datos/notas_bienvenida.dart';
 import '../dominio/clave_busqueda.dart';
 import '../dominio/coincidencias_busqueda.dart';
+import '../dominio/enlace_notekat.dart';
 import '../dominio/espacio.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
@@ -83,6 +93,7 @@ part 'pantalla_espacio/acciones_notas.dart';
 part 'pantalla_espacio/barras.dart';
 part 'pantalla_espacio/busquedas_guardadas.dart';
 part 'pantalla_espacio/comandos.dart';
+part 'pantalla_espacio/entrada.dart';
 part 'pantalla_espacio/importacion.dart';
 
 class PantallaEspacio extends StatefulWidget {
@@ -110,6 +121,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   double _anchoBoveda = 256;
   bool _operacionArchivo = false;
   bool _sinDistracciones = false;
+
+  /// El panel de formato está en el sitio del teclado.
+  bool _panelFormato = false;
   String _modulo = 'notas';
   String _seccionOpciones = 'apariencia';
   int _aperturasOpciones = 0;
@@ -126,12 +140,17 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   /// Desde las notas, el botón Atrás sale; desde lo demás, vuelve a ellas.
   bool get _enInicio =>
       !c.cargada ||
-      (_modulo == 'notas' && !c.mapaVisible && !_concentracionActiva);
+      (_modulo == 'notas' &&
+          !c.mapaVisible &&
+          !_concentracionActiva &&
+          !_panelFormato);
 
   void _retroceder() {
     final estructura = _estructura.currentState;
     if (estructura?.isDrawerOpen ?? false) {
       estructura!.closeDrawer();
+    } else if (_editor.currentState?.panelAbierto ?? false) {
+      _editor.currentState!.cerrarPanel();
     } else if (_concentracionActiva) {
       _alternarConcentracion();
     } else if (_modulo != 'notas') {
@@ -142,6 +161,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   final _focoPantalla = FocusNode(debugLabel: 'pantalla');
+
+  /// Siempre la misma función: el buzón la compara al dejar de escuchar.
+  late final Future<void> Function(EntradaExterna) _alEntrar = _atenderEntrada;
 
   /// En macOS, Control mueve el cursor dentro de cualquier texto: allí los
   /// atajos van con Cmd; en los demás sistemas, con Control.
@@ -268,6 +290,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_teclaSinFoco);
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
+    // Lo que se abra desde fuera necesita la pantalla ya puesta.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) BuzonEntrada.instancia.escuchar(_alEntrar);
+    });
   }
 
   /// Lo que llega de otra aplicación se aplica solo; se avisa de lo que pide
@@ -372,6 +398,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _calendario.dispose();
     _origenesTareas.dispose();
     c.avisosDisco.removeListener(_avisarCambiosExternos);
+    BuzonEntrada.instancia.dejar(_alEntrar);
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_teclaSinFoco);
     _focoPantalla.dispose();
@@ -559,6 +586,13 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                         (mostrarInspector ? 243 : 0))
                     .clamp(240.0, 480.0);
             final anchoBoveda = _anchoBoveda.clamp(240.0, maximoBoveda);
+            // Al escribir con el teclado en pantalla, el sitio es del texto:
+            // vuelven al guardarlo o al pasar a leer.
+            final conFlotantes =
+                !amplio &&
+                !_concentracionActiva &&
+                !_panelFormato &&
+                !_escribiendoConTeclado(context);
             // Extractos, orden y etiquetas se ponen al día al dejar de escribir.
             final sidebar = EscuchaDiferida(
               controlador: c,
@@ -571,6 +605,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                 accionesCarpeta: _accionesCarpeta,
                 accionesColumna: _accionesColumna(),
                 accionesBusqueda: _accionesBusqueda,
+                accionesEtiqueta: _accionesEtiqueta,
                 alGuardarBusqueda: _guardarBusqueda,
                 vueltaALista: _vueltaALista,
                 alMoverCarpeta: _moverCarpeta,
@@ -610,7 +645,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                       mostrarInspector: mostrarInspector,
                       inspectorAcoplable: inspectorAcoplable,
                     ),
-                    Divider(),
+                    // En el teléfono, la cabecera es parte de la nota.
+                    if (!(_esTelefono && _enNota)) Divider(),
                     if (_operacionArchivo)
                       LinearProgressIndicator(minHeight: 2),
                     AvisoSoloLectura(controlador: c),
@@ -630,120 +666,150 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
                         ],
                       ),
                     Expanded(
-                      child: Row(
+                      child: Stack(
                         children: [
-                          if (amplio)
-                            Visibility(
-                              visible: !_concentracionActiva,
-                              maintainState: true,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _barraLateral(context),
-                                  if (mostrarBoveda) ...[
-                                    SizedBox(
-                                      key: const Key('columna-boveda'),
-                                      width: anchoBoveda,
-                                      child: sidebar,
-                                    ),
-                                    SeparadorPanel(
-                                      key: const Key('separador-boveda'),
-                                      ancho: anchoBoveda,
-                                      minimo: 240,
-                                      maximo: maximoBoveda,
-                                      alCambiar: (ancho) =>
-                                          setState(() => _anchoBoveda = ancho),
-                                      alTerminar: () => c.configurar(
-                                        'ancho_boveda',
-                                        _anchoBoveda,
-                                      ),
-                                    ),
-                                  ] else
-                                    VerticalDivider(width: 1),
-                                  if (anchoPestanas > 0)
-                                    SizedBox(
-                                      width: anchoPestanas,
-                                      child: _columnaPestanas(),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          Expanded(
-                            // Solo con la estructura: lo que muestra el
-                            // texto escucha por su cuenta (AUD-25).
-                            child: Column(
+                          Positioned.fill(
+                            // La nota pasa por debajo de los botones y deja
+                            // hueco al final; lo demás termina antes.
+                            bottom: conFlotantes && !_enNota
+                                ? _BarrasPantalla._altoFlotante
+                                : 0,
+                            child: Row(
                               children: [
-                                if (_modulo == 'notas' &&
-                                    !c.mapaVisible &&
-                                    _soloEjemplos)
-                                  _primerosPasos(context),
-                                Expanded(
-                                  child: _modulo != 'notas'
-                                      // Un módulo puede mostrar texto de
-                                      // las notas (casillas, menciones).
-                                      ? ListenableBuilder(
-                                          listenable: c,
-                                          builder: (_, _) => _panelModulo(),
-                                        )
-                                      : c.mapaVisible
-                                      ? VistaMapa(controller: c)
-                                      : c.notaSeleccionada == null
-                                      ? _estadoVacio(context)
-                                      : EditorNota(
-                                          key: _editor,
-                                          sinDistracciones:
-                                              _concentracionActiva,
-                                          nota: c.notaSeleccionada!,
-                                          controller: c,
-                                          alRenombrar: () => _renombrarNota(
-                                            c.notaSeleccionada!,
+                                if (amplio)
+                                  Visibility(
+                                    visible: !_concentracionActiva,
+                                    maintainState: true,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _barraLateral(context),
+                                        if (mostrarBoveda) ...[
+                                          SizedBox(
+                                            key: const Key('columna-boveda'),
+                                            width: anchoBoveda,
+                                            child: sidebar,
                                           ),
-                                          acciones: _accionesNotas([
-                                            c.notaSeleccionada!,
-                                          ]),
-                                          compartir: BotonCompartir(
-                                            key: _botonCompartir,
-                                            formas: _formasCompartir(
-                                              c.notaSeleccionada!,
+                                          SeparadorPanel(
+                                            key: const Key('separador-boveda'),
+                                            ancho: anchoBoveda,
+                                            minimo: 240,
+                                            maximo: maximoBoveda,
+                                            alCambiar: (ancho) => setState(
+                                              () => _anchoBoveda = ancho,
+                                            ),
+                                            alTerminar: () => c.configurar(
+                                              'ancho_boveda',
+                                              _anchoBoveda,
+                                            ),
+                                          ),
+                                        ] else
+                                          VerticalDivider(width: 1),
+                                        if (anchoPestanas > 0)
+                                          SizedBox(
+                                            width: anchoPestanas,
+                                            child: _columnaPestanas(),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                Expanded(
+                                  // Solo con la estructura: lo que muestra el
+                                  // texto escucha por su cuenta (AUD-25).
+                                  child: Column(
+                                    children: [
+                                      if (_modulo == 'notas' &&
+                                          !c.mapaVisible &&
+                                          _soloEjemplos)
+                                        _primerosPasos(context),
+                                      Expanded(
+                                        child: _modulo != 'notas'
+                                            // Un módulo puede mostrar texto de
+                                            // las notas (casillas, menciones).
+                                            ? ListenableBuilder(
+                                                listenable: c,
+                                                builder: (_, _) =>
+                                                    _panelModulo(),
+                                              )
+                                            : c.mapaVisible
+                                            ? VistaMapa(controller: c)
+                                            : c.notaSeleccionada == null
+                                            ? _estadoVacio(context)
+                                            : EditorNota(
+                                                key: _editor,
+                                                sinDistracciones:
+                                                    _concentracionActiva,
+                                                conHerramientas: !_esTelefono,
+                                                conPie: amplio,
+                                                alCambiarPanel: (abierto) =>
+                                                    setState(
+                                                      () => _panelFormato =
+                                                          abierto,
+                                                    ),
+                                                espacioInferior: conFlotantes
+                                                    ? _BarrasPantalla
+                                                          ._altoFlotante
+                                                    : 0,
+                                                nota: c.notaSeleccionada!,
+                                                controller: c,
+                                                alRenombrar: () =>
+                                                    _renombrarNota(
+                                                      c.notaSeleccionada!,
+                                                    ),
+                                                acciones: _accionesNotas([
+                                                  c.notaSeleccionada!,
+                                                ]),
+                                                compartir: BotonCompartir(
+                                                  key: _botonCompartir,
+                                                  formas: _formasCompartir(
+                                                    c.notaSeleccionada!,
+                                                  ),
+                                                ),
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (mostrarInspector)
+                                  Visibility(
+                                    visible: !_concentracionActiva,
+                                    maintainState: true,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        VerticalDivider(width: 1),
+                                        SizedBox(
+                                          key: const Key('columna-detalles'),
+                                          width: 242,
+                                          child: EscuchaDiferida(
+                                            controlador: c,
+                                            construir: (_) => InspectorNota(
+                                              alOcultar: _alternarInspector,
+                                              controller: c,
+                                              nota: c.notaSeleccionada!,
+                                              alEncabezado: (offset) => _editor
+                                                  .currentState
+                                                  ?.irAEncabezado(offset),
+                                              alMencion: _abrirEnPosicion,
                                             ),
                                           ),
                                         ),
-                                ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                          if (mostrarInspector)
-                            Visibility(
-                              visible: !_concentracionActiva,
-                              maintainState: true,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  VerticalDivider(width: 1),
-                                  SizedBox(
-                                    key: const Key('columna-detalles'),
-                                    width: 242,
-                                    child: EscuchaDiferida(
-                                      controlador: c,
-                                      construir: (_) => InspectorNota(
-                                        alOcultar: _alternarInspector,
-                                        controller: c,
-                                        nota: c.notaSeleccionada!,
-                                        alEncabezado: (offset) => _editor
-                                            .currentState
-                                            ?.irAEncabezado(offset),
-                                        alMencion: _abrirEnPosicion,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          if (conFlotantes)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: _botonesFlotantes(context),
                             ),
                         ],
                       ),
                     ),
-                    if (!amplio && !_concentracionActiva)
-                      _navegacionMovil(context),
                   ],
                 ),
               ),
@@ -762,6 +828,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       titulo: titulo,
       contenido: contenido,
       enCarpeta: enCarpeta,
+      conPlantilla: true,
     );
     // Se crea para escribir: lo primero que se teclee va al cuerpo.
     WidgetsBinding.instance
@@ -831,7 +898,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     final cuerpo = claveBusqueda(nota.contenido);
     final posiciones = [
       for (final palabra in palabras)
-        if (cuerpo.indexOf(palabra) case final lugar when lugar >= 0) lugar,
+        if (cuerpo.indexOf(patronClave(palabra)) case final lugar
+            when lugar >= 0)
+          lugar,
     ];
     return posiciones.isEmpty ? null : posiciones.reduce(min);
   }

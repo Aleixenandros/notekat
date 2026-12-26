@@ -335,10 +335,25 @@ void main() {
       );
       seleccionada = c.notaSeleccionada!;
       pestana = find.byKey(ValueKey('pestana-${seleccionada.id}'));
-      probador.view.physicalSize = const Size(390, 844);
+      probador.view.physicalSize = const Size(700, 844);
       await probador.pumpAndSettle();
       expect(pestana.hitTestable(), findsOneWidget);
       expect(probador.getRect(pestana).bottom, lessThanOrEqualTo(44));
+      // En el teléfono, la cabecera dice cuántas hay y las enseña al tocarla.
+      probador.view.physicalSize = const Size(390, 844);
+      await probador.pumpAndSettle();
+      expect(pestana, findsNothing);
+      final numero = find.byKey(const Key('movil-pestanas'));
+      expect(
+        find.descendant(
+          of: numero,
+          matching: find.text('${c.notasAbiertas.length}'),
+        ),
+        findsOneWidget,
+      );
+      await probador.tap(numero);
+      await probador.pumpAndSettle();
+      expect(pestana, findsOneWidget);
       expect(probador.takeException(), isNull);
     },
   );

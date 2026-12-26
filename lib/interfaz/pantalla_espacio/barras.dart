@@ -1,6 +1,6 @@
 part of '../pantalla_espacio.dart';
 
-/// Barras, columnas y estados de la pantalla: lateral, superior, de concentración, pestañas, navegación móvil, primeros pasos y estado vacío.
+/// Barras, columnas y estados de la pantalla: lateral, superior, de concentración, pestañas, botones flotantes, primeros pasos y estado vacío.
 extension _BarrasPantalla on _EstadoPantallaEspacio {
   Widget _barraLateral(BuildContext context) => Container(
     width: 50,
@@ -342,42 +342,78 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
     ),
   );
 
-  Future<void> _mostrarPestanasVerticales() => showModalBottomSheet<void>(
+  /// Con grupos y fijadas, la lista los enseña mejor que las tarjetas.
+  Future<void> _mostrarPestanas() => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (hoja) => FractionallySizedBox(
-      heightFactor: .68,
-      child: SafeArea(
-        child: ListenableBuilder(
-          listenable: c,
-          builder: (_, _) => Column(
-            children: [
-              ListTile(
-                title: Text(t('Pestañas')),
-                trailing: IconButton(
-                  tooltip: t('Organizar pestañas'),
-                  icon: const Icon(Icons.tune),
-                  onPressed: () {
+    builder: (hoja) {
+      void elegir(String id) {
+        _cambiarModulo('notas');
+        c.mostrarMapa(false);
+        c.seleccionarNota(id);
+        Navigator.pop(hoja);
+      }
+
+      return FractionallySizedBox(
+        heightFactor: c.pestanasAvanzadas ? .68 : .86,
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: c,
+            builder: (_, _) {
+              // Cerrada la última, no queda nada que elegir.
+              if (c.notasAbiertas.isEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (hoja.mounted && (ModalRoute.isCurrentOf(hoja) ?? false)) {
                     Navigator.pop(hoja);
-                    _cambiarModulo('pestanas');
-                  },
-                ),
-              ),
-              Expanded(
-                child: _listaPestanas(
-                  vertical: true,
-                  alSeleccionar: (id) {
-                    c.seleccionarNota(id);
-                    Navigator.pop(hoja);
-                  },
-                ),
-              ),
-            ],
+                  }
+                });
+              }
+              return Column(
+                children: [
+                  ListTile(
+                    title: Text(t('Pestañas')),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (c.notasAbiertas.length > 1 &&
+                            c.notaSeleccionada != null)
+                          TextButton(
+                            onPressed: () =>
+                                c.cerrarOtrasPestanas(c.notaSeleccionada!.id),
+                            child: Text(t('Cerrar las demás')),
+                          ),
+                        if (c.pestanasAvanzadas)
+                          IconButton(
+                            tooltip: t('Organizar pestañas'),
+                            icon: const Icon(Icons.tune),
+                            onPressed: () {
+                              Navigator.pop(hoja);
+                              _cambiarModulo('pestanas');
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: c.pestanasAvanzadas
+                        ? _listaPestanas(vertical: true, alSeleccionar: elegir)
+                        : TarjetasPestanas(
+                            notas: c.notasAbiertas,
+                            seleccionada: c.notaSeleccionada?.id,
+                            alSeleccionar: elegir,
+                            alCerrar: c.cerrarPestana,
+                            alColocar: (nota, detrasDe) =>
+                                c.colocarPestana(nota, detrasDe: detrasDe),
+                          ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 
   Widget _barraSuperior(
@@ -392,6 +428,7 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
         _modulo == 'notas' && !c.mapaVisible && c.notasAbiertas.isNotEmpty;
     final escritorio = VentanaEscritorio.instancia.activa;
     if (_concentracionActiva) return _barraConcentracion(context);
+    if (_esTelefono && _enNota) return _cabeceraTelefono(context);
     return SizedBox(
       key: const Key('cabecera-espacio'),
       height: amplio ? TemaAplicacion.altoCabecera : 44,
@@ -436,7 +473,7 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
                 ? Tooltip(
                     message: t('Ver pestañas'),
                     child: InkWell(
-                      onTap: _mostrarPestanasVerticales,
+                      onTap: _mostrarPestanas,
                       child: Row(
                         children: [
                           const Icon(Icons.expand_more, size: 18),
@@ -477,7 +514,8 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
                     ),
                   ),
           ),
-          if (conPestanas && !mostrarBoveda)
+          // Sin sitio para las columnas, crear es cosa del botón flotante.
+          if (conPestanas && amplio && !mostrarBoveda)
             IconButton(
               tooltip: t('Nueva nota'),
               onPressed: _crearNota,
@@ -530,130 +568,211 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
     );
   }
 
-  Widget _botonRotulado({
-    required Key clave,
-    required IconData icono,
-    required String texto,
-    required String descripcion,
-    required VoidCallback alPulsar,
-  }) => Tooltip(
-    message: descripcion,
-    // Para el lector de pantalla es un botón, como los otros dos de la barra.
-    child: Semantics(
-      button: true,
-      child: InkWell(
-        key: clave,
-        onTap: alPulsar,
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icono, size: 22),
-                const SizedBox(height: 2),
-                Text(
-                  texto,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-              ],
-            ),
+  /// Un teléfono: las dos cabeceras de la nota caben en una. Con los
+  /// controles de la ventana de escritorio no hay sitio y siguen aparte.
+  bool get _esTelefono =>
+      MediaQuery.sizeOf(context).width < EditorNota.anchoCompacto &&
+      !VentanaEscritorio.instancia.activa;
+
+  bool get _enNota =>
+      _modulo == 'notas' && !c.mapaVisible && c.notaSeleccionada != null;
+
+  /// La única cabecera de la nota en el teléfono: dónde está, pasar de leer a
+  /// escribir y su menú, que recoge lo demás.
+  Widget _cabeceraTelefono(BuildContext context) {
+    final nota = c.notaSeleccionada!;
+    final leyendo = c.modoEditor == ModoEditor.leer;
+    final otroModo = leyendo ? ModoEditor.editar : ModoEditor.leer;
+    return SizedBox(
+      key: const Key('cabecera-espacio'),
+      height: 52,
+      child: IconButtonTheme(
+        // Con el dedo, cada botón necesita su sitio.
+        data: const IconButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size.square(48)),
+            visualDensity: VisualDensity.standard,
           ),
         ),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: t('Abrir bóveda'),
+              icon: const Icon(Icons.menu_rounded),
+              onPressed: () => _estructura.currentState?.openDrawer(),
+            ),
+            Expanded(
+              child: RutaNota(nota: nota, controlador: c),
+            ),
+            AccesoCambiosPorRevisar(
+              controlador: c,
+              alVerPapelera: _verPapelera,
+              conTexto: false,
+            ),
+            _indicadorGuardado(),
+            if (!nota.eliminada)
+              IconButton(
+                key: ValueKey('modo-${otroModo.name}'),
+                tooltip: t(leyendo ? 'Editar' : 'Leer'),
+                onPressed: () => c.cambiarModoEditor(otroModo),
+                icon: Icon(
+                  leyendo
+                      ? Icons.edit_outlined
+                      : Icons.chrome_reader_mode_outlined,
+                  size: 20,
+                ),
+              ),
+            MenuContextual(
+              descripcion: t('Opciones de la nota'),
+              acciones: _accionesNotas([nota]),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
       ),
-    ),
+    );
+  }
+
+  /// Cuántas pestañas hay abiertas, en un recuadro, como en los navegadores.
+  Widget _numeroPestanas(int cantidad) => Builder(
+    builder: (context) {
+      final color = IconTheme.of(context).color!;
+      return Container(
+        width: 21,
+        height: 21,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border.all(color: color, width: 1.6),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          cantidad > 99 ? '99' : '$cantidad',
+          // El recuadro no crece con la letra del sistema.
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1,
+            fontWeight: FontWeight.w700,
+            fontFeatures: TemaAplicacion.cifrasTabulares,
+            color: color,
+          ),
+        ),
+      );
+    },
   );
 
-  /// En el teléfono, con el teclado en pantalla sobre una nota que se está
-  /// editando: el editor baja su barra de formato hasta el teclado.
+  /// En una pantalla táctil, con el teclado sobre una nota que se está
+  /// editando: el sitio es para el texto. En el teléfono, además, el editor
+  /// baja su barra de formato hasta el teclado.
   bool _escribiendoConTeclado(BuildContext context) {
     final nota = c.notaSeleccionada;
     return MediaQuery.viewInsetsOf(context).bottom > 0 &&
-        MediaQuery.sizeOf(context).width < EditorNota.anchoCompacto &&
-        _modulo == 'notas' &&
-        !c.mapaVisible &&
-        nota != null &&
-        !nota.eliminada &&
+        _enNota &&
+        !nota!.eliminada &&
         c.modoEditor != ModoEditor.leer;
   }
 
-  Widget _navegacionMovil(BuildContext context) {
-    // Mientras se escribe, su sitio es para el texto: vuelve al guardar el
-    // teclado o al pasar a leer.
-    if (_escribiendoConTeclado(context)) return const SizedBox.shrink();
+  static const _margenFlotante = 12.0;
+
+  /// Lo que tapan los botones flotantes por abajo.
+  static const _altoFlotante = BotonCrear.tamano + _margenFlotante * 2;
+
+  void _deslizarPestanas(DragEndDetails gesto) {
+    final velocidad = gesto.primaryVelocity ?? 0;
+    if (velocidad.abs() < 200 || c.pestanasVisibles.length < 2) return;
+    HapticFeedback.selectionClick();
+    // Hacia la izquierda, la siguiente: como al pasar una página.
+    c.recorrerPestanas(atras: velocidad > 0);
+  }
+
+  Widget _botonCapsula(BuildContext context, String id) {
     final primario = Theme.of(context).colorScheme.primary;
+    final (icono, nombre) = BotonesTelefono.capsula[id]!;
     final enMapa = _modulo == 'notas' && c.mapaVisible;
-    return ColoredBox(
-      color: TemaAplicacion.sidebar(context),
-      // El tabulador recorre la barra de un tirón: sin el grupo, el texto de
-      // la nota, que llega hasta su altura, se colaba entre dos botones.
-      child: FocusTraversalGroup(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final elegido = switch (id) {
+      'mapa' => enMapa,
+      'tareas' => _modulo == 'tareas',
+      _ => false,
+    };
+    final abiertas = c.notasAbiertas.length;
+    return IconButton(
+      key: Key('movil-$id'),
+      constraints: _medidaCapsula,
+      tooltip: t(nombre),
+      isSelected: elegido,
+      onPressed: switch (id) {
+        // Buscar aquí es buscar entre las notas, no dentro de la abierta.
+        'buscar' => _aperturaRapida,
+        'pestanas' => abiertas == 0 ? null : _mostrarPestanas,
+        'mapa' => () {
+          _cambiarModulo('notas');
+          c.mostrarMapa(!c.mapaVisible);
+        },
+        'hoy' => _abrirNotaDiaria,
+        'en-nota' =>
+          _enNota ? () => _editor.currentState?.abrirBusqueda() : null,
+        'tareas' => () => _cambiarModulo('tareas'),
+        _ => _alternarTema,
+      },
+      icon: id == 'pestanas' && abiertas > 0
+          ? _numeroPestanas(abiertas)
+          : Icon(
+              elegido && id == 'mapa' ? Icons.hub : icono,
+              size: 22,
+              color: elegido ? primario : null,
+            ),
+    );
+  }
+
+  static const _medidaCapsula = BoxConstraints.tightFor(width: 50, height: 48);
+
+  /// Los botones que flotan sobre la nota: a la izquierda, a dónde ir; a la
+  /// derecha, crear.
+  Widget _botonesFlotantes(BuildContext context) {
+    final tema = Theme.of(context);
+    final primario = tema.colorScheme.primary;
+    // El tabulador los recorre de un tirón: sin el grupo, el texto de la
+    // nota, que pasa por debajo, se colaba entre dos botones.
+    return FocusTraversalGroup(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          _margenFlotante,
+          16,
+          _margenFlotante,
+        ),
+        child: Row(
           children: [
-            Divider(),
-            // La altura la marca el rótulo: con el texto del sistema ampliado
-            // la barra crece lo necesario en vez de recortarlo.
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Row(
-                // Cuatro huecos iguales: en 320 px y en alemán los nombres se
-                // recortan en vez de desbordar la barra.
-                children: [
-                  // Las dos acciones de siempre, con su nombre: buscar aquí es
-                  // buscar entre las notas, no dentro de la abierta.
-                  Expanded(
-                    child: Center(
-                      child: _botonRotulado(
-                        clave: const Key('movil-nueva'),
-                        icono: Icons.note_add_outlined,
-                        texto: t('Nueva'),
-                        descripcion: t('Nueva nota'),
-                        alPulsar: _crearNota,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: _botonRotulado(
-                        clave: const Key('movil-buscar'),
-                        icono: Icons.search_rounded,
-                        texto: t('Buscar notas'),
-                        descripcion: t('Buscar notas'),
-                        alPulsar: _aperturaRapida,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: IconButton(
-                        key: const Key('movil-mapa'),
-                        tooltip: t('Mapa de ideas'),
-                        isSelected: enMapa,
-                        onPressed: () {
-                          _cambiarModulo('notas');
-                          c.mostrarMapa(!c.mapaVisible);
-                        },
-                        icon: Icon(Icons.hub_outlined, size: 22),
-                        selectedIcon: Icon(
-                          Icons.hub,
-                          size: 22,
-                          color: primario,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: PopupMenuButton<String>(
+            GestureDetector(
+              // Deslizar sobre ella pasa de una pestaña a otra.
+              onHorizontalDragEnd: _enNota ? _deslizarPestanas : null,
+              child: Material(
+                key: const Key('capsula-movil'),
+                color: TemaAplicacion.elevada(context),
+                elevation: 4,
+                shadowColor: Colors.black.withValues(alpha: .5),
+                shape: StadiumBorder(
+                  side: BorderSide(color: tema.dividerColor),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final id in BotonesTelefono.enCapsula(c))
+                        _botonCapsula(context, id),
+                      PopupMenuButton<String>(
                         key: const Key('movil-modulos'),
                         tooltip: t('Módulos'),
-                        icon: Icon(Icons.apps_rounded, size: 22),
+                        style: const ButtonStyle(
+                          fixedSize: WidgetStatePropertyAll(Size(50, 48)),
+                        ),
+                        icon: Icon(
+                          Icons.apps_rounded,
+                          size: 22,
+                          color: _modulo == 'notas' ? null : primario,
+                        ),
                         initialValue: _modulosDisponibles.containsKey(_modulo)
                             ? _modulo
                             : 'notas',
@@ -666,8 +785,8 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
                               value: entrada.key,
                               child: Text(t(entrada.value)),
                             ),
-                          // Sin barra lateral, el cambio de apariencia
-                          // espera aquí, a un toque.
+                          // Sin barra lateral, el cambio de apariencia espera
+                          // aquí, a un toque.
                           const PopupMenuDivider(),
                           PopupMenuItem(
                             key: const Key('movil-tema'),
@@ -695,10 +814,38 @@ extension _BarrasPantalla on _EstadoPantallaEspacio {
                           ),
                         ],
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
+            ),
+            const Spacer(),
+            BotonCrear(
+              key: const Key('movil-nueva'),
+              descripcion: t('Crear'),
+              alMantener: _crearNota,
+              acciones: [
+                ..._accionesPlantilla(),
+                MenuItemButton(
+                  key: const Key('crear-tarea'),
+                  leadingIcon: const Icon(Icons.add_task, size: 20),
+                  onPressed: _crearTarea,
+                  child: Text(t('Nueva tarea')),
+                ),
+                MenuItemButton(
+                  key: const Key('crear-nota-de-hoy'),
+                  leadingIcon: const Icon(Icons.today_outlined, size: 20),
+                  onPressed: _abrirNotaDiaria,
+                  child: Text(t('Nota de hoy')),
+                ),
+                // La más usada, la más cercana al pulgar.
+                MenuItemButton(
+                  key: const Key('crear-nota'),
+                  leadingIcon: const Icon(Icons.note_add_outlined, size: 20),
+                  onPressed: _crearNota,
+                  child: Text(t('Nueva nota')),
+                ),
+              ],
             ),
           ],
         ),

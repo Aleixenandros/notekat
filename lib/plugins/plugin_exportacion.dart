@@ -8,6 +8,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
 import 'package:xml/xml.dart';
 
+import '../dominio/aviso_destacado.dart';
+import '../dominio/color_resaltado.dart';
 import '../dominio/coloreado_codigo.dart';
 import '../dominio/formatos_markdown.dart';
 import '../dominio/nota.dart';
@@ -306,6 +308,7 @@ class PluginExportacion extends PluginNotekat {
             'pre{white-space:pre-wrap}img{max-width:100%;height:auto}a{color:#7051b8}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:10px}'
             '.notas-pie{margin-top:32px;padding-top:8px;border-top:1px solid #ddd;font-size:14px}sup a{text-decoration:none}'
             '${plan == null ? '' : _estiloIncrustadas}'
+            '${_estiloColores(articulos.join())}'
             '${_estiloMarca(ajustes)}</style></head><body>${_marcaHtml(ajustes)}'
             '${articulos.join()}'
             '</body></html>';
@@ -336,6 +339,29 @@ class PluginExportacion extends PluginNotekat {
       '.incrustada{margin:16px 0;padding:8px 16px;border-left:3px solid #7051b8;background:rgba(112,81,184,.05);border-radius:4px}'
       '.incrustada-titulo{margin:0 0 4px;font-size:13px;font-weight:600;color:#7051b8}'
       '.incrustada-aviso{font-style:italic;color:#6b6573}';
+
+  /// Los del resaltado y los avisos que haya en [cuerpo]; el archivo no lleva
+  /// los que no usa.
+  static String _estiloColores(String cuerpo) => [
+    for (final color in ColorResaltado.values)
+      if (cuerpo.contains('<mark class="${color.name}">'))
+        'mark.${color.name}{background:#${color.claro}}',
+    for (final clase in ClaseAviso.values)
+      if (cuerpo.contains('<blockquote class="aviso ${clase.name}">'))
+        '.${clase.name}{border-left:4px solid ${_tintaAviso(clase)};background:#f7f6fa}',
+  ].join();
+
+  static String _tintaAviso(ClaseAviso clase) => switch (clase) {
+    ClaseAviso.nota || ClaseAviso.pendiente => '#1d5fb8',
+    ClaseAviso.resumen => '#0b6b64',
+    ClaseAviso.consejo => '#14694a',
+    ClaseAviso.importante || ClaseAviso.ejemplo => '#7a3fb5',
+    ClaseAviso.hecho => '#2f6b3a',
+    ClaseAviso.pregunta => '#7f4c00',
+    ClaseAviso.atencion => '#a3450b',
+    ClaseAviso.peligro => '#b3261e',
+    ClaseAviso.cita => '#566579',
+  };
 
   /// Fuera del código, cada salto de línea se ve como en la lectura. Los
   /// enlaces `[[Título]]` a otra nota del archivo llevan a su `<article>`;
@@ -415,6 +441,15 @@ class PluginExportacion extends PluginNotekat {
           : _escapar(nodo.attributes['alt'] ?? '');
     }
     var atributos = '';
+    if (nodo.tag == 'mark') {
+      final color = ColorResaltado.deClase(nodo.attributes['class']);
+      if (color != null) atributos = ' class="${color.name}"';
+    }
+    if (nodo.tag == 'blockquote') {
+      final clase = ClaseAviso.values
+          .asNameMap()[nodo.attributes[CitaOAviso.atributo]];
+      if (clase != null) atributos = ' class="aviso ${clase.name}"';
+    }
     if (en?.contenido.anclaTitulo(nodo) case final ancla?) {
       atributos = ' id="${_escapar(ancla)}"';
     }
@@ -454,7 +489,7 @@ class PluginExportacion extends PluginNotekat {
   /// y no en el texto de la nota.
   String _relativo(String ruta, _Compuesto? en) =>
       en != null && ruta.startsWith('adjunto:')
-      ? en.adjuntos[ruta.substring(8)]?.enlaceExportado ?? ruta
+      ? en.adjuntos[Adjunto.idDeEnlace(ruta)]?.enlaceExportado ?? ruta
       : ruta;
 
   /// `![[Nota]]` con el contenido incluido: la nota, o su sección, en un

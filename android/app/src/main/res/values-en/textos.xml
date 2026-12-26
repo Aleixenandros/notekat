@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nota_nueva">New note</string>
+    <string name="nota_hoy">Today’s note</string>
+    <string name="widget_descripcion">Create a note or open today’s.</string>
+    <string name="guardar_en_notekat">Save to Notekat</string>
+</resources>

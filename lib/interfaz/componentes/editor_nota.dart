@@ -6,6 +6,7 @@ import '../../idiomas/gestor_idiomas.dart';
 
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -27,22 +28,26 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../dominio/adjunto.dart';
+import '../../dominio/aviso_destacado.dart';
 import '../../dominio/casillas.dart';
+import '../../dominio/color_resaltado.dart';
 import '../../dominio/destino_enlace.dart';
 import '../../dominio/formatos_markdown.dart';
 import '../../dominio/html_a_markdown.dart';
 import '../../dominio/nota.dart';
-import '../../dominio/ruta_carpeta.dart';
 import 'apertura_rapida.dart';
+import 'aviso_lectura.dart';
 import 'aviso_solo_lectura.dart';
 import 'busqueda_en_lectura.dart';
 import 'dialogos_insercion.dart';
 import 'lectura_markdown.dart';
 import 'menu_contextual.dart';
 import 'nota_incrustada.dart';
+import 'botones_telefono.dart';
 import 'numeros_linea.dart';
+import 'panel_formato.dart';
+import 'ruta_nota.dart';
 import 'selector_emoticonos.dart';
-import 'selector_espacio.dart';
 import 'dialogo_adjuntos.dart';
 import 'visor_adjunto.dart';
 import 'zona_soltar_adjuntos.dart';
@@ -55,6 +60,10 @@ class EditorNota extends StatefulWidget {
   const EditorNota({
     super.key,
     this.sinDistracciones = false,
+    this.conHerramientas = true,
+    this.conPie = true,
+    this.espacioInferior = 0,
+    this.alCambiarPanel,
     required this.nota,
     required this.controller,
     required this.alRenombrar,
@@ -67,6 +76,22 @@ class EditorNota extends StatefulWidget {
   static const anchoCompacto = 580.0;
 
   final bool sinDistracciones;
+
+  /// La fila con la carpeta, los modos y las acciones. En el teléfono va en
+  /// la cabecera de la pantalla.
+  final bool conHerramientas;
+
+  /// El recuento de palabras y caracteres, al pie.
+  final bool conPie;
+
+  /// Lo que tapan por abajo los botones que flotan sobre la nota: el texto
+  /// se puede desplazar hasta dejarlos atrás.
+  final double espacioInferior;
+
+  /// En el teléfono, el panel de formato ocupa el sitio del teclado o lo
+  /// deja: mientras está, se sigue escribiendo.
+  final ValueChanged<bool>? alCambiarPanel;
+
   final Nota nota;
   final ControladorBoveda controller;
   final VoidCallback alRenombrar;
@@ -92,7 +117,7 @@ typedef _Recuerdo = ({
 /// entre las dos mitades.
 typedef _Sitio = ({double recorrido, TextPosition? renglon, double asoma});
 
-class EstadoEditorNota extends State<EditorNota> {
+class EstadoEditorNota extends State<EditorNota> with WidgetsBindingObserver {
   late ControladorTextoNota _texto;
   late HistorialEdicion _historial;
   bool _restaurandoHistorial = false;
@@ -158,6 +183,7 @@ class EstadoEditorNota extends State<EditorNota> {
   void initState() {
     super.initState();
     _prepararTexto();
+    WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_alCambiarBoveda);
     // Al volver de otro módulo, la nota sigue donde se dejó.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -176,6 +202,61 @@ class EstadoEditorNota extends State<EditorNota> {
     _desplazamientoLectura.addListener(
       () => _acompanar(_desplazamientoLectura, _desplazamientoEditor),
     );
+  }
+
+  // --- Panel de formato, en el sitio del teclado del teléfono ---
+
+  /// Lo que medía el teclado al abrir el panel; sin panel, nada.
+  double? _altoPanel;
+  double _tecladoPrevio = 0;
+  Timer? _cierrePanel;
+
+  double get _teclado =>
+      MediaQueryData.fromView(View.of(context)).viewInsets.bottom;
+
+  bool get panelAbierto => _altoPanel != null;
+
+  /// El teclado se esconde sin que el texto pierda el foco ni la selección,
+  /// y el panel va ocupando lo que deja.
+  void _abrirPanel() {
+    setState(() {
+      _tecladoPrevio = _teclado;
+      _altoPanel = math.max(220, _tecladoPrevio);
+    });
+    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    widget.alCambiarPanel?.call(true);
+  }
+
+  void cerrarPanel({bool conTeclado = false}) {
+    if (_altoPanel == null) return;
+    if (conTeclado) {
+      // Al salir, el teclado empuja al panel y lo cierra.
+      _foco.requestFocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      _cerrarPanelPronto();
+      return;
+    }
+    _cierrePanel?.cancel();
+    _cierrePanel = null;
+    if (!mounted) return;
+    setState(() => _altoPanel = null);
+    widget.alCambiarPanel?.call(false);
+  }
+
+  /// Si el teclado que sale es más bajo que el de antes, o no llega a salir,
+  /// el panel no se queda a medias.
+  void _cerrarPanelPronto() =>
+      _cierrePanel ??= Timer(const Duration(milliseconds: 400), cerrarPanel);
+
+  @override
+  void didChangeMetrics() {
+    if (_altoPanel == null || !mounted) return;
+    final ahora = _teclado;
+    final sale = ahora > _tecladoPrevio + 1;
+    _tecladoPrevio = ahora;
+    if (!sale) return setState(() {});
+    ahora >= _altoPanel! - 1 ? cerrarPanel() : _cerrarPanelPronto();
+    setState(() {});
   }
 
   /// En la vista dividida, la mitad que se desplaza lleva a la otra a la
@@ -461,6 +542,8 @@ class EstadoEditorNota extends State<EditorNota> {
     }
     _tabla.dispose();
     _consulta.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _cierrePanel?.cancel();
     _reemplazo.dispose();
     _focoBusqueda.dispose();
     _foco.dispose();
@@ -671,6 +754,47 @@ class EstadoEditorNota extends State<EditorNota> {
     );
   }
 
+  /// Sin [color], pone o quita el resaltado; con él, también lo cambia.
+  void _resaltar([ColorResaltado? color]) => _aplicar(
+    OperacionesMarkdown.resaltar(_texto.value, t('texto'), color: color),
+  );
+
+  Future<void> _insertarAviso() async {
+    final clase = await showDialog<ClaseAviso>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(t('Aviso destacado')),
+        children: [
+          for (final clase in ClaseAviso.values)
+            SimpleDialogOption(
+              key: ValueKey('aviso-${clase.name}'),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              onPressed: () => Navigator.pop(context, clase),
+              child: Row(
+                children: [
+                  Icon(
+                    iconoAviso(clase),
+                    size: 20,
+                    color: TemaAplicacion.aviso(context, clase),
+                  ),
+                  const SizedBox(width: 14),
+                  Flexible(child: Text(t(clase.nombre))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (clase == null || !mounted) return;
+    _aplicar(
+      OperacionesMarkdown.aviso(
+        _texto.value,
+        clase.escrita,
+        t('Escribe aquí el aviso.'),
+      ),
+    );
+  }
+
   void _formatearLineas(
     FormatoLinea formato,
     String relleno, {
@@ -822,7 +946,7 @@ class EstadoEditorNota extends State<EditorNota> {
       () => format('<u>', '</u>', 'texto'),
     ),
     (Icons.strikethrough_s, 'Tachado', () => format('~~', '~~', 'texto')),
-    (Icons.border_color, 'Resaltado', () => format('==', '==', 'texto')),
+    (Icons.border_color, 'Resaltado', _resaltar),
     (Icons.code, 'Código', _codigo),
   ];
 
@@ -867,6 +991,7 @@ class EstadoEditorNota extends State<EditorNota> {
     (Icons.data_object, 'Bloque de código', _bloqueCodigo),
     (Icons.horizontal_rule, 'Línea divisoria', _insertarSeparador),
     (Icons.attach_file, 'Imagen o archivo', abrirAdjuntos),
+    (Icons.lightbulb_outline, 'Aviso destacado', _insertarAviso),
   ];
 
   static const _niveles = [1, 2, 3, 4, 5, 6];
@@ -897,8 +1022,7 @@ class EstadoEditorNota extends State<EditorNota> {
       con(LogicalKeyboardKey.keyK, mayus: true): _enlazarNota,
       con(LogicalKeyboardKey.keyX, mayus: true): () =>
           format('~~', '~~', 'texto'),
-      con(LogicalKeyboardKey.keyH, mayus: true): () =>
-          format('==', '==', 'texto'),
+      con(LogicalKeyboardKey.keyH, mayus: true): _resaltar,
       con(LogicalKeyboardKey.keyD, mayus: true): () => _filaSuelta
           ? _enTabla(AccionTabla.duplicarFila)
           : _aplicar(OperacionesMarkdown.duplicarLineas(_texto.value)),
@@ -1047,8 +1171,9 @@ class EstadoEditorNota extends State<EditorNota> {
                               )
                             : Icon(icono, size: 18),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 34,
+                        // Siete no caben a su ancho en la barra del menú.
+                        constraints: BoxConstraints.tightFor(
+                          width: grupo.length > 6 ? 29 : 34,
                           height: 34,
                         ),
                         onPressed: () => elegir(accion),
@@ -1723,12 +1848,26 @@ class EstadoEditorNota extends State<EditorNota> {
             // siguen siendo la salida. El `Scaffold` ya descuenta el teclado
             // de su `MediaQuery`: se lee de la ventana.
             final ventana = MediaQueryData.fromView(View.of(context));
+            final teclado = ventana.viewInsets.bottom;
+            final conPanel = _altoPanel != null && compacto && conFormato;
+            if (_altoPanel != null && !conPanel) {
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => cerrarPanel(),
+              );
+            }
             final sobreTeclado =
-                compacto && conFormato && ventana.viewInsets.bottom > 0;
+                compacto && conFormato && (teclado > 0 || conPanel);
+            // Con el teclado a medio esconder, el panel ocupa el resto.
+            final altoPanel = conPanel
+                ? math.max(0.0, _altoPanel! - teclado)
+                : 0.0;
+            final conHerramientas =
+                widget.conHerramientas && !widget.sinDistracciones;
+            final conPie = widget.conPie && !widget.sinDistracciones;
             final contenido = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!widget.sinDistracciones)
+                if (conHerramientas)
                   Padding(
                     key: const Key('herramientas-nota'),
                     padding: EdgeInsets.symmetric(
@@ -1802,7 +1941,7 @@ class EstadoEditorNota extends State<EditorNota> {
                       ],
                     ),
                   ),
-                if (!widget.sinDistracciones) Divider(),
+                if (conHerramientas) Divider(),
                 if (nota.eliminada)
                   MaterialBanner(
                     content: Text(t('Esta nota está en la papelera.')),
@@ -1869,7 +2008,7 @@ class EstadoEditorNota extends State<EditorNota> {
                         : _panelEdicion(context, compacto),
                   ),
                 ),
-                if (!widget.sinDistracciones) Divider(),
+                if (sobreTeclado || conPie) Divider(),
                 if (sobreTeclado)
                   // Sus menús se abren hacia arriba y caben en lo que el
                   // teclado deja libre; lo que no quepa se desplaza.
@@ -1883,7 +2022,7 @@ class EstadoEditorNota extends State<EditorNota> {
                                 math.max(
                                   120,
                                   ventana.size.height -
-                                      ventana.viewInsets.bottom -
+                                      math.max(teclado, _altoPanel ?? 0) -
                                       ventana.padding.top -
                                       _altoBarraCompacta -
                                       8,
@@ -1892,9 +2031,9 @@ class EstadoEditorNota extends State<EditorNota> {
                             ),
                           ),
                     ),
-                    child: _barraFormato(context, compacto),
+                    child: _barraFormato(context, compacto, conPanel: true),
                   )
-                else if (!widget.sinDistracciones)
+                else if (conPie)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 22, vertical: 8),
                     child: Row(
@@ -1932,7 +2071,10 @@ class EstadoEditorNota extends State<EditorNota> {
                   ),
               ],
             );
-            final minimo = _buscarVisible
+            if (altoPanel > 0) {
+              contenido.children.add(_panelFormato(context, altoPanel));
+            }
+            final completo = _buscarVisible
                 ? 520.0
                 : widget.sinDistracciones
                 ? 180.0
@@ -1940,6 +2082,10 @@ class EstadoEditorNota extends State<EditorNota> {
                 : sobreTeclado
                 ? 240.0
                 : (compacto ? 320.0 : 360.0);
+            // La fila de herramientas, si está en otra parte, no cuenta.
+            final minimo = widget.sinDistracciones || conHerramientas
+                ? completo
+                : completo - 60 + altoPanel;
             return CallbackShortcuts(
               bindings: {
                 if (_buscarVisible)
@@ -2032,6 +2178,7 @@ class EstadoEditorNota extends State<EditorNota> {
     BuildContext context,
     bool compacto, {
     bool dividida = false,
+    bool conPanel = false,
   }) {
     final c = widget.controller;
     Widget boton(_AccionFormato accion, {String? atajo, String? ayuda}) =>
@@ -2079,16 +2226,8 @@ class EstadoEditorNota extends State<EditorNota> {
         ],
       ),
     );
-    final quitarFormato = (
-      Icons.format_clear,
-      'Quitar formato',
-      () => _aplicar(OperacionesMarkdown.quitarFormato(_texto.value)),
-    );
-    final emoticono = (
-      Icons.emoji_emotions_outlined,
-      'Insertar emoticono',
-      _insertarEmoticono,
-    );
+    final quitarFormato = _quitarFormato;
+    final emoticono = _emoticono;
     final numeros = IconButton(
       key: const Key('alternar-numeros'),
       tooltip: t('Números de línea'),
@@ -2124,10 +2263,18 @@ class EstadoEditorNota extends State<EditorNota> {
       child: hijo,
     );
     if (compacto) {
+      final elegidos = BotonesTelefono.enFormato(c);
       Widget barra(bool enTabla) => conTema(
         _ladoCompacto,
         _barraCompacta(
           context,
+          conPanel: conPanel,
+          elegidos: elegidos.isEmpty
+              ? elegidos
+              : [
+                  if (enTabla && !elegidos.contains('Tabla')) 'Tabla',
+                  ...elegidos,
+                ],
           historial: historial,
           numeros: numeros,
           separador: separador,
@@ -2145,7 +2292,8 @@ class EstadoEditorNota extends State<EditorNota> {
                 (accion.$2, boton(accion), [_entradaMas(accion)]),
               ('Insertar', _menuInsertar(), _entradasInsertar()),
               // Con el cursor en una tabla, el primero en tener sitio.
-              if (enTabla) ('Tabla', _botonTabla(), const []),
+              if (enTabla || elegidos.contains('Tabla'))
+                ('Tabla', _botonTabla(), const []),
             ],
             [
               (
@@ -2274,8 +2422,26 @@ class EstadoEditorNota extends State<EditorNota> {
     required Widget numeros,
     required Widget separador,
     required List<List<(String, Widget, List<Widget>)>> grupos,
+    required List<String> elegidos,
+    required bool conPanel,
   }) => LayoutBuilder(
     builder: (context, limites) {
+      if (elegidos.isNotEmpty) {
+        // Los que se han elegido, en su orden y sin separar; los demás, en
+        // «Más».
+        final todos = [for (final grupo in grupos) ...grupo];
+        grupos = [
+          [
+            for (final nombre in elegidos)
+              ...todos.where((elemento) => elemento.$1 == nombre),
+          ],
+          for (final grupo in grupos)
+            [
+              for (final elemento in grupo)
+                if (!elegidos.contains(elemento.$1)) elemento,
+            ],
+        ];
+      }
       const margen = 8.0;
       final fijo =
           2 * _ladoCompacto + _anchoSeparador + _anchoEncabezados + 2 * margen;
@@ -2285,7 +2451,7 @@ class EstadoEditorNota extends State<EditorNota> {
           todos.length * _ladoCompacto +
           (grupos.length - 1) * _anchoSeparador;
       final visibles = <String>{};
-      if (completo <= limites.maxWidth) {
+      if (completo <= limites.maxWidth && elegidos.isEmpty) {
         visibles.addAll(todos.map((elemento) => elemento.$1));
       } else {
         var libre = limites.maxWidth - fijo - _ladoCompacto;
@@ -2294,8 +2460,9 @@ class EstadoEditorNota extends State<EditorNota> {
           return lugar < 0 ? _prioridadCompacta.length : lugar;
         }
 
-        final candidatos = [...todos]
-          ..sort((a, b) => orden(a.$1).compareTo(orden(b.$1)));
+        final candidatos = elegidos.isNotEmpty
+            ? grupos.first
+            : ([...todos]..sort((a, b) => orden(a.$1).compareTo(orden(b.$1))));
         for (final (nombre, _, _) in candidatos) {
           final grupo = grupos.indexWhere(
             (g) => g.any((elemento) => elemento.$1 == nombre),
@@ -2340,21 +2507,34 @@ class EstadoEditorNota extends State<EditorNota> {
                 ],
               if (ocultos.isNotEmpty) ...[
                 const Spacer(),
-                MenuAnchor(
-                  consumeOutsideTap: true,
-                  menuChildren: [
-                    for (final (indice, menu) in ocultos.indexed) ...[
-                      if (indice > 0) const Divider(height: 8),
-                      ...menu,
-                    ],
-                  ],
-                  builder: (context, menu, _) => IconButton(
+                if (conPanel)
+                  IconButton(
                     key: const Key('formato-mas'),
-                    tooltip: t('Más'),
-                    icon: const Icon(Icons.more_horiz, size: 20),
-                    onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                    tooltip: t(panelAbierto ? 'Teclado' : 'Más'),
+                    icon: Icon(
+                      panelAbierto ? Icons.keyboard_outlined : Icons.more_horiz,
+                      size: 20,
+                    ),
+                    onPressed: () => panelAbierto
+                        ? cerrarPanel(conTeclado: true)
+                        : _abrirPanel(),
+                  )
+                else
+                  MenuAnchor(
+                    consumeOutsideTap: true,
+                    menuChildren: [
+                      for (final (indice, menu) in ocultos.indexed) ...[
+                        if (indice > 0) const Divider(height: 8),
+                        ...menu,
+                      ],
+                    ],
+                    builder: (context, menu, _) => IconButton(
+                      key: const Key('formato-mas'),
+                      tooltip: t('Más'),
+                      icon: const Icon(Icons.more_horiz, size: 20),
+                      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                    ),
                   ),
-                ),
               ],
             ],
           ),
@@ -2362,6 +2542,65 @@ class EstadoEditorNota extends State<EditorNota> {
       );
     },
   );
+
+  Widget _panelFormato(BuildContext context, double alto) {
+    final c = widget.controller;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _texto,
+      builder: (context, valor, _) => PanelFormato(
+        alto: alto,
+        nivel: OperacionesMarkdown.nivelEncabezado(valor),
+        alElegirNivel: _encabezado,
+        texto: [..._formatosTexto, _quitarFormato],
+        colores: [
+          for (final color in ColorResaltado.values)
+            (
+              TemaAplicacion.resaltado(context, color),
+              color.nombre,
+              () => _resaltar(color),
+            ),
+        ],
+        parrafo: _formatosLinea,
+        insertar: [
+          ..._inserciones,
+          _emoticono,
+          (Icons.today_outlined, 'Fecha de hoy', _insertarFecha),
+          (
+            Icons.schedule_outlined,
+            'Hora actual',
+            () => _insertarFecha(hora: true),
+          ),
+        ],
+        fragmentos: [
+          for (final (aporte, texto) in _fragmentos)
+            (aporte.titulo, () => _insertarFragmento(texto)),
+        ],
+        ajustes: [
+          (
+            Icons.tag,
+            'Números de línea',
+            c.numerosLinea,
+            () => c.configurar('numeros_linea', !c.numerosLinea),
+          ),
+          (
+            Icons.auto_awesome_outlined,
+            'Vista viva',
+            c.vistaViva,
+            () => c.configurar('vista_viva', !c.vistaViva),
+          ),
+        ],
+      ),
+    );
+  }
+
+  _AccionFormato get _quitarFormato => (
+    Icons.format_clear,
+    'Quitar formato',
+    () => _aplicar(OperacionesMarkdown.quitarFormato(_texto.value)),
+  );
+
+  _AccionFormato get _emoticono =>
+      (Icons.emoji_emotions_outlined, 'Insertar emoticono', _insertarEmoticono);
 
   /// Muestra el nivel de la línea del cursor.
   Widget _menuEncabezados(BuildContext context) => MenuAnchor(
@@ -2600,6 +2839,24 @@ class EstadoEditorNota extends State<EditorNota> {
         onPressed: accion,
         child: Text(t(etiqueta)),
       ),
+    SubmenuButton(
+      key: const Key('resaltar-en-color'),
+      leadingIcon: const Icon(Icons.border_color, size: 18),
+      menuChildren: [
+        for (final color in ColorResaltado.values)
+          MenuItemButton(
+            key: ValueKey('resaltar-${color.name}'),
+            leadingIcon: Icon(
+              Icons.circle,
+              size: 18,
+              color: TemaAplicacion.resaltado(context, color),
+            ),
+            onPressed: () => _resaltar(color),
+            child: Text(t(color.nombre)),
+          ),
+      ],
+      child: Text(t('Resaltar en color')),
+    ),
     if (_fragmentos case final fragmentos when fragmentos.isNotEmpty)
       SubmenuButton(
         leadingIcon: const Icon(Icons.extension_outlined, size: 18),
@@ -2655,36 +2912,8 @@ class EstadoEditorNota extends State<EditorNota> {
   /// vista dividida, también el título y la favorita. Así van una sola vez,
   /// sobre las dos mitades, y dejan su altura al texto.
   Widget _cabecera(BuildContext context, {required bool conTitulo}) {
-    final c = widget.controller;
     final nota = widget.nota;
-    final ruta = Row(
-      children: [
-        Icon(
-          Icons.folder_open_outlined,
-          size: 15,
-          color: TemaAplicacion.tenue(context),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            nota.carpeta.isEmpty
-                ? nombreEspacio(
-                    c.espacios.firstWhere(
-                      (e) => e.id == nota.espacio,
-                      orElse: () => c.espacios.first,
-                    ),
-                  )
-                : RutaCarpeta.legible(nota.carpeta),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: TemaAplicacion.tenue(context),
-            ),
-          ),
-        ),
-      ],
-    );
+    final ruta = RutaNota(nota: nota, controlador: widget.controller);
     if (!conTitulo) return ruta;
     final estilo = TextStyle(
       fontSize: 16,
@@ -2864,7 +3093,7 @@ class EstadoEditorNota extends State<EditorNota> {
       estrecho ? 24 : 48,
       dividida ? _margenDividida : 28,
       estrecho ? 24 : 48,
-      40,
+      40 + widget.espacioInferior,
     ),
     child: Center(
       child: ConstrainedBox(
@@ -2949,6 +3178,7 @@ class EstadoEditorNota extends State<EditorNota> {
                         // Ocupa lo que se ve para poder pulsar en cualquier parte.
                         minLines:
                             ((limites.maxHeight -
+                                        widget.espacioInferior -
                                         (dividida
                                             ? _margenDividida + 40
                                             : 130)) /
@@ -2958,6 +3188,13 @@ class EstadoEditorNota extends State<EditorNota> {
                                 .floor()
                                 .clamp(1, 200),
                         maxLines: null,
+                        // La línea en la que se escribe no queda tapada.
+                        scrollPadding: EdgeInsets.fromLTRB(
+                          20,
+                          20,
+                          20,
+                          20 + widget.espacioInferior,
+                        ),
                         inputFormatters: const [
                           ContinuadorListas(),
                           EnlazadorPegado(),
@@ -3032,7 +3269,7 @@ class EstadoEditorNota extends State<EditorNota> {
         compacto ? 24 : 48,
         dividida ? _margenDividida : 28,
         compacto ? 24 : 48,
-        60,
+        60 + widget.espacioInferior,
       ),
       child: Center(
         key: _dentroLectura,
@@ -3114,6 +3351,11 @@ class EstadoEditorNota extends State<EditorNota> {
         backgroundColor: TemaAplicacion.resaltado(context),
         color: color.onSurface,
       ),
+      for (final tinta in ColorResaltado.values)
+        'mark:${tinta.name}': TextStyle(
+          backgroundColor: TemaAplicacion.resaltado(context, tinta),
+          color: color.onSurface,
+        ),
       'u': const TextStyle(decoration: TextDecoration.underline),
     }, abrir);
     final codigo = CodigoCopiable(
@@ -3141,7 +3383,8 @@ class EstadoEditorNota extends State<EditorNota> {
       casilla: (marcada) => principal
           ? _casilla(context, marcada, casillas++)
           : _casillaAjena(context, marcada),
-      imagen: (uri, titulo, alternativa) {
+      imagen: (direccion, titulo, alternativa) {
+        final (uri, invertida) = ImagenInvertida.de(direccion);
         if (uri.scheme == 'adjunto') {
           final adjunto = widget.controller.adjuntoPorId(uri.path);
           if (adjunto == null) {
@@ -3149,24 +3392,32 @@ class EstadoEditorNota extends State<EditorNota> {
           }
           return InkWell(
             onTap: () => mostrarAdjunto(context, adjunto),
-            child: Image.memory(
-              adjunto.bytes,
-              fit: BoxFit.contain,
-              semanticLabel: alternativa ?? adjunto.nombre,
-              errorBuilder: (_, _, _) => TextButton.icon(
-                onPressed: () => mostrarAdjunto(context, adjunto),
-                icon: const Icon(Icons.image_outlined),
-                label: Text(adjunto.nombre),
+            child: _segunFondo(
+              context,
+              invertida,
+              Image.memory(
+                adjunto.bytes,
+                fit: BoxFit.contain,
+                semanticLabel: alternativa ?? adjunto.nombre,
+                errorBuilder: (_, _, _) => TextButton.icon(
+                  onPressed: () => mostrarAdjunto(context, adjunto),
+                  icon: const Icon(Icons.image_outlined),
+                  label: Text(adjunto.nombre),
+                ),
               ),
             ),
           );
         }
         if (uri.scheme == 'https' || uri.scheme == 'http') {
-          return Image.network(
-            uri.toString(),
-            semanticLabel: alternativa,
-            errorBuilder: (_, _, _) => Text(
-              alternativa ?? t('No hay vista previa para este archivo.'),
+          return _segunFondo(
+            context,
+            invertida,
+            Image.network(
+              uri.toString(),
+              semanticLabel: alternativa,
+              errorBuilder: (_, _, _) => Text(
+                alternativa ?? t('No hay vista previa para este archivo.'),
+              ),
             ),
           );
         }
@@ -3176,6 +3427,26 @@ class EstadoEditorNota extends State<EditorNota> {
       hoja: hoja,
     );
   }
+
+  /// Un esquema en negro sobre blanco deslumbra con el tema oscuro: con
+  /// `#invert` al final de su dirección, ahí se ve al revés. Al invertir se
+  /// gira también el tono, para que el rojo siga siendo rojo.
+  static Widget _segunFondo(
+    BuildContext context,
+    bool invertida,
+    Widget imagen,
+  ) => !invertida || Theme.of(context).brightness != Brightness.dark
+      ? imagen
+      : ColorFiltered(
+          key: const Key('imagen-invertida'),
+          colorFilter: const ColorFilter.matrix([
+            .574, -1.43, -.144, 0, 255, //
+            -.426, -.43, -.144, 0, 255, //
+            -.426, -1.43, .856, 0, 255, //
+            0, 0, 0, 1, 0,
+          ]),
+          child: imagen,
+        );
 
   /// Hasta cuántas notas, una dentro de otra, se incrustan.
   static const _profundidadIncrustadas = 4;
@@ -3450,24 +3721,33 @@ class EstadoEditorNota extends State<EditorNota> {
   /// La imagen de la vista viva. Pulsarla deja ver su Markdown, así que no
   /// abre el adjunto como en la lectura.
   Widget? _imagenViva(String destino, String? alternativa) {
-    final uri = Uri.tryParse(destino);
-    if (uri == null) return null;
+    final direccion = Uri.tryParse(destino);
+    if (direccion == null) return null;
+    final (uri, invertida) = ImagenInvertida.de(direccion);
     if (uri.scheme == 'adjunto') {
       final adjunto = widget.controller.adjuntoPorId(uri.path);
       if (adjunto == null) return null;
-      return Image.memory(
-        adjunto.bytes,
-        fit: BoxFit.contain,
-        semanticLabel: alternativa ?? adjunto.nombre,
-        errorBuilder: (_, _, _) => Text(adjunto.nombre),
+      return _segunFondo(
+        context,
+        invertida,
+        Image.memory(
+          adjunto.bytes,
+          fit: BoxFit.contain,
+          semanticLabel: alternativa ?? adjunto.nombre,
+          errorBuilder: (_, _, _) => Text(adjunto.nombre),
+        ),
       );
     }
     if (uri.scheme == 'https' || uri.scheme == 'http') {
-      return Image.network(
-        uri.toString(),
-        fit: BoxFit.contain,
-        semanticLabel: alternativa,
-        errorBuilder: (_, _, _) => Text(alternativa ?? destino),
+      return _segunFondo(
+        context,
+        invertida,
+        Image.network(
+          uri.toString(),
+          fit: BoxFit.contain,
+          semanticLabel: alternativa,
+          errorBuilder: (_, _, _) => Text(alternativa ?? destino),
+        ),
       );
     }
     return null;
@@ -3478,7 +3758,7 @@ class EstadoEditorNota extends State<EditorNota> {
   Future<void> _abrirEnlace(String? href, {Nota? origen}) async {
     if (href == null) return;
     if (href.startsWith('adjunto:')) {
-      final adjunto = widget.controller.adjuntoPorId(href.substring(8));
+      final adjunto = widget.controller.adjuntoPorId(Adjunto.idDeEnlace(href));
       if (adjunto == null) {
         _mensaje('Adjunto no disponible.');
       } else {

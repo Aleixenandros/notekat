@@ -8,13 +8,17 @@
 
 Estos atajos, y los de nueva nota y búsqueda, responden aunque el cursor no esté en ningún texto. Los de formato, como **Ctrl/Cmd+B**, solo actúan en el editor: en Leer no cambian la nota.
 
-La apertura rápida y la búsqueda de la columna de notas no distinguen tildes ni mayúsculas: «guia» encuentra «Guía». Al abrir una nota desde la búsqueda de la columna, se abre en la primera coincidencia de su texto: en Editar y en Dividir, con el cursor en ella; en Leer, sin dejar de leer.
+La apertura rápida y la búsqueda de la columna de notas no distinguen tildes ni mayúsculas: «guia» encuentra «Guía». Tampoco las letras de otros idiomas: «strasse» encuentra «Straße» y «lodz», «Łódź». Al abrir una nota desde la búsqueda de la columna, se abre en la primera coincidencia de su texto: en Editar y en Dividir, con el cursor en ella; en Leer, sin dejar de leer.
 
 ## Nota de hoy
 
 El botón del calendario, junto al de nueva nota, **Ctrl/Cmd+D** o el comando **Nota de hoy** abren la nota del día. Se titula con la fecha (`2026-12-02`) y, si no existe, se crea. Se abre para apuntar algo: pasa a edición si se estaba leyendo y deja el cursor al final de lo escrito.
 
 **Opciones → Escritura** permite elegir la carpeta en la que se crean (de fábrica, «Diario»; vacía para dejarlas sueltas) y una plantilla con la que empieza cada una, que admite `{{fecha}}`, `{{hora}}` y `{{titulo}}`. Cada espacio tiene sus propias notas diarias.
+
+## Plantilla de las notas nuevas
+
+**Opciones → Escritura → Notas nuevas** guarda el texto con el que empieza cada nota que creas. Admite `{{fecha}}`, `{{hora}}` y `{{titulo}}`, como la plantilla de la nota de hoy, que sigue siendo aparte. No se añade a lo que ya trae texto: notas importadas, duplicadas o recibidas de otra aplicación.
 
 ## Sugerencias al escribir
 
@@ -60,6 +64,38 @@ El botón de compartir de la cabecera envía la nota abierta a otra aplicación.
 
 Compartir entrega una copia: la nota no cambia ni sale de la bóveda. Lo que haga con ella la aplicación elegida depende de esa aplicación.
 
+## Recibir de otras aplicaciones
+
+Notekat también recibe:
+
+| Dónde | Qué se puede hacer |
+| --- | --- |
+| Android | **Compartir** texto, enlaces, fotos y archivos con Notekat desde cualquier aplicación, y abrir con él un `.md` o un `.txt`. |
+| iOS | Abrir un `.md` con Notekat desde Archivos o desde la hoja de compartir. |
+| Linux, macOS y Windows | **Abrir con → Notekat** en un `.md`. En Windows, con el instalador; el portable no registra nada en el sistema. En Linux, con el `.deb` o el `.rpm`. |
+
+- Un archivo de texto entra como una nota nueva, igual que al importarlo. Si ya lo habías abierto y no ha cambiado, se abre la nota que hay; si el archivo es de tu bóveda, su nota. El original no se modifica.
+- Con texto, fotos u otros archivos, Notekat enseña lo que llega y pregunta dónde guardarlo: en **una nota nueva**, al final de **la nota de hoy** o al final de **la nota abierta**. Si cancelas, no se guarda nada.
+- Con Notekat ya abierto, todo llega a esa ventana. En Linux, abrir Notekat otra vez enseña la ventana que hay en lugar de abrir una segunda; para tener dos, por ejemplo con bóvedas distintas, usa `notekat --otra-ventana`.
+
+### Accesos rápidos
+
+- **Android**: mantén pulsado el icono de Notekat para **Nota nueva** y **Nota de hoy**. Los mismos botones están en un **widget** para la pantalla de inicio.
+- **iOS**: mantén pulsado el icono. No hay widget.
+- **Linux**: en el menú del icono, con el botón derecho.
+
+### Enlaces notekat://
+
+Otros programas y automatizaciones pueden llamar a Notekat con un enlace:
+
+| Enlace | Qué hace |
+| --- | --- |
+| `notekat://nueva` | Crea una nota. Con `?titulo=…&texto=…`, con ese título y ese texto. |
+| `notekat://hoy` | Abre la nota de hoy. Con `?texto=…`, lo añade al final. |
+| `notekat://nota?titulo=…` | Abre la nota del espacio actual que se llama así. |
+
+Los valores van codificados, como en cualquier dirección: un espacio es `%20` y un salto de línea, `%0A`. Cualquier página web puede contener un enlace así, de modo que **lo que trae texto se enseña y espera tu confirmación**. Ningún enlace borra ni cambia lo que ya hay escrito.
+
 ## Modo sin distracciones
 
 Actívalo con el botón de enfoque de la cabecera o **Ctrl/Cmd+Mayús+F** mientras tienes una nota abierta. La nota queda centrada y se ocultan navegación, columnas, pestañas, herramientas de formato y estadísticas. En la cabecera permanecen el estado de guardado, el selector de lectura/edición, **Salir** y los controles de ventana de escritorio.
@@ -75,6 +111,8 @@ Cada nota que se abre ocupa una pestaña en la cabecera; las nuevas se añaden a
 Una pestaña se cierra con su aspa, con el botón central del ratón o con **Ctrl/Cmd+W**. El botón derecho abre un menú con **Cerrar**, **Cerrar las demás** y **Cerrar las de la derecha**. **Ctrl/Cmd+Mayús+T** vuelve a abrir la última pestaña cerrada del espacio, y repitiéndolo, las anteriores; las cerradas se recuerdan mientras la aplicación está abierta. Los dos atajos están también en la paleta de comandos, porque en la web el navegador se los queda.
 
 **Ctrl+Tab** y **Ctrl+Mayús+Tab** pasan a la pestaña siguiente o a la anterior, también en macOS. Además sirven **Ctrl+AvPág** y **Ctrl+RePág**; en macOS, **Cmd+Alt+→** y **Cmd+Alt+←**.
+
+En el teléfono, el número de la barra de abajo dice cuántas hay y las enseña en tarjetas, con el principio de cada nota: se tocan para abrirlas, se cierran con su aspa y se ordenan manteniendo una pulsada y llevándola a su sitio. Con una nota abierta, deslizar el dedo sobre esa barra pasa a la pestaña siguiente o a la anterior.
 
 Lo que sigue, fijar, agrupar y la fila vertical, lo trae el plugin **Pestañas avanzadas** ([detalles](plugins.md#pestañas-avanzadas)). Sin él, la fila es la sencilla que se acaba de describir.
 
@@ -105,9 +143,15 @@ Nada de esto cambia el archivo: lo oculto sigue escrito y se copia, se busca y s
 
 ## Ordenar y duplicar
 
-El botón **Ordenar notas** del listado permite elegir última modificación, creación más reciente, título A–Z o título Z–A. La elección se conserva al cerrar la aplicación y respeta los filtros de carpeta, favoritas, etiquetas y búsqueda. Cambiar el orden mantiene las notas seleccionadas.
+El botón **Ordenar notas** del listado permite elegir última modificación, creación más reciente, título A–Z, título Z–A o relevancia al buscar. Con esta última, lo que se busca aparece primero en las notas que se llaman así, después en las que lo llevan en el título, en un encabezado y en el texto; sin nada que buscar, van delante las modificadas más tarde. La elección se conserva al cerrar la aplicación y respeta los filtros de carpeta, favoritas, etiquetas y búsqueda. Cambiar el orden mantiene las notas seleccionadas.
 
 **Duplicar**, disponible en el menú de una nota o de la selección, crea copias independientes con títulos únicos, contenido, carpeta y favorita. La duplicación conserva los enlaces que ya contenían las notas. Para duplicar una nota de la papelera, primero restáurala.
+
+**Fusionar en una nota**, en el menú de una selección de dos o más, reúne su texto en la que elijas, cada parte con su título. Las demás van a la papelera, de donde se pueden recuperar, y los enlaces que llevaban a ellas pasan a la nota que queda.
+
+### Etiquetas
+
+Elegir una etiqueta enseña también las que lleva dentro: `#casa` reúne `#casa/luz` y `#casa/obras`. **Renombrar etiqueta**, en su menú (botón derecho, pulsación larga o el botón de opciones), la cambia en todas las notas del espacio, con las que contiene, sin tocar lo que haya dentro del código. Si el nombre nuevo ya existe, las dos se juntan. Las búsquedas guardadas la siguen.
 
 ## Carpetas y subcarpetas
 
@@ -181,15 +225,28 @@ Si hay una nota que se llama «Plan#Hoy», `[[Plan#Hoy]]` lleva a ella y no a la
 
 ## Formato y deshacer
 
-El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado, el fondo amarillo de un rotulador, `==texto==` (botón **Resaltado** o **Ctrl/Cmd+Mayús+H**). **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
+El menú **T** de la barra pone los títulos T1 a T6 o vuelve a texto normal, y muestra el nivel de la línea del cursor. El subrayado se escribe `<u>texto</u>` y el resaltado, el fondo amarillo de un rotulador, `==texto==` (botón **Resaltado** o **Ctrl/Cmd+Mayús+H**). El resaltado puede llevar uno de seis colores: el menú **Resaltar en color** pone tras los primeros signos un círculo (`==🟢texto==`), que en la lectura no se ve y en otro programa se lee como un resaltado corriente. **Quitar formato** limpia la selección o, sin ella, la línea. **Insertar** añade tablas, bloques de código, [avisos destacados](#avisos-destacados), líneas divisorias, adjuntos, la fecha o la hora. Intro continúa la lista o la cita y, en un elemento vacío, la termina; Tab y Mayús+Tab cambian la sangría. Los atajos están en **Ayuda y atajos**; en la web, el navegador reserva algunos.
 
-En pantallas estrechas la barra ocupa una sola línea, sin desplazarse: deshacer, rehacer y el menú **T** están siempre, después van las acciones más usadas (lista, enlace web, negrita, cursiva, tarea…) que quepan, y el resto está en **Más** (**⋯**), en el mismo orden que en la barra ancha. Con más anchura caben más botones; cuando caben todos, **Más** desaparece.
+En pantallas estrechas la barra ocupa una sola línea, sin desplazarse: deshacer, rehacer y el menú **T** están siempre, después van las acciones más usadas (lista, enlace web, negrita, cursiva, tarea…) que quepan, y el resto está en **Más** (**⋯**), en el mismo orden que en la barra ancha. Con más anchura caben más botones; cuando caben todos, **Más** desaparece. En el teléfono se elige cuáles van delante en **Opciones → Apariencia → Botones del teléfono**.
 
-En el teléfono, mientras escribes con el teclado en pantalla, esa misma barra baja hasta quedar justo encima del teclado, y se apartan el pie de la nota y la navegación inferior para dejar el sitio al texto. Arriba siguen el botón de la bóveda y los modos **Editar** y **Leer**, que son la salida. Los menús **T** y **Más** se abren hacia arriba, sin meterse bajo el teclado, y se desplazan si no caben. Al guardar el teclado o pasar a **Leer** todo vuelve a su sitio. Después de pulsar un botón de la barra o de deshacer, la vista va al cursor aunque te hubieras desplazado a otra parte de la nota.
+En el teléfono, mientras escribes con el teclado en pantalla, esa misma barra baja hasta quedar justo encima del teclado, y se apartan el pie de la nota y la navegación inferior para dejar el sitio al texto. Arriba siguen el botón de la bóveda y los modos **Editar** y **Leer**, que son la salida. **Más** cambia el teclado por un panel con todos los formatos, los títulos y los colores, sin perder lo seleccionado; el mismo botón devuelve el teclado. Al guardar el teclado o pasar a **Leer** todo vuelve a su sitio. Después de pulsar un botón de la barra o de deshacer, la vista va al cursor aunque te hubieras desplazado a otra parte de la nota.
 
 La barra de formato aplica listas, listas numeradas, tareas, citas y títulos a las líneas seleccionadas. Sin selección actúa sobre la línea del cursor. Volver a aplicar el mismo formato lo retira; negrita y cursiva también se pueden activar y quitar sin acumular marcadores. Los mismos formatos, y el tachado, están en el menú del botón derecho sobre el texto; en el móvil, en la barra que aparece al seleccionar.
 
 Pegar una dirección web (`https://…`, `http://…` o `mailto:…`) sobre un texto seleccionado lo convierte en enlace, `[texto](dirección)`, con el cursor detrás. Sin selección, o si lo seleccionado ya es una dirección u ocupa varias líneas, se pega como siempre. Un **Deshacer** devuelve el texto anterior.
+
+### Avisos destacados
+
+Una cita que empieza por `[!tipo]` se ve en la lectura como un recuadro con su icono y su color:
+
+```markdown
+> [!consejo] Antes de empezar
+> Corta la luz.
+```
+
+El título es opcional. Con un guion detrás (`[!consejo]-`) empieza plegado, y con un `+`, desplegado; en los dos casos se pliega tocando el título. Los tipos son **nota**, **resumen**, **pendiente**, **consejo**, **importante**, **hecho**, **pregunta**, **atención**, **peligro**, **ejemplo** y **cita**. También se entienden sus nombres en inglés (`tip`, `warning`…), que son los que escribe **Insertar → Aviso destacado** para que otros programas los reconozcan. Un tipo desconocido se ve como una nota.
+
+En HTML se exporta con su color. En PDF y en Word queda como una cita con el título en negrita.
 
 ### Pegar con formato
 
@@ -291,6 +348,13 @@ Restaurar y sincronizar no se cruzan: con una sincronización en marcha, **Resta
 
 En la web, si al abrir la bóveda el registro de una nota o de un adjunto está dañado en el almacenamiento del navegador, lo demás se abre con normalidad y se puede exportar. Un aviso lo indica y **Ver** enseña qué registro es (`notes/…` o `attachments/…`), con el título de la nota o el nombre del archivo cuando aún se leen. Notekat no cambia ni borra ese registro al guardar otras cosas, y conserva la ficha del adjunto: si vuelve a estar entero, se incorpora al recargar la página. También se recuperan al restaurar una copia de seguridad que los contenga y, el adjunto, al adjuntar de nuevo el mismo archivo.
 
+## En el teléfono
+
+La nota ocupa toda la pantalla. Arriba hay una sola línea, con la bóveda, la ruta y el título de la nota, el botón para pasar de **Leer** a **Editar** y el menú de la nota, donde está lo demás. Abajo flotan dos cosas:
+
+- **El botón +** despliega **Nueva nota**, **Nota de hoy** y **Nueva tarea**. Mantenerlo pulsado crea la nota directamente.
+- **La barra** lleva a la búsqueda, las pestañas, el mapa y los **Módulos**. **Opciones → Apariencia → Botones del teléfono** permite cambiar los tres primeros por otros, como **Nota de hoy**, **Tareas** o **Buscar en esta nota**.
+
 ## Tamaño y ancho del texto
 
 El botón del sol o la luna de la barra lateral, encima de **Ayuda y atajos**, pasa de la apariencia clara a la oscura y al revés sin abrir Opciones. En el teléfono está al final del menú **Módulos**. Con **Sistema**, pasa a la contraria de la que se ve y la deja elegida.
@@ -303,9 +367,7 @@ El botón del sol o la luna de la barra lateral, encima de **Ayuda y atajos**, p
 
 Los tres ajustes se guardan con la bóveda.
 
-En el teléfono, con la letra del sistema ampliada, la barra inferior (**Nueva**, **Buscar notas**, **Mapa de ideas** y **Módulos**) gana altura para que sus rótulos no queden cortados por abajo.
-
-También crecen con la letra las filas de **Buscar notas** y los nodos del **Mapa de ideas**, para que quepa lo que llevan escrito. Con el teclado en pantalla, la lista de resultados ocupa el alto que queda sobre él y se desplaza hasta la última nota. Si la cabecera del mapa apenas deja sitio al mapa, se desplaza en el suyo para cedérselo.
+En el teléfono, con la letra del sistema ampliada, crecen con ella las filas de **Buscar notas** y los nodos del **Mapa de ideas**, para que quepa lo que llevan escrito. Con el teclado en pantalla, la lista de resultados ocupa el alto que queda sobre él y se desplaza hasta la última nota. Si la cabecera del mapa apenas deja sitio al mapa, se desplaza en el suyo para cedérselo.
 
 ## Colores del editor
 
@@ -319,7 +381,11 @@ El botón **#** de la barra del editor, o **Opciones → Apariencia**, muestra e
 
 Abre el botón **Adjuntos** (clip) del editor y pulsa **Añadir archivos**. Puedes seleccionar varios archivos: se copian a la bóveda y se insertan en la posición del cursor. Las imágenes aparecen dentro de la nota; los demás archivos, como enlaces. No se modifica el original ni se depende de su ubicación después de importarlo.
 
+En Android y iOS, el mismo diálogo ofrece **Hacer una foto** y **Elegir fotos**. Notekat solo recibe las que haces o eliges: no pide permiso para ver las demás. Las de la cámara se guardan a un máximo de 2560 píxeles de lado, para no llenar la bóveda; las elegidas, como están.
+
 También puedes **pegar una captura** con **Ctrl/Cmd+V**: si el portapapeles no tiene texto pero sí una imagen, se guarda como adjunto con el nombre «Captura» y la fecha, y se inserta en el cursor. Si hay texto, se pega el texto, [con su formato](#pegar-con-formato), aunque la aplicación de origen haya copiado también una imagen. Pegar otra vez la misma imagen reutiliza su copia. Sin texto en el portapapeles, el menú contextual ofrece **Pegar imagen**. En el escritorio puedes **soltar archivos** sobre la nota para adjuntarlos; soltados en la columna de notas, los Markdown se importan como notas nuevas y los demás (imágenes, PDF…) se adjuntan en una nota nueva, en la carpeta abierta, con el nombre del archivo si es uno solo. Los archivos que no son Markdown y vienen dentro de una carpeta soltada no se adjuntan: para eso está [Importar una carpeta](#importar-una-carpeta).
+
+Un esquema de trazo negro casi no se ve con la apariencia oscura. Con `#invert` detrás de su dirección (`![plano](adjunto:identificador#invert)`) se invierten sus colores solo en esa apariencia; el archivo no cambia.
 
 Pulsa una imagen, un enlace de archivo o una fila de la lista de adjuntos para abrirlo:
 

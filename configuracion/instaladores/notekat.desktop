@@ -3,8 +3,26 @@ Type=Application
 Name=Notekat
 Comment=Markdown notes and connected ideas
 Comment[es]=Notas Markdown e ideas conectadas
-Exec=notekat
+Exec=notekat %U
 Icon=notekat
 Terminal=false
+MimeType=text/markdown;text/x-markdown;x-scheme-handler/notekat;
+Actions=nueva;hoy;
 Categories=Office;Utility;TextEditor;
 StartupWMClass=io.github.aleixenandros.notekat
+
+[Desktop Action nueva]
+Name=New note
+Name[es]=Nota nueva
+Name[fr]=Nouvelle note
+Name[de]=Neue Notiz
+Name[pt]=Nova nota
+Exec=notekat notekat://nueva
+
+[Desktop Action hoy]
+Name=Today’s note
+Name[es]=Nota de hoy
+Name[fr]=Note du jour
+Name[de]=Heutige Notiz
+Name[pt]=Nota de hoje
+Exec=notekat notekat://hoy

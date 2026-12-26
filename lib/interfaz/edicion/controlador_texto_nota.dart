@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'resaltado_markdown.dart';
+import '../../dominio/color_resaltado.dart';
 import '../../dominio/clave_busqueda.dart';
 import '../tema_aplicacion.dart';
 
@@ -44,19 +45,12 @@ class ControladorTextoNota extends TextEditingController {
 
   /// Sin distinguir mayúsculas tampoco se distinguen tildes, como en la
   /// búsqueda de notas: «guia» marca «Guía».
-  static List<TextRange> _sinTildes(String consulta, String texto) {
-    final buscada = claveBusqueda(consulta);
-    final clave = claveBusqueda(texto);
-    final resultado = <TextRange>[];
-    for (
-      var inicio = clave.indexOf(buscada);
-      inicio >= 0;
-      inicio = clave.indexOf(buscada, inicio + buscada.length)
-    ) {
-      resultado.add(TextRange(start: inicio, end: inicio + buscada.length));
-    }
-    return resultado;
-  }
+  static List<TextRange> _sinTildes(String consulta, String texto) => [
+    for (final m in patronClave(
+      claveBusqueda(consulta),
+    ).allMatches(claveBusqueda(texto)))
+      TextRange(start: m.start, end: m.end),
+  ];
 
   List<TextRange> get coincidencias {
     if (_textoAnalizado != text) {
@@ -101,7 +95,18 @@ class ControladorTextoNota extends TextEditingController {
         if (estilos.isNotEmpty)
           for (final tramo in _tramos)
             if (estilos[tramo.parte] case final propio?)
-              (inicio: tramo.inicio, fin: tramo.fin, estilo: propio),
+              (
+                inicio: tramo.inicio,
+                fin: tramo.fin,
+                estilo: tramo.parte == ParteMarkdown.resaltado
+                    ? propio.copyWith(
+                        backgroundColor: TemaAplicacion.resaltado(
+                          context,
+                          ColorResaltado.en(text, tramo.inicio + 2),
+                        ),
+                      )
+                    : propio,
+              ),
         for (final coincidencia in coincidencias)
           (
             inicio: coincidencia.start,
@@ -183,7 +188,10 @@ class ControladorTextoNota extends TextEditingController {
         decoration: TextDecoration.lineThrough,
       ),
       ParteMarkdown.resaltado => TextStyle(
-        backgroundColor: TemaAplicacion.resaltado(context),
+        backgroundColor: TemaAplicacion.resaltado(
+          context,
+          ColorResaltado.en(text, tramo.inicio + 2),
+        ),
         color: color.onSurface,
       ),
       ParteMarkdown.subrayado => const TextStyle(

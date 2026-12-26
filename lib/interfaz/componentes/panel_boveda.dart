@@ -51,6 +51,7 @@ class PanelBoveda extends StatefulWidget {
     required this.accionesCarpeta,
     required this.accionesColumna,
     required this.accionesBusqueda,
+    required this.accionesEtiqueta,
     required this.alGuardarBusqueda,
     this.vueltaALista,
     required this.alMoverCarpeta,
@@ -82,6 +83,9 @@ class PanelBoveda extends StatefulWidget {
 
   /// Acciones de una búsqueda guardada.
   final List<Widget> Function(BusquedaGuardada) accionesBusqueda;
+
+  /// Acciones de una etiqueta, con el botón derecho o al mantenerla pulsada.
+  final List<Widget> Function(String) accionesEtiqueta;
 
   /// Pide un nombre para guardar lo que la columna tiene puesto.
   final VoidCallback alGuardarBusqueda;
@@ -614,6 +618,7 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                         OrdenNotas.creadas: 'Creación más reciente',
                         OrdenNotas.tituloAscendente: 'Título: A–Z',
                         OrdenNotas.tituloDescendente: 'Título: Z–A',
+                        OrdenNotas.relevancia: 'Relevancia al buscar',
                       }.entries)
                         CheckedPopupMenuItem(
                           value: entrada.key,
@@ -682,19 +687,26 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                       .map(
                         (tag) => Padding(
                           padding: EdgeInsets.only(right: 6),
-                          child: ActionChip(
-                            label: Text(
-                              '#$tag',
-                              style: TextStyle(fontSize: 11.5),
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            side: BorderSide.none,
-                            backgroundColor: theme.colorScheme.primary
-                                .withValues(alpha: c.tag == tag ? .22 : .07),
-                            onPressed: () => c.cambiarFiltro(
-                              FiltroNotas.todas,
-                              conEtiqueta: tag,
+                          child: MenuContextual(
+                            key: ValueKey('etiqueta-$tag'),
+                            descripcion: t('Acciones de {titulo}', {
+                              'titulo': '#$tag',
+                            }),
+                            acciones: widget.accionesEtiqueta(tag),
+                            construir: (_) => ActionChip(
+                              label: Text(
+                                '#$tag',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              side: BorderSide.none,
+                              backgroundColor: theme.colorScheme.primary
+                                  .withValues(alpha: c.tag == tag ? .22 : .07),
+                              onPressed: () => c.cambiarFiltro(
+                                FiltroNotas.todas,
+                                conEtiqueta: tag,
+                              ),
                             ),
                           ),
                         ),

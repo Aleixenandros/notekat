@@ -1,6 +1,15 @@
-## Novedades de la 0.9.8
+## Novedades de la 0.10.0
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+
+- **El teléfono estrena diseño**: la nota ocupa casi toda la pantalla, con un botón **+** flotante para crear, una barra corta para buscar y moverse, las pestañas en tarjetas y un panel de formato en el sitio del teclado.
+- **Notekat recibe de otras aplicaciones**: en Android, comparte con él texto, enlaces, fotos y archivos; en todas las plataformas instaladas, abre un `.md` con Notekat. También hay enlaces `notekat://` y, en Android, un widget para crear una nota o abrir la de hoy.
+- **Fotos en las notas** desde la cámara o la galería del teléfono, sin dar permiso para ver las demás.
+- **Resaltado en seis colores y avisos destacados**: consejos, advertencias o ejemplos en un recuadro que se puede plegar.
+- **Fusionar notas, renombrar etiquetas**, ordenar la búsqueda por relevancia y una plantilla para las notas nuevas.
+- En Linux, abrir Notekat otra vez enseña la ventana que ya hay; con `notekat --otra-ventana` se abre una segunda.
+
+### De la 0.9.8
 
 - **Tablas**: Tab e Intro recorren las celdas y añaden filas, y el botón **Tabla** inserta, mueve, alinea, ordena y elimina filas y columnas.
 - **Pegar con formato**: lo copiado de una web, un documento o un correo entra como Markdown. **Ctrl/Cmd+Mayús+V** pega solo el texto.

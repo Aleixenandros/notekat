@@ -22,6 +22,15 @@ if sys.argv[1] == 'linux':
                                     'XDG_DATA_HOME': str(RAIZ / 'build/instaladores/datos-prueba')})
     if resultado.returncode != 124:
         raise RuntimeError(f'La aplicación terminó antes de tiempo: {resultado.returncode}')
+    # Con Notekat abierto, un archivo que llega de fuera lo recoge esa ventana y
+    # el segundo proceso termina.
+    datos = RAIZ / 'build/instaladores/datos-entrada'
+    nota = RAIZ / 'build/instaladores/Nota de fuera.md'
+    nota.write_text('Texto de otro programa')
+    orden = f'notekat & sleep 6; timeout 10s notekat "{nota}" || exit 3; sleep 5; kill %1'
+    ejecutar('timeout', '40s', 'xvfb-run', '-a', 'dbus-run-session', '--', 'bash', '-c', orden,
+             env={**os.environ, 'LIBGL_ALWAYS_SOFTWARE': '1', 'XDG_DATA_HOME': str(datos)})
+    assert list(datos.rglob(nota.name)), 'La nota abierta desde fuera no ha llegado a la bóveda'
     ejecutar('sudo', 'apt-get', 'remove', '-y', 'notekat')
     assert not Path('/usr/bin/notekat').exists()
     # Las dependencias automáticas del RPM deben conservar GTK/mpv y no exigir
@@ -46,6 +55,8 @@ elif sys.argv[1] == 'macos':
     datos = plistlib.loads((aplicacion / 'Contents/Info.plist').read_bytes())
     assert datos['CFBundleShortVersionString'] == numero
     assert (aplicacion / 'Contents/MacOS/notekat').is_file()
+    assert datos['CFBundleDocumentTypes'][0]['LSItemContentTypes'] == ['net.daringfireball.markdown']
+    assert any('notekat' in tipo['CFBundleURLSchemes'] for tipo in datos['CFBundleURLTypes'])
 else:
     raise SystemExit('Plataforma no compatible.')
 print('Instaladores comprobados correctamente.')

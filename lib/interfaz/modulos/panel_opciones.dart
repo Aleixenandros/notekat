@@ -1,14 +1,15 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
 import '../../datos/ubicacion_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/registro_plugins.dart';
+import '../componentes/botones_telefono.dart';
 import 'almacen_adjuntos.dart';
 import 'panel_plugins.dart';
 import 'panel_ajustes_calendario.dart';
@@ -59,6 +60,9 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   late final _carpetaDiario = TextEditingController(
     text: widget.controlador.carpetaDiario,
   );
+  late final _plantillaNota = TextEditingController(
+    text: widget.controlador.plantillaNota,
+  );
   late final _plantillaDiario = TextEditingController(
     text: widget.controlador.plantillaDiario,
   );
@@ -77,6 +81,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   void dispose() {
     _xml.dispose();
     _carpetaDiario.dispose();
+    _plantillaNota.dispose();
     _plantillaDiario.dispose();
     super.dispose();
   }
@@ -204,6 +209,32 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
+  }
+
+  Future<void> _elegirBotones(
+    String clave, {
+    required String titulo,
+    required String ayuda,
+    required Map<String, (IconData, String)> disponibles,
+    required List<String> elegidos,
+    required List<String> deFabrica,
+    int? maximo,
+  }) async {
+    final nuevos = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => DialogoBotones(
+        titulo: t(titulo),
+        ayuda: ayuda,
+        disponibles: disponibles,
+        elegidos: elegidos,
+        deFabrica: deFabrica,
+        maximo: maximo,
+      ),
+    );
+    if (nuevos == null || !mounted) return;
+    listEquals(nuevos, deFabrica)
+        ? widget.controlador.olvidarPreferencia(clave)
+        : widget.controlador.configurar(clave, nuevos);
   }
 
   static const _secciones = {
@@ -544,6 +575,31 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         onChanged: (valor) => c.configurar('sugerencias_editor', valor),
       ),
       const SizedBox(height: 28),
+      _apartado('Notas nuevas'),
+      const SizedBox(height: 10),
+      TextField(
+        key: const Key('plantilla-nota'),
+        controller: _plantillaNota,
+        minLines: 3,
+        maxLines: 10,
+        style: const TextStyle(
+          fontFamily: 'JetBrainsMono',
+          fontSize: 13,
+          height: 1.6,
+          letterSpacing: 0,
+        ),
+        decoration: InputDecoration(
+          labelText: t('Plantilla de las notas nuevas'),
+          helperText: t(
+            'Texto con el que empieza cada nota nueva. Puedes usar {{fecha}}, {{hora}} y {{titulo}}. Vacía, la nota empieza en blanco.',
+          ),
+          helperMaxLines: 3,
+          alignLabelWithHint: true,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+        onChanged: (texto) => c.configurar('nota_plantilla', texto),
+      ),
+      const SizedBox(height: 28),
       _apartado('Nota diaria'),
       Text(
         t(
@@ -839,6 +895,54 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         value: c.vistaViva,
         onChanged: (valor) => c.configurar('vista_viva', valor),
+      ),
+      const SizedBox(height: 18),
+      _apartado('Botones del teléfono'),
+      ListTile(
+        key: const Key('elegir-botones-telefono'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t('Barra inferior')),
+        subtitle: Text(
+          [
+            for (final id in BotonesTelefono.enCapsula(c))
+              t(BotonesTelefono.capsula[id]!.$2),
+            t('Módulos'),
+          ].join(' · '),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _elegirBotones(
+          BotonesTelefono.claveCapsula,
+          titulo: 'Barra inferior',
+          ayuda: t(
+            'Elige hasta {cantidad} botones. «Módulos» está siempre, porque lleva a las opciones.',
+            {'cantidad': BotonesTelefono.maximoCapsula},
+          ),
+          disponibles: BotonesTelefono.capsula,
+          elegidos: BotonesTelefono.enCapsula(c),
+          deFabrica: BotonesTelefono.capsulaDeFabrica,
+          maximo: BotonesTelefono.maximoCapsula,
+        ),
+      ),
+      ListTile(
+        key: const Key('elegir-botones-formato'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t('Barra de formato')),
+        subtitle: Text(
+          BotonesTelefono.enFormato(c).isEmpty
+              ? t('Los de fábrica')
+              : BotonesTelefono.enFormato(c).map(t).join(' · '),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _elegirBotones(
+          BotonesTelefono.claveFormato,
+          titulo: 'Barra de formato',
+          ayuda: t(
+            'Se ven los que caben, en este orden; los demás esperan en «Más». Sin ninguno, vuelven los de fábrica.',
+          ),
+          disponibles: BotonesTelefono.formato,
+          elegidos: BotonesTelefono.enFormato(c),
+          deFabrica: const [],
+        ),
       ),
       const SizedBox(height: 18),
       _apartado('Colores del editor'),

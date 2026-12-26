@@ -22,6 +22,8 @@ class MainFlutterWindow: NSWindow {
       responder(NSPasteboard.general.string(forType: .html))
     }
 
+    (NSApp.delegate as? AppDelegate)?.conectarEntrada(flutterViewController.engine.binaryMessenger)
+
     super.awakeFromNib()
   }
 }

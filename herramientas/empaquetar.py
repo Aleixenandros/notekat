@@ -140,6 +140,27 @@ def identificador(prefijo, ruta):
     return prefijo + uuid.uuid5(ID_PRODUCTO, ruta).hex
 
 
+def registrar_entradas(nodo, componente):
+    """«Abrir con…» de los Markdown y enlaces notekat://.
+
+    Notekat se ofrece para esos archivos; no se pone de predeterminado.
+    """
+    orden = '"[INSTALLFOLDER]notekat.exe" "%1"'
+    for clave, nombre, valor in [
+        ('Notekat.markdown', None, 'Markdown'),
+        (r'Notekat.markdown\DefaultIcon', None, '[INSTALLFOLDER]notekat.exe,0'),
+        (r'Notekat.markdown\shell\open\command', None, orden),
+        (r'.md\OpenWithProgids', 'Notekat.markdown', ''),
+        (r'.markdown\OpenWithProgids', 'Notekat.markdown', ''),
+        ('notekat', None, 'URL:Notekat'),
+        ('notekat', 'URL Protocol', ''),
+        (r'notekat\shell\open\command', None, orden),
+    ]:
+        atributos = {} if nombre is None else {'Name': nombre}
+        nodo(componente, 'RegistryValue', Root='HKLM', Key=rf'Software\Classes\{clave}',
+             Type='string', Value=valor, **atributos)
+
+
 def generar_msi(origen, numero, destino):
     espacio = 'http://wixtoolset.org/schemas/v4/wxs'
     ui = espacio + '/ui'
@@ -180,6 +201,7 @@ def generar_msi(origen, numero, destino):
                 nodo(archivo, 'Shortcut', Id='AbrirNotekat', Name='Notekat', Advertise='yes',
                      Directory='MenuNotekat', WorkingDirectory='INSTALLFOLDER', Icon='IconoNotekat')
                 nodo(contenedor, 'RemoveFolder', Id='QuitarMenuNotekat', Directory='MenuNotekat', On='uninstall')
+                registrar_entradas(nodo, contenedor)
     inicio = nodo(paquete, 'StandardDirectory', Id='ProgramMenuFolder')
     nodo(inicio, 'Directory', Id='MenuNotekat', Name='Notekat')
     funcion = nodo(paquete, 'Feature', Id='AplicacionCompleta', Title='Notekat', Level='1')

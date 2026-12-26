@@ -41,6 +41,11 @@ Future<void> cargarFuentes() async {
   }
 }
 
+/// Lo que se ve dentro de un botón: su icono o, en las pestañas, su número.
+final _dibujo = find.byWidgetPredicate(
+  (widget) => widget is Icon || widget is Text,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -186,10 +191,11 @@ void main() {
   // AUD-46: un teléfono con el texto del sistema ampliado, con el teclado
   // guardado y en pantalla.
   final navegacion = [
-    (const Key('movil-nueva'), 'Nueva nota'),
     (const Key('movil-buscar'), 'Buscar notas'),
+    (const Key('movil-pestanas'), 'Ver pestañas'),
     (const Key('movil-mapa'), 'Mapa de ideas'),
     (const Key('movil-modulos'), 'Módulos'),
+    (const Key('movil-nueva'), 'Crear'),
   ];
   for (final idioma in ['es', 'de']) {
     for (final ancho in [320.0, 360.0, 390.0]) {
@@ -217,7 +223,7 @@ void main() {
           FlutterError.onError = anterior;
         }
 
-        /// La barra entera cabe sobre el teclado, sus cuatro destinos se
+        /// La barra entera cabe sobre el teclado, sus cinco destinos se
         /// pueden tocar sin pisarse y cada uno dice lo que es.
         void comprobarBarra(String donde, {required bool conTeclado}) {
           final zona = Rect.fromLTWH(
@@ -254,14 +260,13 @@ void main() {
               );
             }
             previo = rect;
-            // El menú de módulos lleva su botón dentro.
+            // El menú de módulos y el de crear llevan su botón dentro.
             final interior = find.descendant(
               of: boton,
-              matching: find.byType(IconButton),
-              matchRoot: true,
+              matching: find.bySubtype<InkResponse>(),
             );
             final datos = p
-                .getSemantics(interior.evaluate().isEmpty ? boton : interior)
+                .getSemantics(find.descendant(of: interior, matching: _dibujo))
                 .getSemanticsData();
             expect(
               [datos.label, datos.tooltip],
@@ -277,18 +282,6 @@ void main() {
               datos.hasAction(SemanticsAction.tap),
               isTrue,
               reason: '$donde: $nombre',
-            );
-          }
-          // Los rótulos escritos no pierden su parte de abajo.
-          for (final clave in [navegacion[0].$1, navegacion[1].$1]) {
-            final rotulo = find.descendant(
-              of: find.byKey(clave),
-              matching: find.byType(Text),
-            );
-            expect(
-              p.getRect(rotulo).bottom,
-              lessThanOrEqualTo(p.getRect(find.byKey(clave)).bottom),
-              reason: donde,
             );
           }
         }
@@ -329,9 +322,7 @@ void main() {
         // sin saltar al contenido, y la tecla Intro activa el destino.
         FocusNode foco(Key clave) => Focus.of(
           p.element(
-            find
-                .descendant(of: find.byKey(clave), matching: find.byType(Icon))
-                .first,
+            find.descendant(of: find.byKey(clave), matching: _dibujo).first,
           ),
         );
         foco(navegacion.first.$1).requestFocus();
@@ -345,10 +336,21 @@ void main() {
             reason: nombre,
           );
         }
+        // El último es crear: Intro despliega lo que se puede crear, entero
+        // en la pantalla.
         final notas = c.todasLasNotas.length;
-        foco(navegacion.first.$1).requestFocus();
-        await p.pump();
         await p.sendKeyEvent(LogicalKeyboardKey.enter);
+        await asentar('crear');
+        const pantalla = Rect.fromLTWH(0, 0, 0, alto);
+        for (final clave in ['nota', 'nota-de-hoy', 'tarea']) {
+          final entrada = p.getRect(find.byKey(Key('crear-$clave')));
+          expect(entrada.height, greaterThanOrEqualTo(48), reason: clave);
+          expect(entrada.left, greaterThanOrEqualTo(0), reason: clave);
+          expect(entrada.right, lessThanOrEqualTo(ancho), reason: clave);
+          expect(entrada.top, greaterThanOrEqualTo(pantalla.top));
+          expect(entrada.bottom, lessThanOrEqualTo(pantalla.bottom));
+        }
+        await p.tap(find.byKey(const Key('crear-nota')));
         await asentar('nota nueva');
         expect(c.todasLasNotas.length, notas + 1);
         expect(errores, isEmpty, reason: errores.join('\n'));

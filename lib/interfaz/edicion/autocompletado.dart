@@ -102,12 +102,14 @@ abstract final class Autocompletado {
   static List<String> filtrar(Iterable<String> candidatas, String consulta) {
     final buscada = clave(consulta.trim());
     if (buscada.isEmpty) return candidatas.take(maximo).toList();
-    final palabras = buscada.split(RegExp(r'\s+'));
+    final palabras = [
+      for (final palabra in buscada.split(RegExp(r'\s+'))) patronClave(palabra),
+    ];
     final alPrincipio = <String>[];
     final dentro = <String>[];
     for (final candidata in candidatas) {
       final propia = clave(candidata);
-      if (propia.startsWith(buscada)) {
+      if (propia.startsWith(patronClave(buscada))) {
         alPrincipio.add(candidata);
       } else if (palabras.every(propia.contains)) {
         dentro.add(candidata);

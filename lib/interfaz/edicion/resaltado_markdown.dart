@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../dominio/color_resaltado.dart';
 import '../tema_aplicacion.dart';
 
 /// Partes del Markdown que se distinguen al editar.
@@ -234,6 +235,7 @@ abstract final class ResaltadoMarkdown {
     r'^ {0,3}(?:-[ \t]*){3,}$|^ {0,3}(?:\*[ \t]*){3,}$|^ {0,3}(?:_[ \t]*){3,}$',
   );
   static final _cita = RegExp(r'^ {0,3}>');
+  static final _tipoAviso = RegExp(r'^ {0,3}>[ \t]*(\[![^\]\n]+\][-+]?)');
   static final _lista = RegExp(
     r'^[ \t>]*((?:[-+*]|\d{1,9}[.)])(?:[ \t]+\[[ xX]\])?)(?=[ \t]|$)',
   );
@@ -366,6 +368,10 @@ abstract final class ResaltadoMarkdown {
             if (prefijo[i] == '>') vivo.pieza(i, PiezaViva.cita);
           }
         }
+        // `[!consejo]`, el tipo de un aviso destacado.
+        if (_tipoAviso.firstMatch(linea) case final tipo?) {
+          anadir(tipo.end - tipo[1]!.length, tipo.end, ParteMarkdown.marca);
+        }
       }
     }
     // Lo ya reconocido se tapa, con la misma longitud, para no interpretarlo
@@ -452,7 +458,9 @@ abstract final class ResaltadoMarkdown {
       _resaltado,
       ParteMarkdown.resaltado,
       tapa: false,
-      viva: (m) => bordes(m, 2, 2),
+      // El círculo del color se oculta con los signos.
+      viva: (m) =>
+          bordes(m, 2 + (ColorResaltado.en(m[0]!, 2)?.signo.length ?? 0), 2),
     );
     buscar(
       _subrayado,

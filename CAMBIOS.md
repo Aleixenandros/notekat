@@ -1,5 +1,34 @@
 # Historial de cambios
 
+## [0.10.0] — 2026-12-26
+
+### En el teléfono
+- **Diseño nuevo, con más sitio para la nota.** Una sola línea arriba, con la ruta y el título; abajo, un **botón +** flotante y una barra con la búsqueda, las pestañas, el mapa y los módulos. [Cómo es](documentacion/editor.md#en-el-teléfono).
+- **El botón +** crea una nota, abre la de hoy o añade una tarea. Mantenerlo pulsado crea la nota directamente.
+- **Pestañas en tarjetas**, con el principio de cada nota. Deslizar el dedo sobre la barra pasa de una a otra.
+- **Panel de formato** en el sitio del teclado, con todos los formatos, los títulos y los colores.
+- Los botones de la barra y los de formato se eligen en **Opciones → Apariencia → Botones del teléfono**.
+- **Hacer una foto** y **Elegir fotos** al añadir adjuntos, sin dar permiso para ver las demás.
+
+### Con otras aplicaciones
+- **Compartir con Notekat** (Android): texto, enlaces, fotos y archivos van a una nota nueva, a la de hoy o a la que tengas abierta.
+- **Abrir un `.md` con Notekat** en Android, iOS, Linux, macOS y Windows. [Cómo funciona](documentacion/editor.md#recibir-de-otras-aplicaciones).
+- **Widget** de Android con **Nota nueva** y **Nota de hoy**. Los dos accesos están también al mantener pulsado el icono, en Android y en iOS, y en su menú en Linux.
+- **Enlaces `notekat://`** para llamar a Notekat desde otros programas. Lo que trae texto se enseña y espera confirmación. [Qué admiten](documentacion/editor.md#enlaces-notekat).
+- En Linux, abrir Notekat otra vez enseña la ventana que ya hay. Con `notekat --otra-ventana` se abre una segunda.
+
+### Escribir y leer
+- **Resaltado en seis colores.**
+- **Avisos destacados**: consejos, advertencias, ejemplos… en un recuadro con su icono, que se puede plegar. [Cómo se escriben](documentacion/editor.md#avisos-destacados).
+- **Plantilla para las notas nuevas**, en **Opciones → Escritura**.
+- `#invert` detrás de la dirección de una imagen invierte sus colores con la apariencia oscura.
+
+### Organizar y buscar
+- **Fusionar varias notas en una.** Los enlaces la siguen y las demás van a la papelera.
+- **Renombrar una etiqueta** en todas las notas, con las que lleva dentro. Al elegir una etiqueta se ven también las notas de esas.
+- **Ordenar por relevancia** al buscar.
+- La búsqueda encuentra «Straße» al escribir «strasse» y «Łódź» al escribir «lodz».
+
 ## [0.9.8] — 2026-12-22
 
 ### Editar

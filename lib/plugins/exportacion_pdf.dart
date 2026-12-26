@@ -9,6 +9,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pdf;
 
 import '../dominio/adjunto.dart';
+import '../dominio/color_resaltado.dart';
 import '../dominio/destino_enlace.dart';
 import '../dominio/formatos_markdown.dart';
 import '../idiomas/gestor_idiomas.dart';
@@ -159,7 +160,7 @@ class _Formato {
     this.codigo = false,
     this.tachado = false,
     this.subrayado = false,
-    this.resaltado = false,
+    this.resaltado,
     this.color = PdfColors.black,
     this.enlace,
   });
@@ -170,7 +171,9 @@ class _Formato {
   final bool codigo;
   final bool tachado;
   final bool subrayado;
-  final bool resaltado;
+
+  /// El fondo del texto resaltado.
+  final PdfColor? resaltado;
   final PdfColor color;
   final pdf.AnnotationBuilder? enlace;
 
@@ -181,7 +184,7 @@ class _Formato {
     bool? codigo,
     bool? tachado,
     bool? subrayado,
-    bool? resaltado,
+    PdfColor? resaltado,
     PdfColor? color,
     pdf.AnnotationBuilder? enlace,
   }) => _Formato(
@@ -250,7 +253,7 @@ class MaquetaPdf {
   static String? idImagen(md.Node nodo) {
     if (nodo is! md.Element || nodo.tag != 'img') return null;
     final origen = nodo.attributes['src'] ?? '';
-    return origen.startsWith('adjunto:') ? origen.substring(8) : null;
+    return origen.startsWith('adjunto:') ? Adjunto.idDeEnlace(origen) : null;
   }
 
   static const _bloquesMarkdown = {
@@ -340,8 +343,8 @@ class MaquetaPdf {
       if (formato.tachado) pdf.TextDecoration.lineThrough,
       if (formato.subrayado) pdf.TextDecoration.underline,
     ]),
-    background: formato.resaltado
-        ? const pdf.BoxDecoration(color: PdfColors.yellow200)
+    background: formato.resaltado != null
+        ? pdf.BoxDecoration(color: formato.resaltado)
         : formato.codigo
         ? const pdf.BoxDecoration(color: PdfColors.grey200)
         : null,
@@ -749,7 +752,15 @@ class MaquetaPdf {
       case 'u':
         yield* _enLinea(hijos, formato.con(subrayado: true));
       case 'mark':
-        yield* _enLinea(hijos, formato.con(resaltado: true));
+        final color = ColorResaltado.deClase(nodo.attributes['class']);
+        yield* _enLinea(
+          hijos,
+          formato.con(
+            resaltado: color == null
+                ? PdfColors.yellow200
+                : PdfColor.fromHex(color.claro),
+          ),
+        );
       case 'code':
         yield* _texto(nodo.textContent, formato.con(codigo: true));
       case 'br':
@@ -794,7 +805,7 @@ class MaquetaPdf {
     if (destino.startsWith('adjunto:')) {
       // Un adjunto que no se imprime: su nombre basta para buscarlo.
       yield* _enLinea(hijos, formato);
-      final adjunto = adjuntos[destino.substring(8)];
+      final adjunto = adjuntos[Adjunto.idDeEnlace(destino)];
       if (adjunto != null && nodo.textContent.trim() != adjunto.nombre) {
         yield* _texto(
           ' (${adjunto.nombre})',

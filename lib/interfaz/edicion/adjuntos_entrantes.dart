@@ -84,9 +84,28 @@ String? extensionImagen(Uint8List bytes) {
 }
 
 /// Nombre de una imagen pegada, con la fecha para distinguirla en la nota.
-String nombreCaptura(DateTime fecha, String extension) {
+String nombreCaptura(DateTime fecha, String extension) =>
+    _nombreConFecha(t('Captura'), fecha, extension);
+
+/// Nombre de una foto. La cámara y algunas galerías no dan más que un
+/// identificador: entonces se le pone la fecha.
+String nombreFoto(String original, DateTime fecha) {
+  final punto = original.lastIndexOf('.');
+  final base = punto < 0 ? original : original.substring(0, punto);
+  final generado =
+      base.isEmpty ||
+      base.startsWith('image_picker') ||
+      base.startsWith('scaled_') ||
+      RegExp(r'^[0-9a-fA-F-]{30,}$').hasMatch(base) ||
+      RegExp(r'^\d+$').hasMatch(base);
+  if (!generado) return original;
+  final extension = punto < 0 ? 'jpg' : original.substring(punto + 1);
+  return _nombreConFecha(t('Foto'), fecha, extension.toLowerCase());
+}
+
+String _nombreConFecha(String palabra, DateTime fecha, String extension) {
   String dos(int valor) => valor.toString().padLeft(2, '0');
-  return '${t('Captura')} ${fecha.year}-${dos(fecha.month)}-${dos(fecha.day)} '
+  return '$palabra ${fecha.year}-${dos(fecha.month)}-${dos(fecha.day)} '
       '${dos(fecha.hour)}.${dos(fecha.minute)}.${dos(fecha.second)}.$extension';
 }
 

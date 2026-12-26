@@ -150,7 +150,9 @@ void main() {
     'Móvil: escribir con el teclado abierto y salir sin perder la nota',
     (probador) async {
       final c = await preparar(probador, const Size(360, 640));
-      await probador.tap(find.byKey(const Key('activar-concentracion')));
+      await probador.tap(find.byTooltip('Opciones de la nota'));
+      await probador.pumpAndSettle();
+      await probador.tap(find.byKey(const Key('concentracion-menu')));
       await probador.pumpAndSettle();
       expect(find.byTooltip('Módulos'), findsNothing);
       expect(find.byTooltip('Abrir bóveda'), findsNothing);

@@ -1,6 +1,8 @@
 import 'package:markdown/markdown.dart' as md;
 import 'package:yaml/yaml.dart';
 
+import 'aviso_destacado.dart';
+import 'color_resaltado.dart';
 import 'destino_enlace.dart';
 import 'nota.dart';
 
@@ -33,7 +35,7 @@ abstract final class FormatosMarkdown {
     _TituloSubrayado(),
     _TituloConAlmohadillas(),
     md.CodeBlockSyntax(),
-    md.BlockquoteSyntax(),
+    CitaOAviso(),
     md.HorizontalRuleSyntax(),
     md.UnorderedListSyntax(),
     md.OrderedListSyntax(),
@@ -315,7 +317,7 @@ class SintaxisSalto extends md.InlineSyntax {
   }
 }
 
-/// `==texto==`.
+/// `==texto==`, y `==🔴texto==` para resaltarlo en otro color.
 class SintaxisResaltado extends md.DelimiterSyntax {
   SintaxisResaltado()
     : super(
@@ -324,6 +326,28 @@ class SintaxisResaltado extends md.DelimiterSyntax {
         startCharacter: 0x3D,
         tags: [md.DelimiterTag('mark', 2)],
       );
+
+  @override
+  Iterable<md.Node>? close(
+    md.InlineParser parser,
+    md.Delimiter opener,
+    md.Delimiter closer, {
+    required String tag,
+    required List<md.Node> Function() getChildren,
+  }) {
+    final hijos = getChildren();
+    final elemento = md.Element(tag, hijos);
+    final primero = hijos.firstOrNull;
+    if (primero is md.Text) {
+      final color = ColorResaltado.en(primero.text);
+      // El círculo solo, sin nada que resaltar, es texto.
+      if (color != null && elemento.textContent != color.signo) {
+        hijos[0] = md.Text(primero.text.substring(color.signo.length));
+        elemento.attributes['class'] = color.name;
+      }
+    }
+    return [elemento];
+  }
 }
 
 /// `<u>texto</u>`, porque Markdown no tiene subrayado.

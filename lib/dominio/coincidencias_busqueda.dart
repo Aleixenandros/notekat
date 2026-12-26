@@ -23,12 +23,13 @@ List<TramoCoincidente> coincidenciasEn(
   final halladas = <TramoCoincidente>[];
   for (final termino in terminos.toSet()) {
     if (termino.isEmpty) continue;
+    final patron = patronClave(termino);
     for (
-      var inicio = clave.indexOf(termino);
-      inicio >= 0;
-      inicio = clave.indexOf(termino, inicio + 1)
+      var tramo = patron.allMatches(clave).firstOrNull;
+      tramo != null;
+      tramo = patron.allMatches(clave, tramo.start + 1).firstOrNull
     ) {
-      halladas.add((inicio: inicio, fin: inicio + termino.length));
+      halladas.add((inicio: tramo.start, fin: tramo.end));
     }
   }
   halladas.sort((a, b) {

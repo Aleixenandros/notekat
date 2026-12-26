@@ -57,24 +57,23 @@ void main() {
     expect(p.takeException(), isNull);
   });
 
-  testWidgets('Con el dedo, Editar y Leer miden al menos 48 × 48 y no se '
-      'pisan', (p) async {
+  testWidgets('Con el dedo, el botón de Editar y Leer mide al menos '
+      '48 × 48', (p) async {
     final c = await preparar(p);
     final editar = find.byKey(const ValueKey('modo-editar'));
     final leer = find.byKey(const ValueKey('modo-leer'));
-    for (final modo in [editar, leer]) {
-      final tamano = p.getSize(modo);
+    // Un solo botón, que ofrece el otro modo. Vale tocarlo por el borde.
+    for (final (boton, modo) in [
+      (editar, ModoEditor.editar),
+      (leer, ModoEditor.leer),
+    ]) {
+      final tamano = p.getSize(boton);
       expect(tamano.width, greaterThanOrEqualTo(48));
       expect(tamano.height, greaterThanOrEqualTo(48));
+      await p.tapAt(p.getTopLeft(boton) + const Offset(3, 3));
+      await p.pumpAndSettle();
+      expect(c.modoEditor, modo);
     }
-    expect(p.getTopRight(editar).dx, lessThanOrEqualTo(p.getTopLeft(leer).dx));
-    // Tocar el borde activa el modo elegido.
-    await p.tapAt(p.getTopLeft(leer) + const Offset(3, 3));
-    await p.pumpAndSettle();
-    expect(c.modoEditor, ModoEditor.leer);
-    await p.tapAt(p.getBottomRight(editar) - const Offset(3, 3));
-    await p.pumpAndSettle();
-    expect(c.modoEditor, ModoEditor.editar);
     expect(p.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

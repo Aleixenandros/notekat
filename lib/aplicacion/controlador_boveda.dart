@@ -13,6 +13,7 @@ import '../datos/repositorio_boveda.dart';
 import '../datos/ubicacion_boveda.dart';
 import '../datos/notas_bienvenida.dart';
 import '../dominio/nota.dart';
+import '../dominio/relevancia.dart';
 import '../dominio/ruta_carpeta.dart';
 import '../dominio/boveda.dart';
 import '../dominio/clave_busqueda.dart';
@@ -47,7 +48,15 @@ enum EstadoGuardado { guardado, guardando, error }
 
 enum ModoEditor { editar, dividir, leer }
 
-enum OrdenNotas { modificadas, creadas, tituloAscendente, tituloDescendente }
+enum OrdenNotas {
+  modificadas,
+  creadas,
+  tituloAscendente,
+  tituloDescendente,
+
+  /// Lo que más se parece a lo buscado; sin búsqueda, como [modificadas].
+  relevancia,
+}
 
 /// Fila del árbol: una carpeta, con el total de sus notas, o una nota.
 typedef EntradaArbol = ({String? carpeta, Nota? nota, int nivel, int cantidad});
@@ -1798,19 +1807,30 @@ class ControladorBoveda extends ChangeNotifier {
         .split(RegExp(r'\s+'))
         .where((palabra) => palabra.isNotEmpty)
         .toList();
+    final patrones = palabras.map(patronClave).toList();
     final visibles = notas.where((nota) {
       if (nota.eliminada != (filtro == FiltroNotas.papelera)) return false;
       if (filtro == FiltroNotas.favoritas && !nota.favorita) return false;
       if (carpeta != null && !RutaCarpeta.contiene(carpeta!, nota.carpeta)) {
         return false;
       }
-      if (tag != null && !nota.etiquetas.contains(tag)) return false;
+      // Con `obra` salen también las de `obra/planos`.
+      if (tag case final buscada?
+          when !nota.etiquetas.any(
+            (etiqueta) => EtiquetasNota.contiene(buscada, etiqueta),
+          )) {
+        return false;
+      }
       if (palabras.isEmpty) return true;
       final textoBuscable = claveBusqueda('${nota.titulo}\n${nota.contenido}');
-      return palabras.every(textoBuscable.contains);
+      return patrones.every(textoBuscable.contains);
     }).toList();
     final titulos = {
       for (final nota in visibles) nota.id: _claveTitulo(nota.titulo),
+    };
+    final puntos = {
+      if (orden == OrdenNotas.relevancia)
+        for (final nota in visibles) nota.id: relevancia(nota, palabras),
     };
     visibles.sort((a, b) {
       final comparacion = switch (orden) {
@@ -1820,6 +1840,10 @@ class ControladorBoveda extends ChangeNotifier {
         OrdenNotas.tituloDescendente => titulos[b.id]!.compareTo(
           titulos[a.id]!,
         ),
+        OrdenNotas.relevancia => () {
+          final orden = puntos[b.id]!.compareTo(puntos[a.id]!);
+          return orden != 0 ? orden : b.modificadaEl.compareTo(a.modificadaEl);
+        }(),
       };
       if (comparacion != 0) return comparacion;
       final titulo = titulos[a.id]!.compareTo(titulos[b.id]!);
@@ -2365,13 +2389,25 @@ class ControladorBoveda extends ChangeNotifier {
     return titulo;
   }
 
-  Nota crearNota({String? titulo, String contenido = '', String? enCarpeta}) {
+  /// Texto con el que nace una nota nueva, si no trae otro.
+  String get plantillaNota => _preferencias['nota_plantilla'] as String? ?? '';
+
+  /// Con [conPlantilla] y sin [contenido], empieza por [plantillaNota].
+  Nota crearNota({
+    String? titulo,
+    String contenido = '',
+    String? enCarpeta,
+    bool conPlantilla = false,
+  }) {
     final ahora = _reloj();
+    // Sin título, el de vacío en el idioma de la aplicación.
+    final unico = _tituloUnico(titulo ?? '');
     final nota = Nota(
       id: const Uuid().v4(),
-      // Sin título, el de vacío en el idioma de la aplicación.
-      titulo: _tituloUnico(titulo ?? ''),
-      contenido: contenido,
+      titulo: unico,
+      contenido: conPlantilla && contenido.isEmpty
+          ? rellenar(plantillaNota, ahora, titulo: unico)
+          : contenido,
       carpeta: enCarpeta ?? carpeta ?? '',
       espacio: _espacioActivo,
       creadaEl: ahora,
@@ -2400,6 +2436,9 @@ class ControladorBoveda extends ChangeNotifier {
   /// Texto con el que nace cada nota diaria.
   String get plantillaDiario =>
       _preferencias['diario_plantilla'] as String? ?? '';
+
+  bool esNotaDeHoy(Nota nota) =>
+      notaPorTitulo(rellenar('{{fecha}}', _reloj()))?.id == nota.id;
 
   /// Abre la nota de hoy, que se titula con la fecha. Si no existe, la crea
   /// en la carpeta del diario con su plantilla. Se abre para apuntar algo,
@@ -2483,7 +2522,7 @@ class ControladorBoveda extends ChangeNotifier {
     final resuelto = resolverEnlace(destino, origen: origen);
     if (resuelto == null) {
       final titulo = DestinoEnlace.tituloNuevo(destino);
-      if (titulo.isNotEmpty) crearNota(titulo: titulo);
+      if (titulo.isNotEmpty) crearNota(titulo: titulo, conPlantilla: true);
       return null;
     }
     if (resuelto.nota.id != notaSeleccionada?.id) {
@@ -2683,6 +2722,17 @@ class ControladorBoveda extends ChangeNotifier {
     }
   }
 
+  /// Añade [texto] al final de una nota, separado de lo que ya tiene.
+  void anadirAlFinal(String id, String texto) {
+    final nota = notaPorId(id);
+    if (nota == null || texto.trim().isEmpty) return;
+    final anterior = nota.contenido.trimRight();
+    actualizarContenido(
+      id,
+      anterior.isEmpty ? '$texto\n' : '$anterior\n\n$texto\n',
+    );
+  }
+
   /// Los títulos son únicos para que los enlaces internos se resuelvan sin ambigüedad.
   String? renombrarNota(String id, String titulo) {
     final nota = notaPorId(id);
@@ -2743,6 +2793,123 @@ class ControladorBoveda extends ChangeNotifier {
       _anotarVersion(actual, contenido);
       _notas[i] = actual.copiar(contenido: contenido, modificadaEl: ahora);
     }
+  }
+
+  /// Cambia el nombre de una etiqueta en todas las notas del espacio, también
+  /// el de las que tenga dentro: al llamar «casa» a «obra», `#obra/planos`
+  /// pasa a `#casa/planos`. Si el nombre ya existe, las dos se juntan.
+  /// Devuelve por qué no se puede, o nulo.
+  String? renombrarEtiqueta(String vieja, String nueva) {
+    final limpia = nueva.trim().replaceFirst(RegExp('^#+'), '');
+    if (limpia.isEmpty) return 'Escribe un nombre para la etiqueta.';
+    if (!EtiquetasNota.esValida(limpia)) {
+      return 'Una etiqueta solo lleva letras, números, guiones y barras.';
+    }
+    if (limpia == vieja) return null;
+    final ahora = _reloj();
+    for (var i = 0; i < _notas.length; i++) {
+      final nota = _notas[i];
+      if (nota.espacio != _espacioActivo) continue;
+      final contenido = EtiquetasNota.renombrar(nota.contenido, vieja, limpia);
+      if (contenido == nota.contenido) continue;
+      _anotarVersion(nota, contenido, siempre: true);
+      _notas[i] = nota.copiar(contenido: contenido, modificadaEl: ahora);
+    }
+    if (tag case final vista?) {
+      tag = EtiquetasNota.mover(vista, vieja, limpia);
+    }
+    _seguirEtiqueta(vieja, limpia);
+    _cambio();
+    return null;
+  }
+
+  /// Une varias notas en [destino], que conserva su título: el texto de las
+  /// demás se añade al final, cada uno bajo el suyo, y ellas van a la
+  /// papelera. Los enlaces que las nombraban llevan a su apartado.
+  void fusionarNotas(Iterable<String> ids, String destino) {
+    final principal = notaPorId(destino);
+    if (principal == null || principal.eliminada) return;
+    final otras = [
+      for (final id in ids.toSet())
+        if (notaPorId(id) case final nota?
+            when id != destino &&
+                !nota.eliminada &&
+                nota.espacio == principal.espacio)
+          nota,
+    ];
+    if (otras.isEmpty) return;
+    final titulos = {
+      for (final nota in _notas)
+        if (!nota.eliminada && nota.espacio == principal.espacio)
+          nota.titulo.toLowerCase(),
+    };
+    final unidas = {for (final nota in otras) nota.titulo.toLowerCase()};
+    bool antes(String titulo) => titulos.contains(titulo.toLowerCase());
+    bool despues(String titulo) =>
+        antes(titulo) && !unidas.contains(titulo.toLowerCase());
+
+    /// [texto] con los enlaces a las unidas llevados a su apartado. Dentro
+    /// de la propia nota basta con el apartado.
+    String seguir(String texto, {required bool dentro}) {
+      final nombre = dentro ? '' : principal.titulo;
+      var resultado = texto;
+      for (final enlace in SintaxisEnlaceInterno.escritos(
+        texto,
+      ).toList().reversed) {
+        final partes = enlace.texto
+            .substring(2, enlace.texto.length - 2)
+            .split('|');
+        final lectura = DestinoEnlace.lectura(partes.first, antes);
+        if (lectura == null || !unidas.contains(lectura.nota.toLowerCase())) {
+          continue;
+        }
+        final nuevo = '$nombre#${lectura.seccion ?? lectura.nota}';
+        final queda = DestinoEnlace.lectura(nuevo, despues);
+        if (queda == null || queda.nota.toLowerCase() != nombre.toLowerCase()) {
+          continue;
+        }
+        // Lo que se leía sigue igual.
+        final alias = partes.length > 1
+            ? '|${partes.sublist(1).join('|')}'
+            : enlace.incrustada
+            ? ''
+            : '|${partes.first.trim()}';
+        resultado = resultado.replaceRange(
+          enlace.inicio,
+          enlace.inicio + enlace.texto.length,
+          '[[$nuevo$alias]]',
+        );
+      }
+      return resultado;
+    }
+
+    final ahora = _reloj();
+    final apartados = {for (final nota in otras) nota.id};
+    for (var i = 0; i < _notas.length; i++) {
+      final nota = _notas[i];
+      if (nota.espacio != principal.espacio || apartados.contains(nota.id)) {
+        continue;
+      }
+      final esta = nota.id == destino;
+      var contenido = seguir(nota.contenido, dentro: esta);
+      if (esta) {
+        contenido = [
+          if (contenido.trim().isNotEmpty) contenido.trimRight(),
+          for (final otra in otras)
+            [
+              '# ${otra.titulo}',
+              if (otra.contenido.trim().isNotEmpty)
+                seguir(otra.contenido, dentro: true).trim(),
+            ].join('\n\n'),
+        ].join('\n\n');
+        contenido = '$contenido\n';
+      }
+      if (contenido == nota.contenido) continue;
+      _anotarVersion(nota, contenido, siempre: esta);
+      _notas[i] = nota.copiar(contenido: contenido, modificadaEl: ahora);
+    }
+    enviarNotasPapelera(apartados);
+    seleccionarNota(destino);
   }
 
   bool _existeCarpeta(String ruta, {String? salvo}) => carpetas.any(

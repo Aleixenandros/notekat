@@ -1,6 +1,8 @@
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
 
+import '../dominio/aviso_destacado.dart';
+import '../dominio/color_resaltado.dart';
 import '../dominio/coloreado_codigo.dart';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -538,11 +540,39 @@ abstract final class TemaAplicacion {
     };
   }
 
-  /// Fondo del texto marcado con `==`.
-  static Color resaltado(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF6B5410)
-      : const Color(0xFFFFE89A);
+  /// Fondo del texto marcado con `==`, en su [color] si lleva uno.
+  static Color resaltado(BuildContext context, [ColorResaltado? color]) {
+    final elegido = color ?? ColorResaltado.amarillo;
+    return Theme.of(context).brightness == Brightness.dark
+        ? switch (elegido) {
+            ColorResaltado.rojo => const Color(0xFF7A2E2E),
+            ColorResaltado.naranja => const Color(0xFF7A4715),
+            ColorResaltado.amarillo => const Color(0xFF6B5410),
+            ColorResaltado.verde => const Color(0xFF2F5E34),
+            ColorResaltado.azul => const Color(0xFF234F7D),
+            ColorResaltado.morado => const Color(0xFF583A82),
+          }
+        : Color(int.parse('FF${elegido.claro}', radix: 16));
+  }
+
+  /// La tinta de un aviso destacado. Se lee sobre la nota y sobre su fondo,
+  /// que es ella misma muy rebajada.
+  static Color aviso(BuildContext context, ClaseAviso clase) {
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+    return Color(switch (clase) {
+      ClaseAviso.nota ||
+      ClaseAviso.pendiente => oscuro ? 0xFF7DB7FF : 0xFF1D5FB8,
+      ClaseAviso.resumen => oscuro ? 0xFF5FD0C5 : 0xFF0B6B64,
+      ClaseAviso.consejo => oscuro ? 0xFF6FD3A8 : 0xFF14694A,
+      ClaseAviso.importante ||
+      ClaseAviso.ejemplo => oscuro ? 0xFFC9A6FF : 0xFF7A3FB5,
+      ClaseAviso.hecho => oscuro ? 0xFF8FD39B : 0xFF2F6B3A,
+      ClaseAviso.pregunta => oscuro ? 0xFFE8B86B : 0xFF7F4C00,
+      ClaseAviso.atencion => oscuro ? 0xFFFFB07A : 0xFFA3450B,
+      ClaseAviso.peligro => oscuro ? 0xFFFF9A92 : 0xFFB3261E,
+      ClaseAviso.cita => oscuro ? 0xFFA9B6C6 : 0xFF566579,
+    });
+  }
 
   /// Rótulo de los grupos de un panel: «CARPETAS», «EN ESTA NOTA»…
   static TextStyle etiquetaSeccion(BuildContext context) => TextStyle(

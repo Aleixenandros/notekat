@@ -10,11 +10,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../dominio/aviso_destacado.dart';
 import '../../dominio/casillas.dart';
 import '../../dominio/coloreado_codigo.dart';
 import '../../dominio/formatos_markdown.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../tema_aplicacion.dart';
+import 'aviso_lectura.dart';
 import 'elementos_comunes.dart';
 
 /// Pinta el Markdown de una nota, como `MarkdownBody`, pero analizado con
@@ -91,27 +93,51 @@ class _EstadoCuerpoLectura extends State<CuerpoLectura>
   void _componer() {
     _soltarEnlaces();
     _marcados.addAll(widget.constructores.values.whereType<TextoMarcado>());
-    _bloques =
+    final hoja = MarkdownStyleSheet.fromTheme(Theme.of(context))
+        .copyWith(textScaler: MediaQuery.textScalerOf(context))
+        .merge(widget.hoja);
+    final constructores = {...widget.constructores};
+    List<Widget> pintar(List<md.Node> nodos, MarkdownStyleSheet hoja) =>
         MarkdownBuilder(
           delegate: this,
           selectable: false,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-              .copyWith(textScaler: MediaQuery.textScalerOf(context))
-              .merge(widget.hoja),
+          styleSheet: hoja,
           imageDirectory: null,
           imageBuilder: widget.imagen,
           checkboxBuilder: widget.casilla,
           bulletBuilder: null,
-          builders: widget.constructores,
+          builders: constructores,
           paddingBuilders: const {},
           listItemCrossAxisAlignment:
               MarkdownListItemCrossAxisAlignment.baseline,
           fitContent: true,
           // Un Intro basta para pasar a la línea siguiente.
           softLineBreak: true,
-        ).build(
-          FormatosMarkdown.analizar(widget.texto, bloques: Casillas.sintaxis),
-        );
+        ).build(nodos);
+
+    constructores[ConstructorAviso.etiqueta] = ConstructorAviso((aviso) {
+      final tinta = TextStyle(
+        color: TemaAplicacion.aviso(context, aviso.clase),
+      );
+      return AvisoLectura(
+        clase: aviso.clase,
+        plegable: aviso.plegado != null,
+        plegado: aviso.plegado == '-',
+        titulo: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: pintar([
+            aviso.titulo,
+          ], hoja.copyWith(strong: hoja.strong?.merge(tinta) ?? tinta)),
+        ),
+        contenido: pintar(aviso.contenido, hoja),
+      );
+    });
+    _bloques = pintar(
+      ConstructorAviso.apartar(
+        FormatosMarkdown.analizar(widget.texto, bloques: Casillas.sintaxis),
+      ),
+      hoja,
+    );
   }
 
   @override
@@ -174,6 +200,92 @@ class _EstadoCuerpoLectura extends State<CuerpoLectura>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: _bloques,
         );
+}
+
+/// `#invert` al final de la dirección de una imagen. El renderizador se queda
+/// con lo que va tras el «#», así que se le da escrito de otra manera.
+abstract final class ImagenInvertida {
+  static const _escrito = '#invert';
+  static const _llevado = '%23invert';
+
+  /// La dirección de la imagen y si se invierte con el tema oscuro.
+  static (Uri, bool) de(Uri uri) {
+    final texto = uri.toString();
+    for (final marca in const [_escrito, _llevado]) {
+      if (texto.endsWith(marca)) {
+        return (
+          Uri.parse(texto.substring(0, texto.length - marca.length)),
+          true,
+        );
+      }
+    }
+    return (uri, false);
+  }
+}
+
+typedef AvisoAnalizado = ({
+  ClaseAviso clase,
+  String? plegado,
+  md.Node titulo,
+  List<md.Node> contenido,
+});
+
+/// Los avisos destacados. El renderizador los pintaría como la cita que son:
+/// antes de dárselos se cambian por un hueco, y al llegar a él se compone el
+/// recuadro con lo que llevan dentro. Así sus casillas se cuentan en el orden
+/// del texto.
+class ConstructorAviso extends MarkdownElementBuilder {
+  ConstructorAviso(this.construir);
+  final Widget Function(AvisoAnalizado aviso) construir;
+
+  static const etiqueta = 'aviso';
+  static final _avisos = Expando<AvisoAnalizado>();
+
+  /// Cambia en [nodos] cada aviso por su hueco, también los de dentro de
+  /// listas, citas y otros avisos.
+  static List<md.Node> apartar(List<md.Node> nodos) {
+    for (var i = 0; i < nodos.length; i++) {
+      final nodo = nodos[i];
+      if (nodo is! md.Element) continue;
+      if (nodo.attributes['src'] case final origen?
+          when origen.endsWith(ImagenInvertida._escrito)) {
+        nodo.attributes['src'] = origen.replaceFirst(
+          ImagenInvertida._escrito,
+          ImagenInvertida._llevado,
+          origen.length - ImagenInvertida._escrito.length,
+        );
+      }
+      final hijos = nodo.children;
+      if (hijos == null) continue;
+      apartar(hijos);
+      final clase = ClaseAviso.values
+          .asNameMap()[nodo.attributes[CitaOAviso.atributo]];
+      if (clase == null) continue;
+      final hueco = md.Element(etiqueta, []);
+      _avisos[hueco] = (
+        clase: clase,
+        plegado: nodo.attributes[CitaOAviso.plegado],
+        titulo: hijos.first,
+        contenido: hijos.sublist(1),
+      );
+      nodos[i] = hueco;
+    }
+    return nodos;
+  }
+
+  @override
+  bool isBlockElement() => true;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) => switch (_avisos[element]) {
+    final aviso? => construir(aviso),
+    null => null,
+  };
 }
 
 /// Dos toques seguidos en el mismo sitio. Solo observa: no disputa el gesto
@@ -476,7 +588,10 @@ class TextoMarcado extends MarkdownElementBuilder {
     if (nodo.tag == 'img') {
       return [TextSpan(text: nodo.attributes['alt'] ?? '', style: estilo)];
     }
-    final propio = estilo?.merge(estilos[nodo.tag]) ?? estilos[nodo.tag];
+    // Un resaltado de color busca antes el estilo del suyo.
+    final suyo =
+        estilos['${nodo.tag}:${nodo.attributes['class']}'] ?? estilos[nodo.tag];
+    final propio = estilo?.merge(suyo) ?? suyo;
     if (nodo.tag == 'a') {
       gesto = TapGestureRecognizer()
         ..onTap = () => alAbrir(nodo.attributes['href']);

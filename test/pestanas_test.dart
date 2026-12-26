@@ -287,6 +287,11 @@ void main() {
       await p.pumpAndSettle();
       await p.tap(find.widgetWithText(ListTile, 'Gamma'));
       await p.pumpAndSettle();
+      // En el teléfono las pestañas están tras su número; con más ancho, en
+      // la cabecera.
+      expect(find.byType(PestanasNotas), findsNothing);
+      p.view.physicalSize = const Size(700, 844);
+      await p.pumpAndSettle();
       expect(
         p.widget<PestanasNotas>(find.byType(PestanasNotas)).vertical,
         isFalse,
@@ -361,8 +366,8 @@ void main() {
   });
 
   testWidgets('Con el dedo, un gesto rápido desplaza la fila', (p) async {
-    final c = await preparar(p, ventana: const Size(390, 844), cuantas: 4);
-    // En un móvil cada pestaña ocupa la fila entera.
+    final c = await preparar(p, ventana: const Size(600, 844), cuantas: 4);
+    // En vertical, una tableta pequeña no tiene sitio para todas.
     c.seleccionarNota('a');
     await p.pumpAndSettle();
     final fila = p

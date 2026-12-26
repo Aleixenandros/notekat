@@ -76,14 +76,21 @@ void main() {
     return (c, selector);
   }
 
+  /// En el teléfono, los adjuntos están en el menú de la nota.
+  Future<void> abrirAdjuntos(WidgetTester probador) async {
+    await probador.tap(find.byTooltip('Opciones de la nota'));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('adjuntos-menu')));
+    await probador.pumpAndSettle();
+  }
+
   testWidgets(
     'Adjuntar, guardar, quitar y deshacer conserva el archivo en móvil',
     (probador) async {
       final (c, selector) = await preparar(probador);
       final pdf = Uint8List.fromList(utf8.encode('%PDF-1.7\nprueba'));
       selector.seleccionados = [ArchivoSeleccionadoMemoria('informe.pdf', pdf)];
-      await probador.tap(find.byTooltip('Adjuntos'));
-      await probador.pumpAndSettle();
+      await abrirAdjuntos(probador);
       await probador.tap(find.text('Añadir archivos'));
       await probador.pumpAndSettle();
       expect(c.adjuntos, hasLength(1));
@@ -123,8 +130,7 @@ void main() {
     (probador) async {
       final (c, selector) = await preparar(probador);
       final contenido = c.notaSeleccionada!.contenido;
-      await probador.tap(find.byTooltip('Adjuntos'));
-      await probador.pumpAndSettle();
+      await abrirAdjuntos(probador);
       selector.cancelar = true;
       await probador.tap(find.text('Añadir archivos'));
       await probador.pumpAndSettle();

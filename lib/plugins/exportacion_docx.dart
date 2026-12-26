@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart' show PdfImageOrientation, PdfPageFormat;
 import 'package:pdf/widgets.dart' show MemoryImage;
 
 import '../dominio/adjunto.dart';
+import '../dominio/color_resaltado.dart';
 import '../dominio/coloreado_codigo.dart';
 import '../dominio/formatos_markdown.dart';
 import '../idiomas/gestor_idiomas.dart';
@@ -23,7 +24,7 @@ class _Formato {
     this.codigo = false,
     this.tachado = false,
     this.subrayado = false,
-    this.resaltado = false,
+    this.resaltado,
     this.elevado = false,
     this.enlace = false,
     this.color,
@@ -34,7 +35,9 @@ class _Formato {
   final bool codigo;
   final bool tachado;
   final bool subrayado;
-  final bool resaltado;
+
+  /// RRGGBB del fondo; vacío, el amarillo de Word.
+  final String? resaltado;
   final bool elevado;
   final bool enlace;
 
@@ -47,7 +50,7 @@ class _Formato {
     bool? codigo,
     bool? tachado,
     bool? subrayado,
-    bool? resaltado,
+    String? resaltado,
     bool? elevado,
     bool? enlace,
     String? color,
@@ -73,9 +76,11 @@ class _Formato {
       if (tachado) '<w:strike/>',
       if (color != null) '<w:color w:val="$color"/>',
       if (codigo) '<w:sz w:val="20"/><w:szCs w:val="20"/>',
-      if (resaltado) '<w:highlight w:val="yellow"/>',
+      if (resaltado == '') '<w:highlight w:val="yellow"/>',
       if (subrayado) '<w:u w:val="single"/>',
-      if (codigo && !resaltado)
+      if (resaltado?.isNotEmpty ?? false)
+        '<w:shd w:val="clear" w:color="auto" w:fill="$resaltado"/>'
+      else if (codigo && resaltado == null)
         '<w:shd w:val="clear" w:color="auto" w:fill="EEECF2"/>',
       if (elevado) '<w:vertAlign w:val="superscript"/>',
     ];
@@ -727,7 +732,12 @@ class MaquetaDocx {
       'em' => con(formato.con(cursiva: true)),
       'del' => con(formato.con(tachado: true)),
       'u' => con(formato.con(subrayado: true)),
-      'mark' => con(formato.con(resaltado: true)),
+      'mark' => con(
+        formato.con(
+          resaltado:
+              ColorResaltado.deClase(nodo.attributes['class'])?.claro ?? '',
+        ),
+      ),
       'sup' => con(formato.con(elevado: true)),
       'code' => _tramo(nodo.textContent, formato.con(codigo: true)),
       'br' => '<w:r><w:br/></w:r>',
@@ -772,7 +782,7 @@ class MaquetaDocx {
     String contenido({bool enlace = false}) =>
         _enLinea(hijos, enlace ? formato.con(enlace: true) : formato, sitio);
     if (destino.startsWith('adjunto:')) {
-      final adjunto = adjuntos[destino.substring(8)];
+      final adjunto = adjuntos[Adjunto.idDeEnlace(destino)];
       if (adjunto == null) return contenido();
       return '${_aAdjunto(adjunto, contenido(enlace: true))}'
           '${nodo.textContent.trim() == adjunto.nombre ? '' : _tramo(' (${adjunto.nombre})', formato.con(color: _tenue))}';

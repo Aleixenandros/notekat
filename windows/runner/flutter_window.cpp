@@ -1,11 +1,16 @@
 #include "flutter_window.h"
 
-#include <optional>
+#include <flutter/standard_method_codec.h>
 
+#include <optional>
+#include <utility>
+
+#include "entrada.h"
 #include "flutter/generated_plugin_registrant.h"
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             std::vector<std::string> entrada)
+    : project_(project), pendientes_(std::move(entrada)) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -25,6 +30,25 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  canal_entrada_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "notekat/entrada",
+          &flutter::StandardMethodCodec::GetInstance());
+  canal_entrada_->SetMethodCallHandler([this](const auto& llamada,
+                                              auto respuesta) {
+    if (llamada.method_name() != "pendientes") {
+      respuesta->NotImplemented();
+      return;
+    }
+    flutter::EncodableList lista;
+    for (const std::string& argumento : pendientes_) {
+      lista.push_back(flutter::EncodableValue(flutter::EncodableMap{
+          {flutter::EncodableValue("argumento"),
+           flutter::EncodableValue(argumento)}}));
+    }
+    pendientes_.clear();
+    respuesta->Success(flutter::EncodableValue(lista));
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +64,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  canal_entrada_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +76,20 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_COPYDATA && canal_entrada_) {
+    if (auto entrega = LeerEntrega(lparam)) {
+      for (std::string& argumento : *entrega) {
+        pendientes_.push_back(std::move(argumento));
+      }
+      if (::IsIconic(hwnd)) {
+        ::ShowWindow(hwnd, SW_RESTORE);
+      }
+      ::SetForegroundWindow(hwnd);
+      canal_entrada_->InvokeMethod("llega", nullptr);
+      return TRUE;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

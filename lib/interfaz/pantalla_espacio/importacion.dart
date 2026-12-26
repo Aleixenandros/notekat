@@ -46,7 +46,7 @@ extension _ImportacionPantalla on _EstadoPantallaEspacio {
 
   /// Lee todo antes de tocar la bóveda y lo importa de una vez: un archivo
   /// que falla se omite y se avisa, sin perder el resto.
-  Future<void> _importar(List<ArchivoSoltado> archivos) async {
+  Future<PlanImportacion?> _importar(List<ArchivoSoltado> archivos) async {
     final lote = await leerLote([
       for (final archivo in archivos)
         (
@@ -55,8 +55,10 @@ extension _ImportacionPantalla on _EstadoPantallaEspacio {
           leer: archivo.leer,
         ),
     ]);
-    if (!mounted) return;
-    _avisarImportacion(c.importarNotasEnLote(lote));
+    if (!mounted) return null;
+    final plan = c.importarNotasEnLote(lote);
+    _avisarImportacion(plan);
+    return plan;
   }
 
   /// Los archivos que no son notas entran en una nota nueva que los adjunta,

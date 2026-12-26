@@ -34,8 +34,8 @@ extension _ComandosPantalla on _EstadoPantallaEspacio {
     final consulta = elegido.consulta;
     final buscada = claveBusqueda(consulta);
     if (consulta.isEmpty ||
-        claveBusqueda(nota.titulo).contains(buscada) ||
-        !claveBusqueda(nota.contenido).contains(buscada)) {
+        claveBusqueda(nota.titulo).contains(patronClave(buscada)) ||
+        !claveBusqueda(nota.contenido).contains(patronClave(buscada))) {
       return;
     }
     // Quien está leyendo sigue leyendo, con lo buscado señalado.

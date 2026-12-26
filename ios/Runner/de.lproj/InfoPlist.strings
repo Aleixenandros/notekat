@@ -1,0 +1,4 @@
+NSCameraUsageDescription = "Damit du ein aufgenommenes Foto in eine Notiz einfügen kannst.";
+NSPhotoLibraryUsageDescription = "Damit du ausgewählte Fotos in eine Notiz einfügen kannst.";
+"Nota nueva" = "Neue Notiz";
+"Nota de hoy" = "Heutige Notiz";

@@ -467,9 +467,9 @@ void main() {
     final soloTelefono = TargetPlatformVariant.only(TargetPlatform.android);
     final barra = find.byKey(const Key('barra-formato'));
     final campo = find.byKey(const Key('markdown-editor'));
-    final herramientas = find.byKey(const Key('herramientas-nota'));
+    // En el teléfono, la fila de herramientas de la nota es la cabecera.
+    final cabecera = find.byKey(const Key('cabecera-espacio'));
     final navegacion = find.byKey(const Key('movil-nueva'));
-    final pie = find.text('Markdown');
     final lineas = [for (var i = 1; i <= 40; i++) 'Línea $i'].join('\n');
 
     Future<void> sacarTeclado(WidgetTester p) async {
@@ -497,7 +497,7 @@ void main() {
       expect(p.getRect(barra).bottom, alto - teclado, reason: cuando);
       expect(
         rect.top,
-        greaterThanOrEqualTo(p.getRect(herramientas).bottom),
+        greaterThanOrEqualTo(p.getRect(cabecera).bottom),
         reason: cuando,
       );
       expect(
@@ -517,11 +517,9 @@ void main() {
     testWidgets('la barra de formato baja a tocarlo y lo secundario se '
         'aparta', (p) async {
       final (c, _) = await preparar(p, lineas, tamano: const Size(360, alto));
-      // Sin teclado, como siempre: la barra sobre el texto y, debajo, el pie
-      // y la navegación.
+      // Sin teclado: la barra sobre el texto y, flotando, los botones.
       expect(p.getRect(barra).bottom, lessThanOrEqualTo(p.getRect(campo).top));
       expect(navegacion, findsOneWidget);
-      expect(pie, findsOneWidget);
       final editable = find.descendant(
         of: campo,
         matching: find.byType(EditableText),
@@ -547,14 +545,10 @@ void main() {
         expect(rect.expandToInclude(p.getRect(boton)), rect);
       }
       expect(navegacion, findsNothing);
-      expect(pie, findsNothing);
       expect(find.textContaining('palabras'), findsNothing);
       // La salida sigue a mano y entera: nada se desplaza bajo la cabecera.
-      final cabecera = p.getRect(find.byKey(const Key('cabecera-espacio')));
-      expect(
-        p.getRect(herramientas).top,
-        greaterThanOrEqualTo(cabecera.bottom),
-      );
+      expect(find.byKey(const Key('herramientas-nota')), findsNothing);
+      expect(p.getRect(cabecera).top, 0);
       for (final salida in [
         find.byKey(const ValueKey('modo-leer')),
         find.byTooltip('Abrir bóveda'),
@@ -568,7 +562,6 @@ void main() {
       await p.pumpAndSettle();
       expect(p.getRect(barra).bottom, lessThanOrEqualTo(p.getRect(campo).top));
       expect(navegacion, findsOneWidget);
-      expect(pie, findsOneWidget);
 
       // Y al pasar a leer, aunque el teclado siga un momento en pantalla.
       p.view.viewInsets = const FakeViewPadding(bottom: teclado);
@@ -622,9 +615,8 @@ void main() {
       expect(p.takeException(), isNull);
     }, variant: soloTelefono);
 
-    testWidgets('«Más» conserva la selección y cabe entero sobre la barra', (
-      p,
-    ) async {
+    testWidgets('«Más» cambia el teclado por el panel y conserva la '
+        'selección', (p) async {
       final (c, texto) = await preparar(
         p,
         lineas,
@@ -636,39 +628,63 @@ void main() {
       await p.pump();
       final mas = find.byKey(const Key('formato-mas'));
       await p.tap(mas);
+      await p.pump();
+      // Pide que se esconda el teclado, que tarda un momento: la barra no
+      // salta mientras baja.
+      expect(p.testTextInput.isVisible, isFalse);
+      expect(p.getRect(barra).bottom, alto - teclado);
+      p.view.viewInsets = const FakeViewPadding(bottom: teclado / 2);
+      await p.pump();
+      expect(p.getRect(barra).bottom, alto - teclado);
+      p.view.resetViewInsets();
       await p.pumpAndSettle();
-      await captura(p, 'movil-teclado-mas');
+      expect(p.getRect(barra).bottom, alto - teclado);
+      final panel = find.byKey(const Key('panel-formato'));
+      expect(
+        p.getRect(panel),
+        const Rect.fromLTWH(0, alto - teclado, 360, teclado),
+      );
       expect(texto.selection, seleccion);
-      // El campo no pierde el foco: el teclado sigue en pantalla.
-      expect(p.testTextInput.isVisible, isTrue);
+      // Se sigue escribiendo: los botones flotantes no asoman.
+      expect(navegacion, findsNothing);
+      await captura(p, 'movil-panel');
 
-      /// El menú abierto, que se desplaza por dentro.
+      // Varios formatos seguidos, sin volver a abrirlo.
+      await p.tap(find.byKey(const ValueKey('mas-Tachado')));
+      await p.pumpAndSettle();
+      expect(texto.text, startsWith('~~Línea 1~~\nLínea 2'));
+      expect(panel, findsOneWidget);
+      await p.tap(find.byKey(const ValueKey('panel-nivel-2')));
+      await p.pumpAndSettle();
+      expect(texto.text, startsWith('## ~~Línea 1~~\nLínea 2'));
+      final numeros = find.byKey(const ValueKey('mas-Números de línea'));
+      await p.scrollUntilVisible(
+        numeros,
+        120,
+        scrollable: find.descendant(
+          of: panel,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await p.tap(numeros);
+      await p.pumpAndSettle();
+      expect(c.numerosLinea, isTrue);
+
+      // El mismo botón devuelve el teclado, que al subir cierra el panel.
+      await p.tap(mas);
+      await p.pump();
+      expect(p.testTextInput.isVisible, isTrue);
+      p.view.viewInsets = const FakeViewPadding(bottom: teclado);
+      await p.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(p.getRect(barra).bottom, alto - teclado);
+
+      // El menú de títulos no se mete bajo el teclado.
       Rect menu(Finder entrada) => p.getRect(
         find
             .ancestor(of: entrada, matching: find.byType(SingleChildScrollView))
             .first,
       );
-      final cita = find.byKey(const ValueKey('mas-Cita'));
-      expect(menu(cita).top, greaterThanOrEqualTo(0));
-      expect(menu(cita).bottom, lessThanOrEqualTo(p.getRect(barra).top));
-      // Hasta la última entrada se alcanza sin que la tape el teclado.
-      final ultima = find.byKey(const ValueKey('mas-Números de línea'));
-      await p.ensureVisible(ultima);
-      await p.pumpAndSettle();
-      expect(p.getRect(ultima).bottom, lessThanOrEqualTo(p.getRect(barra).top));
-      await p.tap(ultima);
-      await p.pumpAndSettle();
-      expect(c.numerosLinea, isTrue);
-
-      // Lo elegido se aplica a lo que estaba seleccionado.
-      await p.tap(mas);
-      await p.pumpAndSettle();
-      await p.ensureVisible(find.byKey(const ValueKey('mas-Tachado')));
-      await p.tap(find.byKey(const ValueKey('mas-Tachado')));
-      await p.pumpAndSettle();
-      expect(texto.text, startsWith('~~Línea 1~~\nLínea 2'));
-
-      // El menú de títulos tampoco se mete bajo el teclado.
       await p.tap(find.byKey(const Key('menu-encabezados')));
       await p.pumpAndSettle();
       final normal = find.byKey(const ValueKey('encabezado-0'));
@@ -679,12 +695,42 @@ void main() {
       expect(p.takeException(), isNull);
     }, variant: soloTelefono);
 
-    testWidgets('en una pantalla más ancha no cambia nada', (p) async {
+    testWidgets('Atrás y pasar a leer cierran el panel de formato', (p) async {
+      final (c, _) = await preparar(p, lineas, tamano: const Size(360, alto));
+      final panel = find.byKey(const Key('panel-formato'));
+      Future<void> abrir() async {
+        await sacarTeclado(p);
+        await p.tap(find.byKey(const Key('formato-mas')));
+        p.view.resetViewInsets();
+        await p.pumpAndSettle();
+        expect(panel, findsOneWidget);
+      }
+
+      await abrir();
+      await p.binding.handlePopRoute();
+      await p.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(navegacion, findsOneWidget);
+
+      await abrir();
+      await p.tap(find.byKey(const ValueKey('modo-leer')));
+      await p.pumpAndSettle();
+      expect(c.modoEditor, ModoEditor.leer);
+      expect(panel, findsNothing);
+      expect(navegacion, findsOneWidget);
+      c.cambiarModoEditor(ModoEditor.editar);
+      await p.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(p.takeException(), isNull);
+    }, variant: soloTelefono);
+
+    testWidgets('en una pantalla más ancha la barra no se mueve', (p) async {
       await preparar(p, lineas, tamano: const Size(800, alto));
+      expect(navegacion, findsOneWidget);
       await sacarTeclado(p);
       expect(p.getRect(barra).bottom, lessThanOrEqualTo(p.getRect(campo).top));
-      expect(navegacion, findsOneWidget);
-      expect(pie, findsOneWidget);
+      // Los botones flotan sobre el texto: al escribir, también se apartan.
+      expect(navegacion, findsNothing);
       expect(p.takeException(), isNull);
     }, variant: soloTelefono);
   });

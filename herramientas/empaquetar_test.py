@@ -63,6 +63,13 @@ class DistribucionTest(unittest.TestCase):
             anterior, nueva = [v.find('w:Package', espacio) for v in versiones]
             self.assertEqual(anterior.get('UpgradeCode'), nueva.get('UpgradeCode'))
             self.assertNotEqual(anterior.get('ProductCode'), nueva.get('ProductCode'))
+            registro = {(v.get('Key'), v.get('Name')): v.get('Value')
+                        for v in nueva.findall('.//w:RegistryValue', espacio)}
+            self.assertIn((r'Software\Classes\.md\OpenWithProgids', 'Notekat.markdown'), registro)
+            self.assertEqual(registro[(r'Software\Classes\notekat\shell\open\command', None)],
+                             '"[INSTALLFOLDER]notekat.exe" "%1"')
+            # Se ofrece para abrirlos; no se queda con los .md de otro programa.
+            self.assertNotIn((r'Software\Classes\.md', None), registro)
             componentes = [{c.get('Id'): c.get('Guid') for c in v.findall('.//w:Component', espacio)}
                            for v in versiones]
             self.assertEqual(componentes[0], componentes[1])

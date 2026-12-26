@@ -82,6 +82,63 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     );
   }
 
+  List<Widget> _accionesEtiqueta(String etiqueta) => [
+    MenuItemButton(
+      key: const Key('renombrar-etiqueta'),
+      leadingIcon: const Icon(Icons.edit_outlined, size: 18),
+      onPressed: () => _dialogoNombre(
+        'Renombrar etiqueta',
+        etiqueta,
+        'Nombre de la etiqueta',
+        (nombre) => c.renombrarEtiqueta(etiqueta, nombre),
+      ),
+      child: Text(t('Renombrar etiqueta')),
+    ),
+  ];
+
+  /// Pregunta con qué título se quedan las notas al unirlas en una.
+  Future<void> _fusionarNotas(List<Nota> notas) async {
+    final destino = await showDialog<Nota>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(t('Fusionar {cantidad} notas', {'cantidad': notas.length})),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+            child: SizedBox(
+              width: 380,
+              child: Text(
+                t(
+                  'Elige la nota que se queda. Las demás se añaden al final, cada una bajo su título, y van a la papelera.',
+                ),
+              ),
+            ),
+          ),
+          for (final nota in notas)
+            SimpleDialogOption(
+              key: ValueKey('fusionar-${nota.id}'),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              onPressed: () => Navigator.pop(context, nota),
+              child: Text(nota.titulo),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(t('Cancelar')),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (destino == null || !mounted) return;
+    c.fusionarNotas(notas.map((nota) => nota.id), destino.id);
+    _mensaje(t('Notas fusionadas en «{titulo}».', {'titulo': destino.titulo}));
+  }
+
   Future<void> _dialogoNombre(
     String title,
     String initial,
@@ -518,6 +575,25 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
               onPressed: _mostrarDetalles,
               child: Text(t('Detalles de la nota')),
             ),
+          // En el teléfono hay una sola cabecera y esto no cabe en ella.
+          if (_esTelefono) ...[
+            if (!enPapelera)
+              MenuItemButton(
+                key: const Key('adjuntos-menu'),
+                leadingIcon: const Icon(Icons.attach_file, size: 18),
+                onPressed: () => _editor.currentState?.abrirAdjuntos(),
+                child: Text(switch (notas.single.idsAdjuntos.length) {
+                  0 => t('Adjuntos'),
+                  final cantidad => '${t('Adjuntos')} ($cantidad)',
+                }),
+              ),
+            MenuItemButton(
+              key: const Key('concentracion-menu'),
+              leadingIcon: const Icon(Icons.center_focus_strong, size: 18),
+              onPressed: _alternarConcentracion,
+              child: Text(t('Modo sin distracciones')),
+            ),
+          ],
         ],
         if (!enPapelera)
           MenuItemButton(
@@ -543,6 +619,13 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
           },
           child: Text(t('Duplicar')),
         ),
+        if (notas.length > 1)
+          MenuItemButton(
+            key: const Key('fusionar-notas'),
+            leadingIcon: const Icon(Icons.merge_type, size: 18),
+            onPressed: () => _fusionarNotas(notas),
+            child: Text(t('Fusionar en una nota')),
+          ),
         if (notas.length == 1)
           MenuItemButton(
             key: const Key('copiar-enlace'),

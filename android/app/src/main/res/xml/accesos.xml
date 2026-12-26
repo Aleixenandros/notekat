@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="nota_nueva"
+        android:enabled="true"
+        android:icon="@drawable/ic_nota_nueva"
+        android:shortcutShortLabel="@string/nota_nueva">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="notekat://nueva"
+            android:targetClass="io.github.aleixenandros.notekat.RecibirActivity"
+            android:targetPackage="io.github.aleixenandros.notekat" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="nota_hoy"
+        android:enabled="true"
+        android:icon="@drawable/ic_nota_hoy"
+        android:shortcutShortLabel="@string/nota_hoy">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="notekat://hoy"
+            android:targetClass="io.github.aleixenandros.notekat.RecibirActivity"
+            android:targetPackage="io.github.aleixenandros.notekat" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,4 @@
+NSCameraUsageDescription = "Para añadir a una nota la foto que hagas.";
+NSPhotoLibraryUsageDescription = "Para añadir a una nota las fotos que elijas.";
+"Nota nueva" = "Nota nueva";
+"Nota de hoy" = "Nota de hoy";
