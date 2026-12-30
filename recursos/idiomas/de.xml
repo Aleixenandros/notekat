@@ -1290,4 +1290,20 @@ Escape: zuerst die Suche schließen, dann den ablenkungsfreien Modus verlassen</
   <texto clave="Foto">Foto</texto>
   <texto clave="Diagrama">Diagramm</texto>
   <texto clave="Ampliar">Vergrößern</texto>
+  <texto clave="Abrir en su programa">In seinem Programm öffnen</texto>
+  <texto clave="Creada por {nombre}">Erstellt von {nombre}</texto>
+  <texto clave="Creada: {fecha}">Erstellt: {fecha}</texto>
+  <texto clave="Último cambio: {fecha}">Letzte Änderung: {fecha}</texto>
+  <texto clave="Este origen no ofrece comentarios ni deja cambiar más datos desde Notekat.">Diese Quelle bietet keine Kommentare an und lässt keine weiteren Änderungen aus Notekat zu.</texto>
+  <texto clave="Qué tiene que ofrecer">Was sie anbieten muss</texto>
+  <texto clave="Subtareas">Unteraufgaben</texto>
+  <texto clave="Comentarios">Kommentare</texto>
+  <texto clave="Todavía no hay comentarios.">Noch keine Kommentare.</texto>
+  <texto clave="Escribe un comentario…">Schreibe einen Kommentar…</texto>
+  <texto clave="Comentar">Kommentieren</texto>
+  <texto clave="Asignar a…">Zuweisen an…</texto>
+  <texto clave="Fecha límite">Fälligkeitsdatum</texto>
+  <texto clave="Todavía se está guardando el cambio anterior. Prueba otra vez.">Die vorherige Änderung wird noch gespeichert. Versuche es noch einmal.</texto>
+  <texto clave="Otra persona ha cambiado «{titulo}» mientras tanto. Revísala y repite tu cambio si sigue haciendo falta.">Jemand anderes hat „{titulo}“ inzwischen geändert. Sieh sie dir an und wiederhole deine Änderung, falls sie noch nötig ist.</texto>
+  <texto clave="Lo demás es opcional y lo decide tu API: «campos_editables» dice qué se puede cambiar, «personas» a quién se puede asignar, «detalle» que cada tarea tiene su ficha, con comentarios y adjuntos, y «puede_comentar» que se pueden escribir. Lo que no venga, Notekat no lo ofrece.">Alles Weitere ist optional und liegt bei deiner API: „campos_editables“ sagt, was sich ändern lässt, „personas“, wem eine Aufgabe zugewiesen werden kann, „detalle“, dass jede Aufgabe eine eigene Ansicht mit Kommentaren und Anhängen hat, und „puede_comentar“, dass Kommentare geschrieben werden können. Was fehlt, bietet Notekat nicht an.</texto>
 </idioma>

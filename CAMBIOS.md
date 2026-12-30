@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [Sin publicar]
+
+### Tareas de otros programas
+- **Ficha completa al pulsar una tarjeta**, con sus comentarios, adjuntos, quién la creó y cuándo, y un enlace para abrirla en su programa.
+- **Escribir comentarios** desde la ficha.
+- **Asignar a otra persona**, desde la ficha o el menú de la tarjeta, y cambiar la prioridad, la fecha límite, el título, la descripción, las etiquetas y las subtareas.
+- Si otra persona la ha cambiado entretanto, Notekat avisa y no deshace lo suyo.
+- Todo esto aparece cuando el origen lo ofrece: el [formato](documentacion/origen_de_tareas.md) se ha ampliado con campos opcionales. Los orígenes de antes siguen funcionando igual.
+
 ## [0.10.1] — 2026-12-26
 
 ### Escribir y leer

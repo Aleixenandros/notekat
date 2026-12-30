@@ -39,6 +39,11 @@ const _columnas = [
   ColumnaRemota(id: 'hecho', nombre: 'Hecho', estado: EstadoTarea.completada),
 ];
 
+const _personas = [
+  PersonaRemota(id: '7', nombre: 'María', grupo: 'Taller'),
+  PersonaRemota(id: '8', nombre: 'Andrés'),
+];
+
 /// Un origen de mentira con sus tareas en memoria.
 class _Origen {
   List<TareaRemota> tareas = [
@@ -58,6 +63,17 @@ class _Origen {
   ];
   bool editable = true;
   Object? fallo;
+
+  /// Con esto a `false` es un origen que solo deja mover.
+  bool completo = false;
+  List<ComentarioRemoto> comentarios = [
+    (
+      autor: 'María',
+      fecha: DateTime(2027, 1, 12, 9, 30),
+      texto: 'Va el jueves',
+    ),
+  ];
+  final List<String> cambiadas = [];
   final List<String> contrasenas = [];
   final List<String> movidas = [];
 
@@ -84,7 +100,44 @@ class _Transporte implements TransporteTareas {
       columnas: _columnas,
       tareas: tareas,
       editable: origen.editable,
+      campos: origen.completo ? CampoTarea.values.toSet() : const {},
+      personas: origen.completo ? _personas : const [],
+      conDetalle: origen.completo,
+      comentable: origen.completo,
     );
+  }
+
+  @override
+  Future<DetalleTarea> detalle(String tarea) async {
+    final comentarios = [...origen.comentarios];
+    await origen.espera?.future;
+    if (origen.fallo case final fallo?) throw fallo;
+    return DetalleTarea(
+      tarea: origen.tareas.singleWhere((t) => t.id == tarea),
+      comentarios: comentarios,
+      adjuntos: const [(nombre: 'plano.pdf', direccion: null, tamano: 2048)],
+    );
+  }
+
+  @override
+  Future<TareaRemota> cambiar(TareaRemota antes, TareaRemota despues) async {
+    if (origen.fallo case final fallo?) throw fallo;
+    origen.cambiadas.add(
+      '${antes.id}:${antes.cambiosHasta(despues).map((c) => c.name).join(',')}',
+    );
+    origen.tareas = [
+      for (final t in origen.tareas) t.id == despues.id ? despues : t,
+    ];
+    return despues;
+  }
+
+  @override
+  Future<void> comentar(String tarea, String texto) async {
+    if (origen.fallo case final fallo?) throw fallo;
+    origen.comentarios = [
+      ...origen.comentarios,
+      (autor: 'Ana', fecha: null, texto: texto),
+    ];
   }
 
   @override
@@ -283,6 +336,110 @@ void main() {
       c.eliminarEspacio(trabajo, conservar: true);
       expect(g.delEspacio, isEmpty);
       expect(g.origenes, hasLength(1));
+    });
+
+    test('Asigna al momento y, si falla, la deja como estaba', () async {
+      remoto.completo = true;
+      await anadir();
+      final id = g.origenes.single.id;
+      TareaRemota tarea() => estado().tablero!.tareas.first;
+      final espera = g.cambiar(
+        id,
+        tarea(),
+        tarea().copiar(responsable: () => _personas.first),
+      );
+      expect(tarea().responsable, 'María');
+      expect(
+        await g.cambiar(id, tarea(), tarea().copiar(titulo: 'Otro')),
+        startsWith('Todavía se está guardando'),
+      );
+      expect(await espera, isNull);
+      expect(remoto.cambiadas, ['1:responsable']);
+
+      remoto.fallo = const ErrorTareas(FalloTareas.rechazado, 422, 'De baja.');
+      expect(
+        await g.cambiar(id, tarea(), tarea().copiar(responsable: () => null)),
+        'De baja.',
+      );
+      expect(tarea().responsableId, '7');
+    });
+
+    test('Si otra persona la cambió antes, se ve lo suyo', () async {
+      remoto.completo = true;
+      await anadir();
+      final tarea = estado().tablero!.tareas.first;
+      remoto.fallo = TareaMovidaPorOtro(tarea.copiar(titulo: 'Fachada sur'));
+      expect(
+        await g.cambiar(
+          g.origenes.single.id,
+          tarea,
+          tarea.copiar(descripcion: 'x'),
+        ),
+        startsWith('Otra persona ha cambiado «Pintar la fachada»'),
+      );
+      expect(estado().tablero!.tareas.first.titulo, 'Fachada sur');
+      expect(estado().tablero!.tareas.first.descripcion, isNot('x'));
+    });
+
+    test('No envía lo que el origen no deja cambiar', () async {
+      await anadir();
+      final id = g.origenes.single.id;
+      final tarea = estado().tablero!.tareas.first;
+      expect(
+        await g.cambiar(id, tarea, tarea.copiar(titulo: 'Otro')),
+        isNotNull,
+      );
+      expect(await g.comentar(id, '1', 'Hola'), isNull);
+      await g.abrirDetalle(id, '1');
+      expect(remoto.cambiadas, isEmpty);
+      expect(remoto.comentarios, hasLength(1));
+      expect(estado().detalle('1').datos, isNull);
+    });
+
+    test(
+      'Una ficha pedida antes de comentar no esconde el comentario',
+      () async {
+        remoto.completo = true;
+        await anadir();
+        final id = g.origenes.single.id;
+        final espera = remoto.espera = Completer<void>();
+        final lectura = g.abrirDetalle(id, '1');
+        await pumpEventQueue();
+        expect(await g.comentar(id, '1', ' Ya está '), isNull);
+        remoto.espera = null;
+        espera.complete();
+        await lectura;
+        expect(estado().detalle('1').datos!.comentarios!.last.texto, 'Ya está');
+        expect(estado().detalle('1').cargando, isFalse);
+      },
+    );
+
+    test('Una ficha pedida antes de un cambio no lo deshace', () async {
+      remoto.completo = true;
+      await anadir();
+      final id = g.origenes.single.id;
+      final vieja = remoto.tareas.first;
+      final espera = remoto.espera = Completer<void>();
+      final lectura = g.abrirDetalle(id, '1');
+      await pumpEventQueue();
+      await g.cambiar(id, vieja, vieja.copiar(titulo: 'Fachada sur'));
+      remoto
+        ..espera = null
+        ..tareas = [vieja, remoto.tareas.last];
+      espera.complete();
+      await lectura;
+      expect(estado().tablero!.tareas.first.titulo, 'Fachada sur');
+    });
+
+    test('Un comentario que no entra no se pierde', () async {
+      remoto.completo = true;
+      await anadir();
+      final id = g.origenes.single.id;
+      estado().detalle('1').borrador = 'Hola';
+      remoto.fallo = const ErrorTareas(FalloTareas.conexion);
+      expect(await g.comentar(id, '1', 'Hola'), isNotNull);
+      expect(estado().detalle('1').borrador, 'Hola');
+      expect(estado().detalle('1').enviando, isFalse);
     });
 
     test('Quitarlo borra también su contraseña', () async {
@@ -536,6 +693,195 @@ void main() {
       );
     });
 
+    test('Envía solo lo que cambia, con la versión que se veía', () async {
+      final vista = TareaRemota(
+        id: '12',
+        titulo: 'Pintar la fachada',
+        columna: 'pendiente',
+        prioridad: PrioridadTarea.alta,
+        vencimiento: DateTime(2027, 2, 10),
+        responsable: 'María',
+        responsableId: '7',
+        subtareas: const [(id: '4', titulo: 'Presupuesto', hecha: false)],
+        version: 31,
+      );
+      Future<Object?> enviado(TareaRemota despues) async {
+        peticiones.clear();
+        respuesta = (200, {'tarea': tarea});
+        await conRed(() => transporte().cambiar(vista, despues));
+        expect(peticiones.single.$1, 'PATCH');
+        expect(peticiones.single.$2, '/api/tareas/12');
+        return jsonDecode(peticiones.single.$4);
+      }
+
+      expect(await enviado(vista.copiar(responsable: () => _personas.last)), {
+        'responsable_id': '8',
+        'version': 31,
+      });
+      expect(
+        await enviado(
+          vista.copiar(
+            responsable: () => null,
+            vencimiento: () => null,
+            prioridad: PrioridadTarea.ninguna,
+          ),
+        ),
+        {
+          'responsable_id': null,
+          'fecha_limite': null,
+          'prioridad': null,
+          'version': 31,
+        },
+      );
+      expect(
+        await enviado(
+          vista.copiar(
+            titulo: 'Otra',
+            vencimiento: () => DateTime(2027, 3, 4),
+            etiquetas: ['a'],
+            subtareas: [
+              (id: '4', titulo: 'Presupuesto', hecha: true),
+              (id: '', titulo: 'Nueva', hecha: false),
+            ],
+          ),
+        ),
+        {
+          'titulo': 'Otra',
+          'fecha_limite': '2027-03-04',
+          'etiquetas': ['a'],
+          'subtareas': [
+            {'id': '4', 'titulo': 'Presupuesto', 'hecha': true},
+            {'titulo': 'Nueva', 'hecha': false},
+          ],
+          'version': 31,
+        },
+      );
+      respuesta = (409, {'tarea': tarea});
+      await expectLater(
+        conRed(() => transporte().cambiar(vista, vista.copiar(titulo: 'x'))),
+        throwsA(isA<TareaMovidaPorOtro>()),
+      );
+    });
+
+    test('Lee la ficha con sus comentarios y sus adjuntos', () async {
+      respuesta = (
+        200,
+        {
+          'tarea': {
+            ...tarea,
+            'responsable_id': 7,
+            'creador': 'Ana',
+            'creada': '2027-01-10T08:00:00Z',
+            'enlace': 'javascript:alert(1)',
+          },
+          'comentarios': [
+            {'texto': 'Sin firma'},
+            {
+              'autor': 'María',
+              'fecha': '2027-01-12T09:30:00Z',
+              'texto': 'Llega el jueves.',
+            },
+          ],
+          'adjuntos': [
+            {'nombre': 'a.pdf', 'direccion': 'https://ejemplo.es/a.pdf'},
+            {'nombre': 'b.pdf', 'direccion': 'file:///etc/passwd', 'tamano': 9},
+          ],
+          'personas': [
+            {'id': 7, 'nombre': 'María'},
+          ],
+        },
+      );
+      final ficha = await conRed(() => transporte().detalle('a/b'));
+      expect(peticiones.single.$1, 'GET');
+      expect(peticiones.single.$2, '/api/tareas/a%2Fb');
+      expect(ficha.tarea.responsableId, '7');
+      expect(ficha.tarea.creada, DateTime.utc(2027, 1, 10, 8).toLocal());
+      expect(ficha.comentarios!.map((c) => c.autor), ['', 'María']);
+      // Solo se abren páginas web.
+      expect(ficha.tarea.enlace, isNull);
+      expect(ficha.adjuntos.first.direccion?.host, 'ejemplo.es');
+      expect(ficha.adjuntos.last.direccion, isNull);
+      expect(ficha.personas.single.id, '7');
+
+      respuesta = (200, {'tarea': tarea});
+      expect(
+        (await conRed(() => transporte().detalle('12'))).comentarios,
+        null,
+      );
+      respuesta = (
+        200,
+        {
+          'tarea': tarea,
+          'comentarios': [
+            {'autor': 'María'},
+          ],
+        },
+      );
+      await expectLater(
+        conRed(() => transporte().detalle('12')),
+        throwsA(
+          isA<ErrorTareas>().having(
+            (e) => e.detalle,
+            'detalle',
+            'comentarios[0].texto',
+          ),
+        ),
+      );
+    });
+
+    test('Envía un comentario y sabe si ha entrado', () async {
+      Future<void> comentar() =>
+          conRed(() => transporte().comentar('12', 'Ya está medida.'));
+      for (final buena in [(201, ''), (204, ''), (200, '{}')]) {
+        respuesta = buena;
+        await comentar();
+      }
+      expect(peticiones.last.$1, 'POST');
+      expect(peticiones.last.$2, '/api/tareas/12/comentarios');
+      expect(jsonDecode(peticiones.last.$4), {'texto': 'Ya está medida.'});
+      for (final (mala, fallo) in [
+        // Una página de entrada con código 200 no es un comentario guardado.
+        ((200, '<html></html>'), FalloTareas.noReconocido),
+        ((404, '{}'), FalloTareas.noExiste),
+        ((405, '{}'), FalloTareas.noReconocido),
+        ((422, '{}'), FalloTareas.rechazado),
+      ]) {
+        respuesta = mala;
+        await expectLater(
+          comentar(),
+          throwsA(isA<ErrorTareas>().having((e) => e.fallo, 'fallo', fallo)),
+        );
+      }
+    });
+
+    test('Sin decir qué ofrece, un origen queda como hasta ahora', () {
+      final datos = jsonDecode(ejemploTableroRemoto) as Map<String, dynamic>;
+      final completo = TransporteApiTareas.tableroDesde(datos);
+      expect(completo.campos, {
+        CampoTarea.responsable,
+        CampoTarea.prioridad,
+        CampoTarea.vencimiento,
+      });
+      expect(completo.personas.single.nombre, 'María');
+      expect(completo.comentable, isTrue);
+      final basico = TransporteApiTareas.tableroDesde(
+        {...datos}
+          ..remove('campos_editables')
+          ..remove('personas')
+          ..remove('detalle'),
+      );
+      expect(basico.editable, isTrue);
+      expect(basico.campos, isEmpty);
+      expect(basico.conDetalle, isFalse);
+      // Sin ficha no habría dónde leerlos.
+      expect(basico.comentable, isFalse);
+      final prioridades = TransporteApiTareas.tableroDesde({
+        ...datos,
+        'prioridades': ['baja', 'inventada', 'alta'],
+      }).prioridades;
+      expect(prioridades, [PrioridadTarea.baja, PrioridadTarea.alta]);
+    });
+
     test('Distingue los fallos y no sigue redirecciones', () async {
       Future<FalloTareas> fallo(int codigo, [Object cuerpo = '{}']) async {
         respuesta = (codigo, cuerpo);
@@ -655,6 +1001,167 @@ void main() {
       expect(remoto.movidas, ['1:pendiente>progreso']);
       expect(p.takeException(), isNull);
     });
+
+    Future<void> abrirFicha(WidgetTester p, [Size? tamano]) async {
+      remoto.completo = true;
+      await anadir();
+      await g.abrir(g.origenes.single.id);
+      await montar(p, tamano ?? const Size(1280, 900));
+      await p.tap(find.text('Pintar la fachada'));
+      await p.pumpAndSettle();
+    }
+
+    testWidgets('Lee los comentarios y escribe otro', (p) async {
+      await abrirFicha(p);
+      expect(find.text('Va el jueves'), findsOneWidget);
+      expect(find.text('Comentarios · 1'), findsOneWidget);
+      expect(find.text('plano.pdf'), findsOneWidget);
+      final campo = find.byKey(const Key('comentario-remoto'));
+      final enviar = find.byKey(const Key('enviar-comentario'));
+      expect(p.widget<FilledButton>(enviar).onPressed, isNull);
+      await p.ensureVisible(campo);
+      await p.enterText(campo, 'Ya está medida');
+      await p.pump();
+
+      // Cerrar la ficha no pierde lo que se estaba escribiendo.
+      await p.tap(find.text('Cerrar'));
+      await p.pumpAndSettle();
+      await p.tap(find.text('Pintar la fachada'));
+      await p.pumpAndSettle();
+      await p.ensureVisible(enviar);
+      await p.tap(enviar);
+      await p.pumpAndSettle();
+      expect(remoto.comentarios.last.texto, 'Ya está medida');
+      expect(find.text('Comentarios · 2'), findsOneWidget);
+      expect(p.widget<TextField>(campo).controller!.text, isEmpty);
+    });
+
+    testWidgets('Asigna a otra persona y marca una subtarea', (p) async {
+      remoto.tareas = [
+        remoto.tareas.first.copiar(
+          subtareas: [(id: '4', titulo: 'Presupuesto', hecha: false)],
+        ),
+      ];
+      await abrirFicha(p);
+      await p.tap(find.byKey(const Key('responsable-remoto')));
+      await p.pumpAndSettle();
+      await p.enterText(find.byKey(const Key('buscar-persona')), 'andres');
+      await p.pumpAndSettle();
+      expect(find.byKey(const ValueKey('persona-7')), findsNothing);
+      await p.tap(find.byKey(const ValueKey('persona-8')));
+      await p.pumpAndSettle();
+      expect(remoto.tareas.single.responsableId, '8');
+
+      final subtarea = find.byKey(const ValueKey('subtarea-remota-0'));
+      await p.ensureVisible(subtarea);
+      await p.tap(subtarea);
+      await p.pumpAndSettle();
+      expect(remoto.tareas.single.subtareas.single, (
+        id: '4',
+        titulo: 'Presupuesto',
+        hecha: true,
+      ));
+      final nueva = find.byKey(const Key('nueva-subtarea-remota'));
+      await p.ensureVisible(nueva);
+      await p.enterText(nueva, 'Comprar pintura');
+      await p.testTextInput.receiveAction(TextInputAction.done);
+      await p.pumpAndSettle();
+      expect(remoto.tareas.single.subtareas, hasLength(2));
+      expect(remoto.cambiadas, ['1:responsable', '1:subtareas', '1:subtareas']);
+    });
+
+    testWidgets('Se asigna también desde el menú de la tarjeta', (p) async {
+      remoto.completo = true;
+      await anadir();
+      await g.abrir(g.origenes.single.id);
+      await montar(p);
+      await p.tap(find.byTooltip('Acciones de Pintar la fachada'));
+      await p.pumpAndSettle();
+      await p.tap(find.text('Asignar a…'));
+      await p.pumpAndSettle();
+      await p.tap(find.byKey(const ValueKey('persona-7')));
+      await p.pumpAndSettle();
+      expect(remoto.tareas.first.responsable, 'María');
+      expect(find.text('María'), findsOneWidget);
+    });
+
+    testWidgets('Tras un choque, al guardar no deshace lo de la otra persona', (
+      p,
+    ) async {
+      await abrirFicha(p);
+      await p.tap(find.byKey(const Key('editar-tarea-remota')));
+      await p.pumpAndSettle();
+      await p.enterText(find.byKey(const Key('titulo-remoto')), 'Fachada sur');
+      final suya = remoto.tareas.first.copiar(descripcion: 'Lo suyo');
+      remoto.fallo = TareaMovidaPorOtro(suya);
+      await p.tap(find.byKey(const Key('guardar-plan')));
+      await p.pumpAndSettle();
+      expect(find.textContaining('Otra persona ha cambiado'), findsOneWidget);
+      remoto.fallo = null;
+      await p.tap(find.byKey(const Key('guardar-plan')));
+      await p.pumpAndSettle();
+      expect(find.byKey(const Key('titulo-remoto')), findsNothing);
+      expect(remoto.tareas.first.titulo, 'Fachada sur');
+      expect(remoto.tareas.first.descripcion, 'Lo suyo');
+      expect(remoto.cambiadas, ['1:titulo']);
+    });
+
+    testWidgets('Si la ficha no llega, se dice y se puede reintentar', (
+      p,
+    ) async {
+      remoto.completo = true;
+      await anadir();
+      await g.abrir(g.origenes.single.id);
+      await montar(p);
+      remoto.fallo = const ErrorTareas(FalloTareas.conexion);
+      await p.tap(find.text('Pintar la fachada'));
+      await p.pumpAndSettle();
+      expect(
+        find.text('No se ha podido conectar con el origen.'),
+        findsOneWidget,
+      );
+      remoto.fallo = null;
+      await p.tap(find.text('Reintentar'));
+      await p.pumpAndSettle();
+      expect(find.text('Va el jueves'), findsOneWidget);
+    });
+
+    testWidgets('Un origen que solo deja mover lo dice en la ficha', (p) async {
+      await anadir();
+      await g.abrir(g.origenes.single.id);
+      await montar(p);
+      await p.tap(find.text('Pintar la fachada'));
+      await p.pumpAndSettle();
+      expect(find.byKey(const Key('responsable-remoto')), findsNothing);
+      expect(find.byKey(const Key('comentario-remoto')), findsNothing);
+      expect(find.textContaining('no ofrece comentarios'), findsOneWidget);
+    });
+
+    for (final (ancho, idioma, escala) in [
+      (320.0, 'es', 1.0),
+      (360.0, 'de', 2.0),
+      (700.0, 'de', 2.0),
+    ]) {
+      testWidgets('La ficha cabe a $ancho en $idioma y al ×$escala', (p) async {
+        GestorIdiomas.instancia.actual = idioma;
+        addTearDown(() => GestorIdiomas.instancia.actual = 'es');
+        p.platformDispatcher.textScaleFactorTestValue = escala;
+        addTearDown(p.platformDispatcher.clearTextScaleFactorTestValue);
+        remoto.tareas = [
+          remoto.tareas.first.copiar(
+            responsable: () => _personas.first,
+            vencimiento: () => DateTime(2027, 2, 10),
+            etiquetas: ['pintura', 'exterior'],
+            subtareas: [(id: '', titulo: 'Pedir presupuesto', hecha: true)],
+          ),
+        ];
+        await abrirFicha(p, Size(ancho, 640));
+        expect(find.text('Va el jueves'), findsOneWidget);
+        await p.ensureVisible(find.byKey(const Key('enviar-comentario')));
+        await p.pumpAndSettle();
+        expect(p.takeException(), isNull);
+      });
+    }
 
     testWidgets('Busca y filtra por entidad', (p) async {
       await anadir();

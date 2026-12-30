@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../../dominio/clave_busqueda.dart';
 import '../../../dominio/tablero_remoto.dart';
-import '../../../dominio/tarea.dart';
 import '../../../idiomas/gestor_idiomas.dart';
 import '../../../sincronizacion/gestor_origenes_tareas.dart';
 import '../../componentes/elementos_comunes.dart';
@@ -14,6 +13,7 @@ import '../../componentes/selector_espacio.dart';
 import '../../tema_aplicacion.dart';
 import 'comunes_plan.dart';
 import 'dialogo_origen.dart';
+import 'ficha_tarea_remota.dart';
 
 /// Las tareas propias ([propias]) o el tablero de otro programa. La fila para
 /// elegir solo aparece si el espacio abierto tiene algún origen de datos.
@@ -145,6 +145,17 @@ class _EstadoTableroOrigen extends State<_TableroOrigen> {
 
   Future<void> _mover(TareaRemota tarea, String columna) async {
     final error = await g.mover(widget.origen.id, tarea, columna);
+    if (error != null && mounted) mostrarAviso(context, error);
+  }
+
+  Future<void> _asignar(TareaRemota tarea, List<PersonaRemota> personas) async {
+    final elegida = await elegirPersona(context, personas, tarea);
+    if (elegida == null) return;
+    final error = await g.cambiar(
+      widget.origen.id,
+      tarea,
+      tarea.copiar(responsable: () => elegida.persona),
+    );
     if (error != null && mounted) mostrarAviso(context, error);
   }
 
@@ -443,7 +454,19 @@ class _EstadoTableroOrigen extends State<_TableroOrigen> {
 
   Widget _contenido(TableroRemoto tablero, TareaRemota tarea) {
     final hechas = tarea.subtareas.where((s) => s.hecha).length;
-    final detalles = _detalles(context, tablero, tarea);
+    final personas = tablero.campos.contains(CampoTarea.responsable)
+        ? e.personasPara(tarea.id)
+        : const <PersonaRemota>[];
+    final detalles = [
+      ...detallesRemotos(context, tablero, tarea),
+      if (tarea.totalComentarios > 0)
+        DatoPlan(
+          Icons.chat_bubble_outline_rounded,
+          '${tarea.totalComentarios}',
+        ),
+      if (tarea.totalAdjuntos > 0)
+        DatoPlan(Icons.attach_file_rounded, '${tarea.totalAdjuntos}'),
+    ];
     Widget cuerpo(Widget? boton, bool visible) => Material(
       color: TemaAplicacion.elevada(context),
       shape: RoundedRectangleBorder(
@@ -452,7 +475,7 @@ class _EstadoTableroOrigen extends State<_TableroOrigen> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () => _ver(tarea),
+        onTap: () => verTareaRemota(context, g, widget.origen.id, tarea),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 2, 10),
           child: Column(
@@ -498,7 +521,7 @@ class _EstadoTableroOrigen extends State<_TableroOrigen> {
       ),
     );
     final clave = ValueKey('tarjeta-remota-${tarea.id}');
-    if (!tablero.editable) {
+    if (!tablero.editable && personas.isEmpty) {
       return KeyedSubtree(key: clave, child: cuerpo(null, false));
     }
     return MenuContextual(
@@ -506,8 +529,14 @@ class _EstadoTableroOrigen extends State<_TableroOrigen> {
       compacto: true,
       descripcion: t('Acciones de {titulo}', {'titulo': tarea.titulo}),
       acciones: [
+        if (personas.isNotEmpty)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.person_outline, size: 18),
+            onPressed: () => _asignar(tarea, personas),
+            child: Text(t('Asignar a…')),
+          ),
         for (final columna in tablero.columnas)
-          if (columna.id != tarea.columna)
+          if (tablero.editable && columna.id != tarea.columna)
             MenuItemButton(
               leadingIcon: Icon(
                 EstiloPlan.iconoEstado(columna.estado),
@@ -522,127 +551,4 @@ class _EstadoTableroOrigen extends State<_TableroOrigen> {
       ),
     );
   }
-
-  List<Widget> _detalles(
-    BuildContext context,
-    TableroRemoto tablero,
-    TareaRemota tarea,
-  ) {
-    final vence = tarea.vencimiento;
-    final hecha = tablero.columnas.any(
-      (c) => c.id == tarea.columna && c.estado == EstadoTarea.completada,
-    );
-    final hoy = DateUtils.dateOnly(DateTime.now());
-    return [
-      if (tarea.grupo.isNotEmpty && tarea.grupo != tablero.nombre)
-        DatoPlan(Icons.apartment_rounded, tarea.grupo),
-      if (tarea.prioridad != PrioridadTarea.ninguna)
-        DatoPlan(
-          Icons.flag_rounded,
-          EstiloPlan.nombrePrioridad(tarea.prioridad),
-          color: EstiloPlan.colorPrioridad(context, tarea.prioridad),
-        ),
-      if (vence != null)
-        DatoPlan(
-          Icons.event_outlined,
-          EstiloPlan.fecha(context, vence),
-          color: !hecha && vence.isBefore(hoy)
-              ? Theme.of(context).colorScheme.error
-              : null,
-        ),
-      if (tarea.responsable.isNotEmpty)
-        DatoPlan(Icons.person_outline, tarea.responsable),
-      for (final etiqueta in tarea.etiquetas)
-        DatoPlan(Icons.sell_outlined, etiqueta),
-    ];
-  }
-
-  /// La tarea entera, siempre con lo último que se sabe de ella.
-  void _ver(TareaRemota pulsada) => showDialog<void>(
-    context: context,
-    builder: (contexto) => ListenableBuilder(
-      listenable: g,
-      builder: (contexto, _) {
-        final tablero = e.tablero;
-        final tarea =
-            tablero?.tareas.where((t) => t.id == pulsada.id).firstOrNull ??
-            pulsada;
-        return AlertDialog(
-          title: Text(tarea.titulo),
-          content: SizedBox(
-            width: 460,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (tablero != null) ...[
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey('estado-remoto-${tarea.columna}'),
-                      initialValue:
-                          tablero.columnas.any((c) => c.id == tarea.columna)
-                          ? tarea.columna
-                          : null,
-                      decoration: InputDecoration(labelText: t('Estado')),
-                      items: [
-                        for (final c in tablero.columnas)
-                          DropdownMenuItem(value: c.id, child: Text(c.nombre)),
-                      ],
-                      onChanged:
-                          !tablero.editable || e.moviendo.contains(tarea.id)
-                          ? null
-                          : (valor) {
-                              if (valor != null) _mover(tarea, valor);
-                            },
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 14,
-                      runSpacing: 6,
-                      children: _detalles(contexto, tablero, tarea),
-                    ),
-                  ],
-                  if (tarea.descripcion.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    SelectableText(
-                      tarea.descripcion,
-                      style: const TextStyle(fontSize: 14, height: 1.5),
-                    ),
-                  ],
-                  if (tarea.subtareas.isNotEmpty) const SizedBox(height: 14),
-                  for (final subtarea in tarea.subtareas)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            subtarea.hecha
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.radio_button_unchecked,
-                            size: 17,
-                            color: subtarea.hecha
-                                ? TemaAplicacion.exito(contexto)
-                                : TemaAplicacion.tenue(contexto),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(subtarea.titulo)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(contexto),
-              child: Text(t('Cerrar')),
-            ),
-          ],
-        );
-      },
-    ),
-  );
 }

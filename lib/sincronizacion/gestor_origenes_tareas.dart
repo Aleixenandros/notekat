@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,20 @@ import '../dominio/tablero_remoto.dart';
 import '../idiomas/gestor_idiomas.dart';
 import 'almacen_secreto.dart';
 import 'transporte_tareas.dart';
+
+/// La ficha abierta de una tarea ajena. Solo vive en memoria.
+class EstadoDetalle {
+  DetalleTarea? datos;
+  bool cargando = false;
+  bool enviando = false;
+  String? error;
+
+  /// El comentario a medio escribir: cerrar la ficha no lo pierde.
+  String borrador = '';
+
+  /// Sube con cada comentario enviado: una lectura empezada antes no lo trae.
+  int _enviados = 0;
+}
 
 /// Lo que se sabe ahora mismo de un origen. Solo vive en memoria.
 class EstadoOrigen {
@@ -20,7 +35,18 @@ class EstadoOrigen {
   /// Tareas cuyo cambio aún no ha confirmado el origen.
   final Set<String> moviendo = {};
 
-  /// Sube con cada movimiento: una lectura empezada antes ya no vale.
+  final Map<String, EstadoDetalle> _detalles = {};
+
+  EstadoDetalle detalle(String tarea) =>
+      _detalles.putIfAbsent(tarea, EstadoDetalle.new);
+
+  /// A quién se le puede asignar: lo que diga su ficha o, si no, el tablero.
+  List<PersonaRemota> personasPara(String tarea) {
+    final suyas = _detalles[tarea]?.datos?.personas ?? const [];
+    return suyas.isEmpty ? tablero?.personas ?? const [] : suyas;
+  }
+
+  /// Sube con cada cambio: una lectura empezada antes ya no vale.
   int _cambios = 0;
 }
 
@@ -220,53 +246,175 @@ class GestorOrigenesTareas extends ChangeNotifier {
   /// Mueve la tarjeta al momento y la devuelve a su sitio si el origen no lo
   /// acepta. Devuelve el motivo, o `null` si ha ido bien.
   Future<String?> mover(String id, TareaRemota tarea, String columna) async {
-    final origen = origenes.where((o) => o.id == id).firstOrNull;
     final e = estado(id);
     final tablero = e.tablero;
-    if (origen == null ||
-        tablero == null ||
+    if (tablero == null ||
         !tablero.editable ||
         tarea.columna == columna ||
-        !e.moviendo.add(tarea.id)) {
+        e.moviendo.contains(tarea.id)) {
       return null;
     }
+    return _enviar(
+      id,
+      tarea,
+      tarea.en(columna),
+      (tr) => tr.mover(tarea, columna),
+      (actual) {
+        final nombre = tablero.columnas
+            .where((c) => c.id == actual.columna)
+            .firstOrNull
+            ?.nombre;
+        return t(
+          'Otra persona ya había movido «{titulo}». Ahora está en {columna}.',
+          {'titulo': tarea.titulo, 'columna': nombre ?? actual.columna},
+        );
+      },
+    );
+  }
+
+  /// Deja la tarea como [despues], que se ve al momento, y la devuelve a como
+  /// estaba si el origen no lo acepta. Devuelve el motivo, o `null` si ha ido
+  /// bien.
+  Future<String?> cambiar(
+    String id,
+    TareaRemota antes,
+    TareaRemota despues,
+  ) async {
+    final e = estado(id);
+    final cambios = antes.cambiosHasta(despues);
+    if (cambios.isEmpty) return null;
+    if (!(e.tablero?.campos.containsAll(cambios) ?? false)) {
+      return t('El origen no ha aceptado el cambio.');
+    }
+    if (e.moviendo.contains(antes.id)) {
+      return t(
+        'Todavía se está guardando el cambio anterior. Prueba otra vez.',
+      );
+    }
+    return _enviar(
+      id,
+      antes,
+      despues,
+      (tr) => tr.cambiar(antes, despues),
+      (_) => t(
+        'Otra persona ha cambiado «{titulo}» mientras tanto. Revísala y repite tu cambio si sigue haciendo falta.',
+        {'titulo': antes.titulo},
+      ),
+    );
+  }
+
+  Future<String?> _enviar(
+    String id,
+    TareaRemota antes,
+    TareaRemota despues,
+    Future<TareaRemota> Function(TransporteTareas) operacion,
+    String Function(TareaRemota actual) conflicto,
+  ) async {
+    final origen = origenes.where((o) => o.id == id).firstOrNull;
+    final e = estado(id);
+    if (origen == null) return null;
     e
+      ..moviendo.add(antes.id)
       .._cambios += 1
-      ..tablero = tablero.conTarea(tarea.en(columna));
+      ..tablero = e.tablero?.conTarea(despues);
     _notificar();
     try {
       final contrasena = await _contrasenaDe(origen);
       if (contrasena == null) throw const ErrorTareas(FalloTareas.acceso);
-      final movida = await _con(
-        origen,
-        contrasena,
-        (tr) => tr.mover(tarea, columna),
-      );
-      e.tablero = e.tablero?.conTarea(movida);
+      final guardada = await _con(origen, contrasena, operacion);
+      e.tablero = e.tablero?.conTarea(guardada);
       return null;
     } on TareaMovidaPorOtro catch (otro) {
       e.tablero = e.tablero?.conTarea(otro.actual);
-      final nombre = tablero.columnas
-          .where((c) => c.id == otro.actual.columna)
-          .firstOrNull
-          ?.nombre;
-      return t(
-        'Otra persona ya había movido «{titulo}». Ahora está en {columna}.',
-        {'titulo': tarea.titulo, 'columna': nombre ?? otro.actual.columna},
-      );
+      return conflicto(otro.actual);
     } catch (error) {
       final borrada =
           error is ErrorTareas && error.fallo == FalloTareas.noExiste;
       e.tablero = borrada
-          ? e.tablero?.sinTarea(tarea.id)
-          : e.tablero?.conTarea(tarea);
+          ? e.tablero?.sinTarea(antes.id)
+          : e.tablero?.conTarea(antes);
       return describir(error);
     } finally {
       e
         .._cambios += 1
-        ..moviendo.remove(tarea.id);
+        ..moviendo.remove(antes.id);
       _notificar();
     }
+  }
+
+  /// Pide la ficha de una tarea, si el origen la ofrece. Lo que ya se sabía de
+  /// ella sigue a la vista mientras llega, y también si falla.
+  Future<void> abrirDetalle(String id, String tarea) async {
+    final origen = origenes.where((o) => o.id == id).firstOrNull;
+    final e = estado(id);
+    final d = e.detalle(tarea);
+    if (origen == null ||
+        d.cargando ||
+        !habilitado ||
+        !(e.tablero?.conDetalle ?? false)) {
+      return;
+    }
+    d
+      ..cargando = true
+      ..error = null;
+    _notificar();
+    try {
+      final contrasena = await _contrasenaDe(origen);
+      if (contrasena == null) throw const ErrorTareas(FalloTareas.acceso);
+      DetalleTarea leido;
+      int enviados, cambios;
+      do {
+        enviados = d._enviados;
+        cambios = e._cambios;
+        leido = await _con(origen, contrasena, (tr) => tr.detalle(tarea));
+        // Si entretanto se ha enviado un comentario, puede venir sin él.
+      } while (!_cerrado && enviados != d._enviados);
+      d.datos = leido;
+      // La tarea solo se pone al día si no se ha tocado mientras llegaba, y si
+      // sigue en un estado que el tablero conoce.
+      final columna = leido.tarea.columna;
+      if (cambios == e._cambios &&
+          leido.tarea.id == tarea &&
+          (e.tablero?.columnas.any((c) => c.id == columna) ?? false)) {
+        e.tablero = e.tablero?.conTarea(leido.tarea);
+      }
+    } catch (error) {
+      d.error = describir(error);
+    } finally {
+      d.cargando = false;
+      _notificar();
+    }
+  }
+
+  /// Envía el comentario y vuelve a leer la ficha. Devuelve el motivo si no ha
+  /// entrado.
+  Future<String?> comentar(String id, String tarea, String texto) async {
+    final origen = origenes.where((o) => o.id == id).firstOrNull;
+    final e = estado(id);
+    final d = e.detalle(tarea);
+    if (origen == null ||
+        d.enviando ||
+        texto.trim().isEmpty ||
+        !(e.tablero?.comentable ?? false)) {
+      return null;
+    }
+    d.enviando = true;
+    _notificar();
+    try {
+      final contrasena = await _contrasenaDe(origen);
+      if (contrasena == null) throw const ErrorTareas(FalloTareas.acceso);
+      await _con(origen, contrasena, (tr) => tr.comentar(tarea, texto.trim()));
+      d
+        .._enviados += 1
+        ..borrador = '';
+    } catch (error) {
+      return describir(error);
+    } finally {
+      d.enviando = false;
+      _notificar();
+    }
+    unawaited(abrirDetalle(id, tarea));
+    return null;
   }
 
   Future<T> _con<T>(

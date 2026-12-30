@@ -1290,4 +1290,20 @@ Ctrl / Cmd + Maj + F : activer ou quitter le mode sans distraction
   <texto clave="Foto">Photo</texto>
   <texto clave="Diagrama">Diagramme</texto>
   <texto clave="Ampliar">Agrandir</texto>
+  <texto clave="Abrir en su programa">Ouvrir dans son programme</texto>
+  <texto clave="Creada por {nombre}">Créée par {nombre}</texto>
+  <texto clave="Creada: {fecha}">Créée : {fecha}</texto>
+  <texto clave="Último cambio: {fecha}">Dernière modification : {fecha}</texto>
+  <texto clave="Este origen no ofrece comentarios ni deja cambiar más datos desde Notekat.">Cette source ne propose pas de commentaires et ne permet pas de modifier d’autres données depuis Notekat.</texto>
+  <texto clave="Qué tiene que ofrecer">Ce qu’elle doit proposer</texto>
+  <texto clave="Subtareas">Sous-tâches</texto>
+  <texto clave="Comentarios">Commentaires</texto>
+  <texto clave="Todavía no hay comentarios.">Pas encore de commentaires.</texto>
+  <texto clave="Escribe un comentario…">Écrivez un commentaire…</texto>
+  <texto clave="Comentar">Commenter</texto>
+  <texto clave="Asignar a…">Attribuer à…</texto>
+  <texto clave="Fecha límite">Échéance</texto>
+  <texto clave="Todavía se está guardando el cambio anterior. Prueba otra vez.">La modification précédente est encore en cours d’enregistrement. Réessayez.</texto>
+  <texto clave="Otra persona ha cambiado «{titulo}» mientras tanto. Revísala y repite tu cambio si sigue haciendo falta.">Quelqu’un d’autre a modifié « {titulo} » entre-temps. Vérifiez-la et refaites votre modification si elle est toujours nécessaire.</texto>
+  <texto clave="Lo demás es opcional y lo decide tu API: «campos_editables» dice qué se puede cambiar, «personas» a quién se puede asignar, «detalle» que cada tarea tiene su ficha, con comentarios y adjuntos, y «puede_comentar» que se pueden escribir. Lo que no venga, Notekat no lo ofrece.">Le reste est facultatif et dépend de votre API : « campos_editables » indique ce qui peut être modifié, « personas » à qui une tâche peut être attribuée, « detalle » que chaque tâche a sa fiche, avec commentaires et pièces jointes, et « puede_comentar » qu’il est possible d’en écrire. Notekat ne propose pas ce qui manque.</texto>
 </idioma>

@@ -13,6 +13,10 @@ const ejemploTableroRemoto = '''
 {
   "tablero": { "nombre": "Obras del local" },
   "puede_modificar": true,
+  "campos_editables": ["responsable", "prioridad", "fecha_limite"],
+  "personas": [{ "id": "7", "nombre": "María" }],
+  "detalle": true,
+  "puede_comentar": true,
   "columnas": [
     { "id": "nueva", "nombre": "Por empezar", "tipo": "inicial" },
     { "id": "obra", "nombre": "En obras", "tipo": "en_curso" },
@@ -28,6 +32,7 @@ const ejemploTableroRemoto = '''
       "prioridad": "alta",
       "fecha_limite": "2027-02-10",
       "responsable": "María",
+      "responsable_id": "7",
       "grupo": "Planta baja",
       "etiquetas": ["carpintería"],
       "subtareas": [{ "titulo": "Pedir presupuesto", "hecha": true }]
@@ -56,6 +61,7 @@ Future<void> mostrarFormatoOrigen(BuildContext context) => showDialog<void>(
               '«tipo» elige el icono y el color: inicial, en_curso, en_revision, bloqueado o completado. Si no viene, la primera columna es la inicial, la última la completada y el resto, en curso.',
               'De cada tarea solo hacen falta «id», «titulo» y «columna».',
               'Notekat lee el tablero con GET en la dirección que escribas. Al mover una tarjeta envía PATCH a esa dirección seguida de «/» y el id de la tarea. El usuario y la contraseña van en HTTP Basic.',
+              'Lo demás es opcional y lo decide tu API: «campos_editables» dice qué se puede cambiar, «personas» a quién se puede asignar, «detalle» que cada tarea tiene su ficha, con comentarios y adjuntos, y «puede_comentar» que se pueden escribir. Lo que no venga, Notekat no lo ofrece.',
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),

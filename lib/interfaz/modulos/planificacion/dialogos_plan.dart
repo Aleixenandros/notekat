@@ -81,33 +81,37 @@ class CampoFecha extends StatelessWidget {
   });
   final String rotulo;
   final DateTime? valor;
-  final ValueChanged<DateTime?> alCambiar;
+
+  /// Con `null`, solo se ve.
+  final ValueChanged<DateTime?>? alCambiar;
   final bool obligatoria;
   final String? error;
 
   @override
   Widget build(BuildContext context) => InkWell(
     borderRadius: BorderRadius.circular(9),
-    onTap: () async {
-      final elegida = await showDatePicker(
-        context: context,
-        initialDate: valor ?? DateTime.now(),
-        firstDate: DateTime(2000),
-        lastDate: DateTime(2100),
-      );
-      if (elegida != null) alCambiar(elegida);
-    },
+    onTap: alCambiar == null
+        ? null
+        : () async {
+            final elegida = await showDatePicker(
+              context: context,
+              initialDate: valor ?? DateTime.now(),
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+            );
+            if (elegida != null) alCambiar!(elegida);
+          },
     child: InputDecorator(
       isEmpty: valor == null,
       decoration: InputDecoration(
         labelText: t(rotulo),
         errorText: error,
-        suffixIcon: valor == null || obligatoria
+        suffixIcon: valor == null || obligatoria || alCambiar == null
             ? const Icon(Icons.event_outlined, size: 18)
             : IconButton(
                 tooltip: t('Quitar fecha'),
                 icon: const Icon(Icons.close, size: 16),
-                onPressed: () => alCambiar(null),
+                onPressed: () => alCambiar!(null),
               ),
       ),
       child: Text(
@@ -125,7 +129,7 @@ DropdownButtonFormField<T> desplegable<T>({
   required String rotulo,
   required T valor,
   required Map<T, String> opciones,
-  required ValueChanged<T> alCambiar,
+  required ValueChanged<T>? alCambiar,
 }) => DropdownButtonFormField<T>(
   key: key,
   initialValue: valor,
@@ -143,7 +147,7 @@ DropdownButtonFormField<T> desplegable<T>({
         ),
       ),
   ],
-  onChanged: (valor) => alCambiar(valor as T),
+  onChanged: alCambiar == null ? null : (valor) => alCambiar(valor as T),
 );
 
 /// Dos campos por fila cuando caben.

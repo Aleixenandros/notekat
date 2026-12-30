@@ -1290,4 +1290,20 @@ Escape: cerrar primero la búsqueda; después, salir del modo sin distracciones<
   <texto clave="Foto">Foto</texto>
   <texto clave="Diagrama">Diagrama</texto>
   <texto clave="Ampliar">Ampliar</texto>
+  <texto clave="Abrir en su programa">Abrir en su programa</texto>
+  <texto clave="Creada por {nombre}">Creada por {nombre}</texto>
+  <texto clave="Creada: {fecha}">Creada: {fecha}</texto>
+  <texto clave="Último cambio: {fecha}">Último cambio: {fecha}</texto>
+  <texto clave="Este origen no ofrece comentarios ni deja cambiar más datos desde Notekat.">Este origen no ofrece comentarios ni deja cambiar más datos desde Notekat.</texto>
+  <texto clave="Qué tiene que ofrecer">Qué tiene que ofrecer</texto>
+  <texto clave="Subtareas">Subtareas</texto>
+  <texto clave="Comentarios">Comentarios</texto>
+  <texto clave="Todavía no hay comentarios.">Todavía no hay comentarios.</texto>
+  <texto clave="Escribe un comentario…">Escribe un comentario…</texto>
+  <texto clave="Comentar">Comentar</texto>
+  <texto clave="Asignar a…">Asignar a…</texto>
+  <texto clave="Fecha límite">Fecha límite</texto>
+  <texto clave="Todavía se está guardando el cambio anterior. Prueba otra vez.">Todavía se está guardando el cambio anterior. Prueba otra vez.</texto>
+  <texto clave="Otra persona ha cambiado «{titulo}» mientras tanto. Revísala y repite tu cambio si sigue haciendo falta.">Otra persona ha cambiado «{titulo}» mientras tanto. Revísala y repite tu cambio si sigue haciendo falta.</texto>
+  <texto clave="Lo demás es opcional y lo decide tu API: «campos_editables» dice qué se puede cambiar, «personas» a quién se puede asignar, «detalle» que cada tarea tiene su ficha, con comentarios y adjuntos, y «puede_comentar» que se pueden escribir. Lo que no venga, Notekat no lo ofrece.">Lo demás es opcional y lo decide tu API: «campos_editables» dice qué se puede cambiar, «personas» a quién se puede asignar, «detalle» que cada tarea tiene su ficha, con comentarios y adjuntos, y «puede_comentar» que se pueden escribir. Lo que no venga, Notekat no lo ofrece.</texto>
 </idioma>
