@@ -1,6 +1,12 @@
-## Novedades de la 0.10.1
+## Novedades de la 0.10.2
 
 > **Si vienes de la 0.9.0 o anterior, actualiza Notekat en todos tus dispositivos antes de sincronizar.** La 0.9.1 cambió el formato de la copia sincronizada y el de la bóveda: después, la 0.9.0 avisa de que no puede abrirlas en lugar de modificarlas. Conviene hacer antes una **Copia de seguridad completa** (**Opciones → Almacenamiento**).
+
+- **Las tareas de otros programas se abren enteras**: al pulsar una tarjeta de un origen de datos se ven sus comentarios, sus adjuntos y quién la creó, con un enlace para abrirla en su programa.
+- **Se pueden comentar, asignar a otra persona y corregir** (prioridad, fecha límite, título, descripción, etiquetas y subtareas) sin salir de Notekat. Si otra persona la ha cambiado entretanto, avisa y no deshace lo suyo.
+- Cada cosa aparece si el origen la ofrece. [El formato](https://github.com/Aleixenandros/notekat/blob/main/documentacion/origen_de_tareas.md) tiene campos nuevos, todos opcionales: los orígenes de antes siguen funcionando igual.
+
+### De la 0.10.1
 
 - **Diagramas en las notas**: un bloque `mermaid` de flujo, de secuencia, de estados o de tarta se ve dibujado al leer, sin conexión, y sale así en HTML, PDF y Word. [Qué admiten](https://github.com/Aleixenandros/notekat/blob/main/documentacion/editor.md#diagramas).
 - **El código sale en colores también al escribir y en el PDF.**

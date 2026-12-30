@@ -1,6 +1,6 @@
 # Historial de cambios
 
-## [Sin publicar]
+## [0.10.2] — 2026-12-30
 
 ### Tareas de otros programas
 - **Ficha completa al pulsar una tarjeta**, con sus comentarios, adjuntos, quién la creó y cuándo, y un enlace para abrirla en su programa.
