@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,6 +13,7 @@ import '../../../plugins/planificacion/exportacion_plan.dart';
 import '../../../plugins/planificacion/fechas_plan.dart';
 import '../../../plugins/planificacion/operaciones_plan.dart';
 import '../../../plugins/planificacion/plan.dart';
+import '../../componentes/recordatorios.dart';
 import '../../tema_aplicacion.dart';
 import 'comunes_plan.dart';
 
@@ -222,6 +225,7 @@ class _EstadoDialogoTarea extends State<DialogoTarea> {
       _base?.repeticion ?? RepeticionTarea.ninguna;
   late DateTime? _inicio = _dia(_base?.inicio);
   late DateTime? _fin = _dia(_base?.vencimiento);
+  late DateTime? _recordatorio = _base?.recordatorio;
   late int _avance = _base?.avance ?? 0;
   late final _dependencias = [...?_base?.dependencias];
   late final _notas = [...?_base?.notas, ...widget.notas];
@@ -307,6 +311,8 @@ class _EstadoDialogoTarea extends State<DialogoTarea> {
       quitarInicio: _inicio == null,
       vencimiento: _fin,
       quitarVencimiento: _fin == null,
+      recordatorio: _recordatorio,
+      quitarRecordatorio: _recordatorio == null,
       estimacion: estimacion,
       dedicado: dedicado,
       avance: _avance,
@@ -327,7 +333,11 @@ class _EstadoDialogoTarea extends State<DialogoTarea> {
         return resultado;
       });
     }
+    final recuerda =
+        _recordatorio != null && _recordatorio != _base?.recordatorio;
+    final pantalla = Navigator.of(context).context;
     Navigator.pop(context, true);
+    if (recuerda) unawaited(comprobarAvisos(pantalla));
   }
 
   @override
@@ -416,6 +426,13 @@ class _EstadoDialogoTarea extends State<DialogoTarea> {
               ),
             ),
           ],
+          hueco,
+          CampoRecordatorio(
+            key: const Key('campo-recordatorio'),
+            valor: _recordatorio,
+            vencimiento: _fin ?? _inicio,
+            alCambiar: (v) => setState(() => _recordatorio = v),
+          ),
           hueco,
           ParejaCampos(
             _esRaiz

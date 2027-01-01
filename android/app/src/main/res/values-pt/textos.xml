@@ -2,6 +2,9 @@
 <resources>
     <string name="nota_nueva">Nova nota</string>
     <string name="nota_hoy">Nota de hoje</string>
-    <string name="widget_descripcion">Cria uma nota ou abre a de hoje.</string>
+    <string name="widget_descripcion">Cria uma nota, abre a de hoje e mostra os seus lembretes e as suas últimas notas.</string>
+    <string name="widget_recordatorios">Próximos lembretes</string>
+    <string name="widget_recientes">Últimas notas</string>
+    <string name="widget_vacio">Aqui aparecem os seus próximos lembretes e as suas últimas notas.</string>
     <string name="guardar_en_notekat">Guardar no Notekat</string>
 </resources>

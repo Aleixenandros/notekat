@@ -36,6 +36,7 @@ class Tarea {
     this.subtareas = const [],
     this.espacio = '',
     this.vencimiento,
+    this.recordatorio,
     this.inicio,
     this.descripcion = '',
     this.estado = EstadoTarea.pendiente,
@@ -65,6 +66,9 @@ class Tarea {
 
   /// Fecha de vencimiento opcional, mostrada también en el calendario.
   final DateTime? vencimiento;
+
+  /// Día y hora en que hay que avisar, en la hora local de cada dispositivo.
+  final DateTime? recordatorio;
 
   // Lo que sigue lo usa el plugin de tareas avanzadas. Desactivarlo no lo borra.
 
@@ -119,6 +123,8 @@ class Tarea {
     String? espacio,
     DateTime? vencimiento,
     bool quitarVencimiento = false,
+    DateTime? recordatorio,
+    bool quitarRecordatorio = false,
     DateTime? inicio,
     bool quitarInicio = false,
     String? descripcion,
@@ -148,6 +154,9 @@ class Tarea {
       subtareas: subtareas ?? this.subtareas,
       espacio: espacio ?? this.espacio,
       vencimiento: quitarVencimiento ? null : (vencimiento ?? this.vencimiento),
+      recordatorio: quitarRecordatorio
+          ? null
+          : (recordatorio ?? this.recordatorio),
       inicio: quitarInicio ? null : (inicio ?? this.inicio),
       descripcion: descripcion ?? this.descripcion,
       estado: estado ?? this.estado,
@@ -177,6 +186,7 @@ class Tarea {
     'subtareas': subtareas.map((tarea) => tarea.aJson()).toList(),
     if (espacio.isNotEmpty) 'espacio': espacio,
     if (vencimiento != null) 'vencimiento': vencimiento!.toIso8601String(),
+    if (recordatorio != null) 'recordatorio': recordatorio!.toIso8601String(),
     if (inicio != null) 'inicio': inicio!.toIso8601String(),
     if (descripcion.isNotEmpty) 'descripcion': descripcion,
     if (estado != EstadoTarea.pendiente) 'estado': estado.name,
@@ -211,6 +221,7 @@ class Tarea {
       completada: datos['completada'] as bool? ?? false,
       espacio: datos['espacio'] as String? ?? '',
       vencimiento: _fecha(datos['vencimiento']),
+      recordatorio: _fecha(datos['recordatorio'])?.toLocal(),
       inicio: _fecha(datos['inicio']),
       descripcion: texto('descripcion'),
       estado: _porNombre(EstadoTarea.values, datos['estado']),

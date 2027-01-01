@@ -1,5 +1,6 @@
 import 'package:markdown/markdown.dart' as md;
 
+import 'casillas.dart';
 import 'color_resaltado.dart';
 import 'destino_enlace.dart';
 import 'formatos_markdown.dart';
@@ -12,6 +13,7 @@ final _enlaces = Expando<List<String>>();
 final _adjuntos = Expando<Set<String>>();
 final _encabezados = Expando<List<({String text, int level, int offset})>>();
 final _extractos = Expando<String>();
+final _casillas = Expando<({int hechas, int total})>();
 
 class Nota {
   const Nota({
@@ -24,6 +26,7 @@ class Nota {
     this.favorita = false,
     this.eliminada = false,
     this.espacio = '',
+    this.plantilla = false,
   });
 
   final String id;
@@ -37,6 +40,9 @@ class Nota {
 
   /// Identificador del espacio; vacío en el principal.
   final String espacio;
+
+  /// De ella nacen otras: se ofrece al crear una nota con plantilla.
+  final bool plantilla;
 
   int get numeroPalabras =>
       _palabras[this] ??= RegExp(r'\S+').allMatches(contenido).length;
@@ -86,6 +92,23 @@ class Nota {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  static final _quizaCasilla = RegExp(r'\[[ xX]\]');
+
+  /// Cuántas casillas `- [ ]` tiene y cuántas están hechas.
+  ({int hechas, int total}) get casillas => _casillas[this] ??= _contar();
+
+  ({int hechas, int total}) _contar() {
+    var hechas = 0, total = 0;
+    // Casi ninguna nota lleva: así no se recorre línea a línea para saberlo.
+    if (_quizaCasilla.hasMatch(contenido)) {
+      for (final casilla in Casillas.escritas(contenido)) {
+        total++;
+        if (casilla.marcada) hechas++;
+      }
+    }
+    return (hechas: hechas, total: total);
+  }
+
   Nota copiar({
     String? titulo,
     String? contenido,
@@ -93,6 +116,7 @@ class Nota {
     bool? favorita,
     bool? eliminada,
     String? espacio,
+    bool? plantilla,
     DateTime? modificadaEl,
   }) => Nota(
     id: id,
@@ -104,6 +128,7 @@ class Nota {
     favorita: favorita ?? this.favorita,
     eliminada: eliminada ?? this.eliminada,
     espacio: espacio ?? this.espacio,
+    plantilla: plantilla ?? this.plantilla,
   );
 
   Map<String, Object?> aJson({bool incluirContenido = true}) => {
@@ -117,6 +142,7 @@ class Nota {
     'isDeleted': eliminada,
     // Se omite en el principal: no altera la huella de las notas existentes.
     if (espacio.isNotEmpty) 'space': espacio,
+    if (plantilla) 'isTemplate': true,
   };
 
   factory Nota.desdeJson(Map<String, dynamic> json) {
@@ -134,6 +160,7 @@ class Nota {
       favorita: json['isFavorite'] as bool? ?? false,
       eliminada: json['isDeleted'] as bool? ?? false,
       espacio: json['space'] as String? ?? '',
+      plantilla: json['isTemplate'] as bool? ?? false,
     );
   }
 }

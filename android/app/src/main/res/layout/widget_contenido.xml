@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fondo"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_nueva"
+            style="@style/BotonWidget"
+            android:background="@drawable/widget_boton_principal"
+            android:drawableStart="@drawable/ic_nota_nueva"
+            android:drawableTint="@color/widget_sobre_acento"
+            android:text="@string/nota_nueva"
+            android:textColor="@color/widget_sobre_acento" />
+
+        <TextView
+            android:id="@+id/widget_hoy"
+            style="@style/BotonWidget"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_boton"
+            android:drawableStart="@drawable/ic_nota_hoy"
+            android:drawableTint="@color/widget_texto"
+            android:text="@string/nota_hoy"
+            android:textColor="@color/widget_texto" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_vacio"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="10dp"
+        android:text="@string/widget_vacio"
+        android:textColor="@color/widget_tenue"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/widget_lista"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical" />
+</LinearLayout>

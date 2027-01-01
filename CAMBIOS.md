@@ -1,5 +1,21 @@
 # Historial de cambios
 
+## [0.11.0] — 2027-01-01
+
+### Tareas y calendario
+- **Recordatorios.** Una tarea o un evento pueden avisar a la hora que elijas. Desde el aviso se pospone o se marca la tarea como hecha; en Android, sin abrir Notekat. Se encienden, se apagan y se ajustan en **Opciones → Recordatorios**. [Cómo funcionan](documentacion/editor.md#recordatorios).
+- **Hoy, Mañana y Más tarde.** Las tareas se pueden agrupar por fecha, también en la lista de **Tareas avanzadas**.
+
+### Notas
+- **Plantillas propias.** Cualquier nota sirve de plantilla: **Usar como plantilla**, en su menú, la añade a **Nueva nota con plantilla**. [Cómo se usan](documentacion/editor.md#plantillas-propias).
+- **Casillas hechas en la lista de notas**: «2/4» junto al título de las que llevan casillas.
+
+### En Android
+- **El widget enseña los próximos recordatorios y las últimas notas**, además de los botones para crear. Si ya lo tenías puesto, hazlo más alto.
+
+### Enlaces
+- `notekat://nota` admite también el identificador de la nota, y hay enlaces a una tarea y a un evento.
+
 ## [0.10.2] — 2026-12-30
 
 ### Tareas de otros programas

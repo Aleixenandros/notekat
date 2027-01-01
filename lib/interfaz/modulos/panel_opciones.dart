@@ -10,6 +10,7 @@ import '../../datos/ubicacion_boveda.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../../plugins/registro_plugins.dart';
 import '../componentes/botones_telefono.dart';
+import '../componentes/elementos_comunes.dart';
 import 'almacen_adjuntos.dart';
 import 'panel_plugins.dart';
 import 'panel_ajustes_calendario.dart';
@@ -18,6 +19,7 @@ import 'panel_ajustes_planificacion.dart';
 import 'panel_exportacion.dart';
 import 'panel_ubicacion.dart';
 import 'panel_copia_seguridad.dart';
+import 'panel_recordatorios.dart';
 import 'panel_sincronizacion.dart';
 import 'panel_acerca.dart';
 import '../edicion/resaltado_markdown.dart';
@@ -240,6 +242,7 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
   static const _secciones = {
     'apariencia': (Icons.palette_outlined, 'Apariencia'),
     'escritura': (Icons.edit_note_outlined, 'Escritura'),
+    'recordatorios': (Icons.notifications_outlined, 'Recordatorios'),
     'idiomas': (Icons.translate_rounded, 'Idiomas'),
     'boveda': (Icons.folder_outlined, 'Almacenamiento'),
     'plugins': (Icons.extension_outlined, 'Plugins'),
@@ -267,6 +270,9 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
       final seccion = _visibles.contains(_seccion) ? _seccion : 'apariencia';
       final contenido = switch (seccion) {
         'escritura' => _escritura(),
+        'recordatorios' => _pagina([
+          PanelRecordatorios(controlador: widget.controlador),
+        ]),
         'idiomas' => _idiomas(),
         'boveda' => _boveda(),
         'plugins' => _pagina([
@@ -335,25 +341,16 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
             width: 216,
             child: Material(
               color: TemaAplicacion.sidebar(context),
-              child: LayoutBuilder(
-                builder: (context, limites) => SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: limites.maxHeight),
-                    child: IntrinsicHeight(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final clave in _visibles) ...[
-                              if (clave == 'acerca') const Divider(height: 17),
-                              _destino(clave),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final clave in _visibles) ...[
+                      if (clave == 'acerca') const Divider(height: 17),
+                      _destino(clave),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -599,6 +596,28 @@ class _EstadoPanelOpciones extends State<PanelOpciones> {
         ),
         onChanged: (texto) => c.configurar('nota_plantilla', texto),
       ),
+      const SizedBox(height: 28),
+      _apartado('Plantillas propias'),
+      Text(
+        t(
+          'Cualquier nota puede ser una plantilla: elige Usar como plantilla en su menú. Las notas que crees con ella empiezan con su texto, y también valen {{fecha}}, {{hora}} y {{titulo}}. Para cambiarla, edita la nota.',
+        ),
+        style: _explicacion,
+      ),
+      const SizedBox(height: 8),
+      for (final plantilla in c.plantillas)
+        ListTile(
+          key: ValueKey('opcion-plantilla-${plantilla.id}'),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: const Icon(iconoPlantilla, size: 18),
+          title: Text(plantilla.titulo),
+          trailing: IconButton(
+            tooltip: t('Dejar de usar como plantilla'),
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: () => c.marcarPlantilla(plantilla.id, false),
+          ),
+        ),
       const SizedBox(height: 28),
       _apartado('Nota diaria'),
       Text(

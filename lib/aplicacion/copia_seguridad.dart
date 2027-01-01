@@ -414,6 +414,7 @@ bool _mismaFicha(Nota a, Nota b) =>
     a.contenido == b.contenido &&
     a.carpeta == b.carpeta &&
     a.favorita == b.favorita &&
+    a.plantilla == b.plantilla &&
     a.eliminada == b.eliminada &&
     a.espacio == b.espacio &&
     a.creadaEl == b.creadaEl;

@@ -22,6 +22,18 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             EntradaExterna.CANAL,
         )
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WidgetNotas.CANAL,
+        ).setMethodCallHandler { llamada, respuesta ->
+            val datos = llamada.arguments
+            if (llamada.method == "mostrar" && datos is String) {
+                WidgetNotas.mostrar(applicationContext, datos)
+                respuesta.success(null)
+            } else {
+                respuesta.notImplemented()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

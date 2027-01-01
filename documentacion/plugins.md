@@ -7,7 +7,7 @@
 1. Activa **Tareas avanzadas** en **Opciones → Plugins**.
 2. Abre **Tareas**. Verás las mismas tareas que antes, con estas vistas:
    - **Resumen:** lo abierto y lo atrasado, avance de los proyectos, próximos hitos y carga por responsable.
-   - **Lista:** árbol de tareas, o agrupadas por proyecto, estado, prioridad, hito o responsable.
+   - **Lista:** árbol de tareas, o agrupadas por fecha (atrasadas, hoy, mañana y más tarde), proyecto, estado, prioridad, hito o responsable.
    - **Tablero:** una columna por estado. Arrastra las tarjetas; en pantallas táctiles, mantenlas pulsadas antes. Muestra las tareas sin subtareas.
    - **Gantt:** arrastra una barra para moverla y sus extremos para cambiar la duración. Con el teclado, flechas y Mayús + flechas sobre la barra. Pulsa en un día de una tarea sin fechas para programarla.
    - **Hoja de ruta:** proyectos, fases (tareas de primer nivel con subtareas) e hitos.
@@ -89,7 +89,7 @@ La sincronización bidireccional usa la API de Google Calendar v3 (`calendar.eve
 
 Si el calendario elegido es de solo lectura, sus eventos se reciben pero los cambios hechos en Notekat no se envían; el desplegable lo marca como «(Solo lectura)». Tampoco se envían los cambios a eventos periódicos, para no alterar la serie entera: Notekat muestra cada serie en su primera fecha. Un evento que Google rechaza (sin permiso o eliminado) se omite y se reintenta en la siguiente sincronización. Mientras se espera el permiso de Google, **Cancelar** corta la espera. Al desconectar, Notekat olvida primero el acceso; si no puede retirarlo en Google, lo avisa para hacerlo en myaccount.google.com/permissions.
 
-Las tareas del módulo **Tareas** admiten una fecha de vencimiento desde su menú de opciones; las que tienen fecha aparecen automáticamente en el día correspondiente del calendario.
+Las tareas del módulo **Tareas** admiten una fecha de vencimiento desde su menú de opciones; las que tienen fecha aparecen automáticamente en el día correspondiente del calendario. Las tareas y los eventos pueden llevar además un [recordatorio](editor.md#recordatorios).
 
 ## Casillas Markdown
 

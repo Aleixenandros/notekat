@@ -14,6 +14,60 @@ abstract final class Casillas {
     for (final casilla in _casillas(contenido)) casilla.marcada,
   ];
 
+  static final _cercaCodigo = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+  static final _escrita = RegExp(
+    r'^(?:[ \t]|>)*(?:[-+*]|\d{1,9}[.)])[ \t]+\[([ xX])\][ \t]+(.*)$',
+  );
+
+  /// Las casillas con texto, línea a línea y con su sitio, sin contar las de
+  /// los bloques de código. No analiza el Markdown: sirve para leerlas en
+  /// todas las notas a la vez.
+  static Iterable<
+    ({int linea, int offsetLinea, int offsetMarca, String texto, bool marcada})
+  >
+  escritas(String contenido) sync* {
+    var inicio = 0;
+    var numeroLinea = 0;
+    String? cerca;
+    var longitudCerca = 0;
+    while (inicio <= contenido.length) {
+      numeroLinea++;
+      final salto = contenido.indexOf('\n', inicio);
+      final fin = salto < 0 ? contenido.length : salto;
+      final cruda = contenido.substring(inicio, fin);
+      final linea = cruda.endsWith('\r')
+          ? cruda.substring(0, cruda.length - 1)
+          : cruda;
+      if (_cercaCodigo.firstMatch(linea) case final hallada?) {
+        final secuencia = hallada[1]!;
+        if (cerca == null) {
+          cerca = secuencia[0];
+          longitudCerca = secuencia.length;
+        } else if (cerca == secuencia[0] &&
+            secuencia.length >= longitudCerca &&
+            linea.substring(hallada.end).trim().isEmpty) {
+          cerca = null;
+          longitudCerca = 0;
+        }
+      } else if (cerca == null) {
+        final casilla = _escrita.firstMatch(linea);
+        final texto = casilla?[2]?.trim() ?? '';
+        if (casilla != null && texto.isNotEmpty) {
+          final marca = casilla[1]!;
+          yield (
+            linea: numeroLinea,
+            offsetLinea: inicio,
+            offsetMarca: inicio + linea.indexOf('[$marca]') + 1,
+            texto: texto,
+            marcada: marca != ' ',
+          );
+        }
+      }
+      if (salto < 0) break;
+      inicio = salto + 1;
+    }
+  }
+
   static final _notaAlPie = RegExp(r'\[\^[^\]\n]+\]:');
 
   /// Las casillas en el orden del renderizador, cada una con el puesto que

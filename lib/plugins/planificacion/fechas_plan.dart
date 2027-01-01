@@ -9,6 +9,15 @@ abstract final class Dias {
   static DateTime sumar(DateTime dia, int cantidad) =>
       DateTime(dia.year, dia.month, dia.day + cantidad);
 
+  /// Como [sumar], a la misma hora.
+  static DateTime sumarConHora(DateTime momento, int cantidad) => DateTime(
+    momento.year,
+    momento.month,
+    momento.day + cantidad,
+    momento.hour,
+    momento.minute,
+  );
+
   /// Días que hay que avanzar desde [a] para llegar a [b].
   static int entre(DateTime a, DateTime b) => DateTime.utc(
     b.year,

@@ -1,15 +1,21 @@
 // Compatibilidad con el renderizador Markdown hasta su migración a material_ui.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'aplicacion/control_pestanas.dart';
 import 'aplicacion/controlador_boveda.dart';
+import 'avisos/canal_sistema.dart';
+import 'avisos/servicio_avisos.dart';
 import 'datos/fabrica_repositorio.dart';
 import 'datos/repositorio_boveda.dart';
 import 'datos/ubicacion_boveda.dart';
+import 'entrada/widget_inicio.dart';
 import 'interfaz/tema_aplicacion.dart';
 import 'interfaz/pantalla_espacio.dart';
 import 'interfaz/ventana_escritorio.dart';
@@ -34,6 +40,7 @@ class InicioNotekat extends StatefulWidget {
 class _EstadoInicioNotekat extends State<InicioNotekat> {
   ControladorBoveda? _controlador;
   UbicacionBoveda? _ubicacion;
+  WidgetInicio? _widget;
   Object? _error;
 
   @override
@@ -53,6 +60,7 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
         controller.dispose();
         return;
       }
+      _avisarDe(controller);
       setState(() => _controlador = controller);
     } catch (error) {
       if (mounted) setState(() => _error = error);
@@ -83,9 +91,26 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
       nuevo.dispose();
       return;
     }
+    _avisarDe(nuevo);
     setState(() => _controlador = nuevo);
     // La pantalla anterior todavía lo escucha hasta el próximo fotograma.
     WidgetsBinding.instance.addPostFrameCallback((_) => anterior.dispose());
+  }
+
+  /// Los recordatorios son los de la bóveda abierta.
+  void _avisarDe(ControladorBoveda controlador) {
+    _widget?.cerrar();
+    ServicioAvisos.actual?.dispose();
+    if (!controlador.cargada) return;
+    final control = controlEscrituraDe(controlador);
+    final servicio = ServicioAvisos(
+      controlador,
+      CanalAvisosSistema(),
+      puedeAvisar: () => !(control?.soloLectura ?? false),
+    );
+    ServicioAvisos.actual = servicio;
+    unawaited(servicio.iniciar());
+    _widget = WidgetInicio(controlador, avisos: servicio);
   }
 
   Future<void> _usarPredeterminada() async {
@@ -99,6 +124,8 @@ class _EstadoInicioNotekat extends State<InicioNotekat> {
 
   @override
   void dispose() {
+    _widget?.cerrar();
+    ServicioAvisos.actual?.dispose();
     _controlador?.dispose();
     super.dispose();
   }

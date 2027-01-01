@@ -1,20 +1,30 @@
 /// Qué pide un enlace `notekat://` abierto desde otro programa.
-enum PeticionEnlace { nueva, hoy, nota }
+enum PeticionEnlace { nueva, hoy, nota, tarea, evento }
 
 /// Un enlace propio, para llamar a Notekat desde otros programas:
 ///
 /// - `notekat://nueva?titulo=…&texto=…`
 /// - `notekat://hoy?texto=…`
-/// - `notekat://nota?titulo=…`
+/// - `notekat://nota?titulo=…` o `notekat://nota?id=…`
+/// - `notekat://tarea?id=…`
+/// - `notekat://evento?id=…`
 ///
 /// Cualquier página puede ofrecer uno: aquí solo se lee lo que pide. Lo que
 /// trae texto lo confirma antes la persona, y ninguno cambia ni borra nada.
 class EnlaceNotekat {
-  const EnlaceNotekat(this.peticion, {this.titulo = '', this.texto = ''});
+  const EnlaceNotekat(
+    this.peticion, {
+    this.titulo = '',
+    this.texto = '',
+    this.id = '',
+  });
 
   final PeticionEnlace peticion;
   final String titulo;
   final String texto;
+
+  /// Identificador de la nota, la tarea o el evento.
+  final String id;
 
   static const esquema = 'notekat';
   static const maximoTexto = 100000;
@@ -45,6 +55,8 @@ class EnlaceNotekat {
       'nueva' => PeticionEnlace.nueva,
       'hoy' => PeticionEnlace.hoy,
       'nota' => PeticionEnlace.nota,
+      'tarea' => PeticionEnlace.tarea,
+      'evento' => PeticionEnlace.evento,
       _ => null,
     };
     if (peticion == null) return null;
@@ -58,6 +70,7 @@ class EnlaceNotekat {
         (datos['texto'] ?? '').replaceAll(RegExp(r'\r\n?'), '\n').trim(),
         maximoTexto,
       ),
+      id: _recortar((datos['id'] ?? '').trim(), _maximoTitulo),
     );
   }
 

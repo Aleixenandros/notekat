@@ -10,6 +10,7 @@ import '../../sincronizacion/gestor_calendario.dart';
 import '../componentes/dialogo_texto.dart';
 import '../componentes/elementos_comunes.dart';
 import '../componentes/pie_sincronizacion.dart';
+import '../componentes/recordatorios.dart';
 import '../componentes/selector_espacio.dart';
 import '../tema_aplicacion.dart';
 
@@ -21,6 +22,7 @@ class PanelCalendario extends StatefulWidget {
     required this.gestor,
     required this.alAbrirAjustes,
     this.ahora,
+    this.dia,
   });
 
   final ControladorBoveda controlador;
@@ -28,14 +30,17 @@ class PanelCalendario extends StatefulWidget {
   final VoidCallback alAbrirAjustes;
   final DateTime? ahora;
 
+  /// El día con el que se abre; nulo para abrir en hoy.
+  final DateTime? dia;
+
   @override
   State<PanelCalendario> createState() => _EstadoPanelCalendario();
 }
 
 class _EstadoPanelCalendario extends State<PanelCalendario> {
   late DateTime _hoy = _soloDia(widget.ahora ?? DateTime.now());
-  late DateTime _mes = DateTime(_hoy.year, _hoy.month);
-  late DateTime _seleccionado = _hoy;
+  late DateTime _seleccionado = _soloDia(widget.dia ?? _hoy);
+  late DateTime _mes = DateTime(_seleccionado.year, _seleccionado.month);
 
   static DateTime _soloDia(DateTime fecha) =>
       DateTime(fecha.year, fecha.month, fecha.day);
@@ -76,6 +81,7 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
         inicio: resultado.inicio,
         fin: resultado.fin,
         todoElDia: resultado.todoElDia,
+        aviso: resultado.aviso,
       );
     } else {
       widget.controlador.actualizarEvento(
@@ -85,7 +91,11 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
         inicio: resultado.inicio,
         fin: resultado.fin,
         todoElDia: resultado.todoElDia,
+        aviso: resultado.aviso,
       );
+    }
+    if (resultado.aviso != null && resultado.aviso != existente?.aviso) {
+      await comprobarAvisos(context);
     }
   }
 
@@ -606,6 +616,18 @@ class _EstadoPanelCalendario extends State<PanelCalendario> {
                         ),
                       ),
                     ),
+                    if (evento.aviso != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Tooltip(
+                          message: textoRecordatorio(context, evento.avisoEl!),
+                          child: Icon(
+                            iconoRecordatorio,
+                            size: 14,
+                            color: TemaAplicacion.tenue(context),
+                          ),
+                        ),
+                      ),
                     if (evento.googleId != null)
                       Tooltip(
                         message: 'Google Calendar',
@@ -687,6 +709,7 @@ class _DatosEvento {
     required this.inicio,
     required this.fin,
     required this.todoElDia,
+    required this.aviso,
   });
 
   final String titulo;
@@ -694,6 +717,7 @@ class _DatosEvento {
   final DateTime inicio;
   final DateTime fin;
   final bool todoElDia;
+  final int? aviso;
 }
 
 class _DialogoEvento extends StatefulWidget {
@@ -724,6 +748,7 @@ class _EstadoDialogoEvento extends State<_DialogoEvento> {
   late TimeOfDay _horaFin = widget.existente != null
       ? TimeOfDay.fromDateTime(widget.existente!.fin.toLocal())
       : const TimeOfDay(hour: 10, minute: 0);
+  late int? _aviso = widget.existente?.aviso;
   String? _error;
 
   @override
@@ -771,6 +796,7 @@ class _EstadoDialogoEvento extends State<_DialogoEvento> {
         inicio: inicio,
         fin: fin,
         todoElDia: _todoElDia,
+        aviso: _aviso,
       ),
     );
   }
@@ -819,7 +845,13 @@ class _EstadoDialogoEvento extends State<_DialogoEvento> {
               contentPadding: EdgeInsets.zero,
               title: Text(t('Todo el día')),
               value: _todoElDia,
-              onChanged: (valor) => setState(() => _todoElDia = valor),
+              onChanged: (valor) => setState(() {
+                _todoElDia = valor;
+                // «15 minutos antes» no dice nada de un día entero.
+                if (_aviso != null) {
+                  _aviso = valor ? EventoCalendario.avisoMismoDia : 0;
+                }
+              }),
             ),
             if (!_todoElDia)
               Row(
@@ -864,6 +896,39 @@ class _EstadoDialogoEvento extends State<_DialogoEvento> {
                   ),
                 ],
               ),
+            // De una serie solo se ve la primera fecha: no se avisaría del resto.
+            if (!(widget.existente?.recurrente ?? false)) ...[
+              const SizedBox(height: 14),
+              DropdownButtonFormField<int?>(
+                key: ValueKey('evento-aviso-$_todoElDia'),
+                initialValue: _aviso,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: t('Recordatorio'),
+                  helperText: _aviso == null ? null : limiteAvisos(),
+                  helperMaxLines: 3,
+                ),
+                items: [
+                  for (final opcion in opcionesAvisoEvento(
+                    todoElDia: _todoElDia,
+                    actual: _aviso,
+                  ).entries)
+                    DropdownMenuItem(
+                      value: opcion.key,
+                      child: Text(
+                        opcion.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                ],
+                onChanged: (valor) => setState(() => _aviso = valor),
+              ),
+            ],
             const SizedBox(height: 14),
             TextField(
               key: const Key('evento-descripcion'),

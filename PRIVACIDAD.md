@@ -1,6 +1,6 @@
 # Política de privacidad de Notekat
 
-Última actualización: 22 de diciembre de 2026.
+Última actualización: 1 de enero de 2027.
 
 Notekat es una aplicación de notas que funciona en tu dispositivo. Esta política explica qué datos maneja y adónde se envían.
 
@@ -11,6 +11,8 @@ Notekat no tiene cuentas de usuario, publicidad, analítica ni sistemas de segui
 ## Datos que se guardan en tu dispositivo
 
 Las notas y sus versiones anteriores, las carpetas, adjuntos, tareas, eventos del calendario y preferencias se guardan en el almacenamiento de la aplicación en tu dispositivo (en la versión web, en el almacenamiento del navegador). Si desinstalas la aplicación o borras sus datos, se eliminan.
+
+Si pones **recordatorios**, su título y su hora se entregan al sistema del dispositivo para que avise; no salen de él. En Android, Notekat guarda además los títulos de los próximos recordatorios y de las últimas notas para su **widget**, que los enseña en la pantalla de inicio si lo añades.
 
 Si «Recordar el acceso en este dispositivo» está activado en **Opciones → Sincronización** o en **Opciones → Calendario**, la contraseña de WebDAV y, en escritorio, los permisos de Google Drive y Google Calendar se guardan en el almacén seguro del sistema (el llavero en Linux, macOS e iOS, el almacén de credenciales en Windows y el almacén de claves en Android). Nunca se incluyen en las notas, la sincronización ni las exportaciones. Se borran al desactivar esa opción, desconectar la cuenta o desactivar el plugin. En la versión web no se guardan.
 
@@ -33,7 +35,7 @@ Al pulsar **Compartir**, Notekat entrega el texto de la nota, o el archivo que e
 
 ## Permisos
 
-En Android, Notekat solo solicita acceso a internet para las funciones anteriores. Los archivos que adjuntas se eligen con el selector del sistema y se copian dentro de la aplicación.
+En Android, Notekat solicita acceso a internet para las funciones anteriores. Para los recordatorios, pide permiso para enviar notificaciones al poner el primero y, si quieres que suenen a su hora exacta, para usar alarmas; también se inicia con el teléfono, solo para volver a programarlos. Los archivos que adjuntas se eligen con el selector del sistema y se copian dentro de la aplicación.
 
 ## Menores
 

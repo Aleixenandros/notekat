@@ -48,12 +48,15 @@ if (archivoFirma.exists() &&
 
 android {
     namespace = "io.github.aleixenandros.notekat"
-    compileSdk = flutter.compileSdkVersion
+    // Los recordatorios compilan contra Android 17; Flutter irá por detrás.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Las fechas de Java que usan los recordatorios, en Android antiguos.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -97,6 +100,10 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 
 flutter {

@@ -5,6 +5,7 @@ part of '../pantalla_espacio.dart';
 extension _EntradaPantalla on _EstadoPantallaEspacio {
   Future<void> _atenderEntrada(EntradaExterna entrada) async {
     if (!mounted || !c.cargada) return;
+    _cerrarRecordatorio();
     final enlace = entrada.enlace;
     if (enlace != null) return _abrirEnlaceNotekat(enlace);
     try {
@@ -73,7 +74,14 @@ extension _EntradaPantalla on _EstadoPantallaEspacio {
     }
     switch (enlace.peticion) {
       case PeticionEnlace.nota:
-        final nota = c.notaPorTitulo(enlace.titulo);
+        final nota = enlace.id.isEmpty
+            ? c.notaPorTitulo(enlace.titulo)
+            : c.notaPorId(enlace.id);
+        if (enlace.id.isNotEmpty &&
+            (nota == null || !c.espacioDisponible(nota.espacio))) {
+          _mensaje(t('Esa nota ya no está en esta bóveda.'));
+          return;
+        }
         if (nota == null) {
           _mensaje(
             t('No hay ninguna nota que se llame «{titulo}».', {
@@ -84,6 +92,11 @@ extension _EntradaPantalla on _EstadoPantallaEspacio {
         }
         _verNotas();
         c.seleccionarNota(nota.id);
+      case PeticionEnlace.tarea:
+        // Sin esperar: lo siguiente que llegue no aguarda a que se cierre.
+        unawaited(_abrirRecordatorio(OrigenAviso.tarea, enlace.id));
+      case PeticionEnlace.evento:
+        unawaited(_abrirRecordatorio(OrigenAviso.evento, enlace.id));
       case PeticionEnlace.nueva
           when enlace.titulo.isEmpty && enlace.texto.isEmpty:
         _verNotas();

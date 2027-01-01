@@ -1,3 +1,4 @@
+import '../dominio/casillas.dart';
 import '../dominio/nota.dart';
 import 'ajustes_casillas.dart';
 import 'plugin_notekat.dart';
@@ -59,79 +60,27 @@ class PluginCasillas extends PluginNotekat {
   @override
   String get tituloAjustes => 'Casillas';
 
-  static final _cercaCodigo = RegExp(r'^ {0,3}(`{3,}|~{3,})');
-  static final _patronCasilla = RegExp(
-    r'^(?:[ \t]|>)*(?:[-+*]|\d{1,9}[.)])[ \t]+\[([ xX])\][ \t]+(.*)$',
-  );
-
-  /// Extrae las casillas de las notas no eliminadas, respetando el orden recibido.
+  /// Extrae las casillas de las notas no eliminadas, respetando el orden
+  /// recibido. Las de una plantilla no son cosas por hacer.
   List<CasillaNota> extraer(
     Iterable<Nota> notas, {
     bool incluirCompletadas = true,
-  }) {
-    final resultado = <CasillaNota>[];
-    for (final nota in notas) {
-      if (nota.eliminada) continue;
-      final contenido = nota.contenido;
-      var inicio = 0;
-      var numeroLinea = 0;
-      String? caracterCerca;
-      var longitudCerca = 0;
-
-      while (inicio <= contenido.length) {
-        numeroLinea++;
-        final salto = contenido.indexOf('\n', inicio);
-        final fin = salto < 0 ? contenido.length : salto;
-        final cruda = contenido.substring(inicio, fin);
-        final linea = cruda.endsWith('\r')
-            ? cruda.substring(0, cruda.length - 1)
-            : cruda;
-
-        final cerca = _cercaCodigo.firstMatch(linea);
-        if (cerca != null) {
-          final secuencia = cerca[1]!;
-          final simbolo = secuencia[0];
-          if (caracterCerca == null) {
-            caracterCerca = simbolo;
-            longitudCerca = secuencia.length;
-          } else if (caracterCerca == simbolo &&
-              secuencia.length >= longitudCerca &&
-              linea.substring(cerca.end).trim().isEmpty) {
-            caracterCerca = null;
-            longitudCerca = 0;
-          }
-        } else if (caracterCerca == null) {
-          final coincidencia = _patronCasilla.firstMatch(linea);
-          if (coincidencia != null) {
-            final marca = coincidencia[1]!;
-            final marcada = marca == 'x' || marca == 'X';
-            final texto = coincidencia[2]!.trim();
-            if (texto.isNotEmpty && (incluirCompletadas || !marcada)) {
-              final corchete = linea.indexOf('[$marca]');
-              if (corchete >= 0) {
-                resultado.add(
-                  CasillaNota(
-                    notaId: nota.id,
-                    tituloNota: nota.titulo,
-                    carpeta: nota.carpeta,
-                    linea: numeroLinea,
-                    offsetLinea: inicio,
-                    offsetMarca: inicio + corchete + 1,
-                    texto: texto,
-                    marcada: marcada,
-                  ),
-                );
-              }
-            }
-          }
-        }
-
-        if (salto < 0) break;
-        inicio = salto + 1;
-      }
-    }
-    return resultado;
-  }
+  }) => [
+    for (final nota in notas)
+      if (!nota.eliminada && !nota.plantilla)
+        for (final casilla in Casillas.escritas(nota.contenido))
+          if (incluirCompletadas || !casilla.marcada)
+            CasillaNota(
+              notaId: nota.id,
+              tituloNota: nota.titulo,
+              carpeta: nota.carpeta,
+              linea: casilla.linea,
+              offsetLinea: casilla.offsetLinea,
+              offsetMarca: casilla.offsetMarca,
+              texto: casilla.texto,
+              marcada: casilla.marcada,
+            ),
+  ];
 
   /// Alterna el estado de [casilla] en [contenido], o devuelve `null` si ya no coincide.
   String? alternar(String contenido, CasillaNota casilla) {

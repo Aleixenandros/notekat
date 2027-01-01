@@ -2,7 +2,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../idiomas/gestor_idiomas.dart';
 import '../tema_aplicacion.dart';
+
+/// Icono de las notas que sirven de plantilla.
+const iconoPlantilla = Icons.dashboard_customize_outlined;
+
+/// Casillas hechas de una nota, `2/4`. Nada si no tiene.
+class CuentaCasillas extends StatelessWidget {
+  const CuentaCasillas(this.cuenta, {super.key});
+  final ({int hechas, int total}) cuenta;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:hechas, :total) = cuenta;
+    if (total == 0) return const SizedBox.shrink();
+    final color = hechas == total
+        ? TemaAplicacion.exito(context)
+        : TemaAplicacion.tenue(context);
+    return Semantics(
+      label: t('{hechas} de {total} casillas hechas', {
+        'hechas': hechas,
+        'total': total,
+      }),
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            hechas == total
+                ? Icons.check_box_outlined
+                : Icons.check_box_outline_blank_rounded,
+            size: 12,
+            color: color,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '$hechas/$total',
+            style: TextStyle(
+              fontSize: 11,
+              fontFeatures: TemaAplicacion.cifrasTabulares,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Tecla o combinación de teclas, tal como se pulsa.
 class Tecla extends StatelessWidget {

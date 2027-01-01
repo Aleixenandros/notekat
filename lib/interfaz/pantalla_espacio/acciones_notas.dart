@@ -332,6 +332,19 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
     }
   }
 
+  void _alternarPlantilla(Nota nota) {
+    final plantilla = !nota.plantilla;
+    c.marcarPlantilla(nota.id, plantilla);
+    _mensaje(
+      plantilla
+          ? t(
+              '«{titulo}» ya es una plantilla. La tienes en Nueva nota con plantilla.',
+              {'titulo': nota.titulo},
+            )
+          : t('«{titulo}» ya no es una plantilla.', {'titulo': nota.titulo}),
+    );
+  }
+
   /// `[[Título]]` es lo que enlaza una nota desde otra: el aviso lo enseña,
   /// porque fuera de Notekat ese texto no dice nada.
   void _copiarEnlace(Nota nota) {
@@ -652,6 +665,19 @@ extension _AccionesNotasPantalla on _EstadoPantallaEspacio {
             leadingIcon: const Icon(Icons.add_task, size: 18),
             onPressed: () => _crearTareaDeNota(notas.single),
             child: Text(t('Crear tarea vinculada')),
+          ),
+        if (notas.length == 1)
+          MenuItemButton(
+            key: const Key('usar-plantilla'),
+            leadingIcon: const Icon(iconoPlantilla, size: 18),
+            onPressed: () => _alternarPlantilla(notas.single),
+            child: Text(
+              t(
+                notas.single.plantilla
+                    ? 'Dejar de usar como plantilla'
+                    : 'Usar como plantilla',
+              ),
+            ),
           ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.drive_file_move_outline, size: 18),

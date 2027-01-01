@@ -210,6 +210,7 @@ class ControladorBoveda extends ChangeNotifier {
   List<Tarea> get tareas => List.unmodifiable(
     _tareas.where((tarea) => tarea.espacio == _espacioActivo),
   );
+  List<Tarea> get todasLasTareas => List.unmodifiable(_tareas);
   List<EventoCalendario> get todosLosEventos => List.unmodifiable(_eventos);
   List<EventoCalendario> get eventos => List.unmodifiable(
     _eventos.where(
@@ -519,6 +520,18 @@ class ControladorBoveda extends ChangeNotifier {
     _cambio();
   }
 
+  /// Cuándo avisar de la tarea; nulo para no avisar.
+  void recordarTarea(String id, DateTime? recordatorio) {
+    _transformarTarea(
+      id,
+      (tarea) => tarea.copiar(
+        recordatorio: recordatorio,
+        quitarRecordatorio: recordatorio == null,
+      ),
+    );
+    _cambio();
+  }
+
   /// Aplica un cambio a las tareas del espacio activo.
   void cambiarTareas(List<Tarea> Function(List<Tarea> tareas) cambio) {
     final nuevas = cambio(tareas);
@@ -633,6 +646,7 @@ class ControladorBoveda extends ChangeNotifier {
     required DateTime fin,
     String descripcion = '',
     bool todoElDia = false,
+    int? aviso,
   }) {
     final ahora = _reloj();
     final evento = EventoCalendario(
@@ -644,6 +658,7 @@ class ControladorBoveda extends ChangeNotifier {
       todoElDia: todoElDia,
       espacio: _espacioActivo,
       modificadoEl: ahora,
+      aviso: aviso,
     );
     _eventos.add(evento);
     _cambio();
@@ -657,6 +672,7 @@ class ControladorBoveda extends ChangeNotifier {
     required DateTime fin,
     String descripcion = '',
     bool todoElDia = false,
+    int? aviso,
   }) {
     final indice = _eventos.indexWhere((e) => e.id == id);
     if (indice < 0) return;
@@ -667,6 +683,8 @@ class ControladorBoveda extends ChangeNotifier {
       fin: fin.isBefore(inicio) ? inicio : fin,
       todoElDia: todoElDia,
       modificadoEl: _reloj(),
+      aviso: aviso,
+      quitarAviso: aviso == null,
     );
     _cambio();
   }
@@ -2426,6 +2444,33 @@ class ControladorBoveda extends ChangeNotifier {
     _idAnclaSeleccion = null;
     _cambio();
     return nota;
+  }
+
+  /// Notas del espacio activo que sirven de plantilla, por orden alfabético.
+  List<Nota> get plantillas =>
+      notasActivas.where((nota) => nota.plantilla).toList()..sort(
+        (a, b) => a.titulo.toLowerCase().compareTo(b.titulo.toLowerCase()),
+      );
+
+  void marcarPlantilla(String id, bool plantilla) {
+    final nota = notaPorId(id);
+    if (nota == null || nota.eliminada || nota.plantilla == plantilla) return;
+    _reemplazar(nota.copiar(plantilla: plantilla, modificadaEl: _reloj()));
+    _cambio();
+  }
+
+  /// Crea una nota con lo que tiene la plantilla [id]. El título también
+  /// puede llevar `{{fecha}}` y `{{hora}}`.
+  Nota? crearNotaDePlantilla(String id, {String? enCarpeta}) {
+    final plantilla = notaPorId(id);
+    if (plantilla == null || plantilla.eliminada) return null;
+    final ahora = _reloj();
+    final titulo = _tituloUnico(rellenar(plantilla.titulo, ahora));
+    return crearNota(
+      titulo: titulo,
+      contenido: rellenar(plantilla.contenido, ahora, titulo: titulo),
+      enCarpeta: enCarpeta,
+    );
   }
 
   /// Carpeta de las notas diarias; vacía si van sueltas.

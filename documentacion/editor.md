@@ -20,6 +20,14 @@ El botón del calendario, junto al de nueva nota, **Ctrl/Cmd+D** o el comando **
 
 **Opciones → Escritura → Notas nuevas** guarda el texto con el que empieza cada nota que creas. Admite `{{fecha}}`, `{{hora}}` y `{{titulo}}`, como la plantilla de la nota de hoy, que sigue siendo aparte. No se añade a lo que ya trae texto: notas importadas, duplicadas o recibidas de otra aplicación.
 
+## Plantillas propias
+
+Cualquier nota puede servir de plantilla. **Usar como plantilla**, en su menú (botón derecho, pulsación larga o el botón de opciones) o en la paleta de comandos, la marca; se reconoce por su icono en la lista. **Dejar de usar como plantilla** la devuelve a como estaba.
+
+Las plantillas del espacio aparecen en **Nueva nota con plantilla**, en el menú de crear y en el de cada carpeta, y en la paleta como «Nueva nota con…». La nota nueva empieza con el texto de la plantilla y es independiente de ella. En el título y en el texto, `{{fecha}}` y `{{hora}}` se sustituyen al crearla, y en el texto también `{{titulo}}`: una plantilla llamada «Acta {{fecha}}» da «Acta 2026-12-02».
+
+Una plantilla es una nota más: se edita, se busca, se sincroniza y se exporta igual.
+
 ## Sugerencias al escribir
 
 Al escribir `[[`, el editor propone las notas del espacio, las más recientes primero, y las va filtrando con lo que se escribe; al elegir una, cierra el enlace. Tras `[[Nota#` propone los encabezados de esa nota, y tras `[[#` los de la propia. Tras `#` y una letra propone las etiquetas que ya se usan. Las flechas eligen, **Intro** o **Tab** insertan y **Esc** cierra la lista para seguir escribiendo. Dentro del código no se sugiere nada. Se desactivan en **Opciones → Escritura**.
@@ -105,7 +113,8 @@ Notekat también recibe:
 
 ### Accesos rápidos
 
-- **Android**: mantén pulsado el icono de Notekat para **Nota nueva** y **Nota de hoy**. Los mismos botones están en un **widget** para la pantalla de inicio.
+- **Android**: mantén pulsado el icono de Notekat para **Nota nueva** y **Nota de hoy**.
+- **Widget de Android**: los mismos botones y, debajo, los próximos recordatorios y las últimas notas del espacio abierto, que se abren al pulsarlos. Enseña más o menos según su alto; en una fila quedan solo los botones. Se actualiza al usar Notekat.
 - **iOS**: mantén pulsado el icono. No hay widget.
 - **Linux**: en el menú del icono, con el botón derecho.
 
@@ -117,9 +126,29 @@ Otros programas y automatizaciones pueden llamar a Notekat con un enlace:
 | --- | --- |
 | `notekat://nueva` | Crea una nota. Con `?titulo=…&texto=…`, con ese título y ese texto. |
 | `notekat://hoy` | Abre la nota de hoy. Con `?texto=…`, lo añade al final. |
-| `notekat://nota?titulo=…` | Abre la nota del espacio actual que se llama así. |
+| `notekat://nota?titulo=…` | Abre la nota del espacio actual que se llama así. Con `?id=…`, la que tiene ese identificador. |
+| `notekat://tarea?id=…` | Abre esa tarea, con las opciones de su recordatorio. |
+| `notekat://evento?id=…` | Abre ese evento en el calendario. |
 
 Los valores van codificados, como en cualquier dirección: un espacio es `%20` y un salto de línea, `%0A`. Cualquier página web puede contener un enlace así, de modo que **lo que trae texto se enseña y espera tu confirmación**. Ningún enlace borra ni cambia lo que ya hay escrito.
+
+## Recordatorios
+
+Una tarea puede avisar a una hora: **Recordatorio**, en su menú o, con **Tareas avanzadas**, en su ficha. Un evento del calendario, un rato antes de empezar: el desplegable **Recordatorio** de su ficha va de la misma hora a un día antes; si dura todo el día, avisa a las nueve de esa mañana o de la anterior.
+
+Al pulsar el aviso se abre la tarea o el evento. El aviso trae además dos botones: **Hecha**, que completa la tarea, y **Posponer**, que vuelve a avisar al cabo de un rato. Cuánto se elige en **Opciones → Recordatorios**, donde también se apagan en este dispositivo.
+
+| Dónde | Cómo avisa |
+| --- | --- |
+| Android | Con Notekat cerrada y tras reiniciar el teléfono. Los botones responden sin abrirla. Android puede retrasar los avisos para ahorrar batería; para que lleguen a su hora, permite a Notekat usar alarmas cuando lo pregunte o en **Opciones → Recordatorios**. |
+| iOS, macOS y Windows | Con Notekat cerrada. Los botones la abren. |
+| Linux y web | Mientras Notekat está abierta. Lo que tocaba estando cerrada se enseña al abrirla. |
+
+- Notekat pide permiso para avisar al poner el primer recordatorio, no antes.
+- El de una tarea se sincroniza con ella: avisa en cada dispositivo que tenga los recordatorios encendidos. Posponerlo solo cuenta en el que lo pospone. Los de los eventos son de cada dispositivo y no se envían a Google Calendar.
+- Al agrupar las tareas por fecha, la que tiene recordatorio y no tiene vencimiento va en el día en que avisa.
+- Una tarea que se repite lleva su recordatorio a la siguiente, a la misma hora.
+- No tienen recordatorio las tareas de [otros programas](plugins.md#orígenes-de-datos) ni los eventos periódicos de Google Calendar, de los que Notekat solo enseña la primera fecha.
 
 ## Modo sin distracciones
 
@@ -304,7 +333,7 @@ Se anota una versión al empezar a escribir, tras cinco minutos de pausa, cada d
 
 ## Casillas, emoticonos y papelera
 
-En la vista de lectura, pulsa una casilla `- [ ]` para marcarla o desmarcarla sin abrir el editor; el cambio se guarda y se puede deshacer al editar. El botón **Insertar emoticono** está en la barra de formato y en los diálogos de títulos, carpetas, espacios y tareas. El PDF exportado no incluye los emoticonos en color.
+En la vista de lectura, pulsa una casilla `- [ ]` para marcarla o desmarcarla sin abrir el editor; el cambio se guarda y se puede deshacer al editar. El botón **Insertar emoticono** está en la barra de formato y en los diálogos de títulos, carpetas, espacios y tareas. El PDF exportado no incluye los emoticonos en color. En la lista de notas, las que llevan casillas enseñan cuántas están hechas, «2/4»; las plantillas, no.
 
 En la papelera, **Eliminar definitivamente** borra una nota o una selección con su historial, y **Vaciar papelera** todas las del espacio. No se puede deshacer.
 

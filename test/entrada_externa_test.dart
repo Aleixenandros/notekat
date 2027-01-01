@@ -19,23 +19,31 @@ import 'soporte/repositorio_memoria.dart';
 void main() {
   // Android compila cualquier vista, pero el inicio solo pinta unas pocas.
   test('el widget de Android usa vistas que admite el inicio', () {
-    final diseno = File('android/app/src/main/res/layout/widget_notas.xml')
-        .readAsStringSync();
-    final vistas = RegExp(r'<([A-Z]\w*)').allMatches(diseno).map((m) => m[1]);
-    expect(vistas, isNotEmpty);
-    expect(
-      vistas.toSet().difference({
-        'FrameLayout',
-        'LinearLayout',
-        'RelativeLayout',
-        'GridLayout',
-        'TextView',
-        'ImageView',
-        'ImageButton',
-        'Button',
-      }),
-      isEmpty,
-    );
+    for (final nombre in const [
+      'widget_notas',
+      'widget_contenido',
+      'widget_apartado',
+      'widget_fila',
+    ]) {
+      final diseno = File('android/app/src/main/res/layout/$nombre.xml')
+          .readAsStringSync();
+      final vistas = RegExp(r'<([A-Z]\w*)').allMatches(diseno).map((m) => m[1]);
+      expect(vistas, isNotEmpty, reason: nombre);
+      expect(
+        vistas.toSet().difference({
+          'FrameLayout',
+          'LinearLayout',
+          'RelativeLayout',
+          'GridLayout',
+          'TextView',
+          'ImageView',
+          'ImageButton',
+          'Button',
+        }),
+        isEmpty,
+        reason: nombre,
+      );
+    }
   });
 
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1282,8 +1282,13 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                         Padding(
                           padding: EdgeInsets.only(top: arbol ? 0 : 2),
                           child: Icon(
-                            Icons.description_outlined,
+                            nota.plantilla
+                                ? iconoPlantilla
+                                : Icons.description_outlined,
                             size: 16,
+                            semanticLabel: nota.plantilla
+                                ? t('Plantilla')
+                                : null,
                             color: selected ? tema.colorScheme.primary : null,
                           ),
                         ),
@@ -1316,6 +1321,12 @@ class _EstadoPanelBoveda extends State<PanelBoveda> {
                                 ],
                               ),
                       ),
+                      // Las casillas de una plantilla no son cosas por hacer.
+                      if (!nota.plantilla && nota.casillas.total > 0)
+                        Padding(
+                          padding: EdgeInsets.only(left: 6, top: arbol ? 0 : 2),
+                          child: CuentaCasillas(nota.casillas),
+                        ),
                       if (nota.favorita)
                         Padding(
                           padding: EdgeInsets.only(left: 6, top: arbol ? 0 : 3),

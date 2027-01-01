@@ -477,6 +477,7 @@ class RepositorioBovedaWeb extends ChangeNotifier
               modificadaEl: nota.modificadaEl,
               carpeta: nota.carpeta,
               favorita: nota.favorita,
+              plantilla: nota.plantilla,
               espacio: nota.espacio,
             );
       final suyos = [for (final id in copia.idsAdjuntos) ?adjuntos[id]];

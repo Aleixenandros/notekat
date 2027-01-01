@@ -9,6 +9,7 @@ import '../../../plugins/ajustes_planificacion.dart';
 import '../../../plugins/planificacion/exportacion_plan.dart';
 import '../../../plugins/planificacion/fechas_plan.dart';
 import '../../../plugins/planificacion/plan.dart';
+import '../../componentes/recordatorios.dart';
 import '../../tema_aplicacion.dart';
 
 /// Lo que necesita cada vista para pintarse y actuar.
@@ -351,6 +352,11 @@ List<Widget> detallesTarea(
         color: nodo.atrasada(datos.hoy)
             ? Theme.of(context).colorScheme.error
             : null,
+      ),
+    if (tarea.recordatorio case final recordatorio? when !tarea.completada)
+      DatoPlan(
+        iconoRecordatorio,
+        textoRecordatorio(context, recordatorio, ahora: datos.hoy),
       ),
     if (tarea.responsable.isNotEmpty)
       DatoPlan(Icons.person_outline, tarea.responsable),

@@ -221,6 +221,7 @@ class ServicioSincronizacionCalendario {
         required String id,
         required String espacio,
         String? titulo,
+        int? aviso,
       }) => EventoCalendario(
         id: id,
         titulo: titulo ?? remoto.titulo,
@@ -234,6 +235,7 @@ class ServicioSincronizacionCalendario {
         googleEtag: remoto.etag,
         googleCalendarioId: calendarioId,
         recurrente: remoto.recurrente,
+        aviso: aviso,
       );
 
       for (final remoto in pagina.eventos) {
@@ -276,6 +278,8 @@ class ServicioSincronizacionCalendario {
           remoto,
           id: local.id,
           espacio: local.espacio,
+          // El aviso es de Notekat: Google no lo conoce.
+          aviso: local.aviso,
         );
         final huellaLocal = huellaEvento(local);
         final huellaRemota = huellaEvento(candidatoRemoto);

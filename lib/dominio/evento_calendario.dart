@@ -14,6 +14,7 @@ class EventoCalendario {
     this.googleEtag,
     this.googleCalendarioId,
     this.recurrente = false,
+    this.aviso,
   });
 
   final String id;
@@ -37,6 +38,30 @@ class EventoCalendario {
   /// en su primera fecha y no envía cambios ni borrados, que afectarían a toda
   /// la serie.
   final bool recurrente;
+
+  /// Cuántos minutos antes del inicio hay que avisar; nulo si no se avisa. En
+  /// un evento de todo el día, que empieza a medianoche, puede ser negativo:
+  /// las nueve de ese día son -540. No se envía a Google Calendar.
+  final int? aviso;
+
+  /// Para los de todo el día: a las nueve de esa mañana o de la anterior.
+  static const avisoMismoDia = -9 * 60;
+  static const avisoDiaAntes = 15 * 60;
+
+  /// Cuándo hay que avisar, en hora local.
+  DateTime? get avisoEl {
+    final minutos = aviso;
+    if (minutos == null) return null;
+    final local = inicio.toLocal();
+    // Por el reloj: con el cambio de hora, las nueve siguen siendo las nueve.
+    return DateTime(
+      local.year,
+      local.month,
+      local.day,
+      local.hour,
+      local.minute - minutos,
+    );
+  }
 
   /// Comprueba si el evento coincide con la fecha local [dia].
   bool ocupaDia(DateTime dia) {
@@ -75,6 +100,8 @@ class EventoCalendario {
     String? googleEtag,
     String? googleCalendarioId,
     bool? recurrente,
+    int? aviso,
+    bool quitarAviso = false,
   }) => EventoCalendario(
     id: id,
     titulo: titulo ?? this.titulo,
@@ -91,6 +118,7 @@ class EventoCalendario {
         ? null
         : (googleCalendarioId ?? this.googleCalendarioId),
     recurrente: limpiarGoogle ? false : (recurrente ?? this.recurrente),
+    aviso: quitarAviso ? null : (aviso ?? this.aviso),
   );
 
   Map<String, Object?> aJson() => {
@@ -107,6 +135,7 @@ class EventoCalendario {
     if (googleEtag != null) 'googleEtag': googleEtag,
     if (googleCalendarioId != null) 'googleCalendarioId': googleCalendarioId,
     if (recurrente) 'recurrente': true,
+    if (aviso != null) 'aviso': aviso,
   };
 
   factory EventoCalendario.desdeJson(Map<String, dynamic> datos) {
@@ -132,6 +161,7 @@ class EventoCalendario {
       googleEtag: datos['googleEtag'] as String?,
       googleCalendarioId: datos['googleCalendarioId'] as String?,
       recurrente: datos['recurrente'] as bool? ?? false,
+      aviso: (datos['aviso'] as num?)?.toInt(),
     );
   }
 }

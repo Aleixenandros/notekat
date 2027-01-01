@@ -29,6 +29,8 @@ import 'componentes/dialogo_guardar_entrada.dart';
 import 'componentes/dialogo_importacion.dart';
 import 'componentes/dialogo_incrustadas.dart';
 import 'componentes/selector_carpeta.dart';
+import '../avisos/aviso.dart';
+import '../avisos/servicio_avisos.dart';
 import '../compartir/compartir.dart';
 import '../entrada/archivo_externo.dart';
 import '../entrada/entrada_externa.dart';
@@ -58,6 +60,7 @@ import 'componentes/dialogo_ayuda.dart';
 import 'componentes/dialogo_historial.dart';
 import 'componentes/resolver_conflictos.dart';
 import 'componentes/elementos_comunes.dart';
+import 'componentes/recordatorios.dart';
 import 'componentes/logotipo_notekat.dart';
 import 'ventana_escritorio.dart';
 import '../idiomas/gestor_idiomas.dart';
@@ -74,11 +77,14 @@ import '../dominio/clave_busqueda.dart';
 import '../dominio/coincidencias_busqueda.dart';
 import '../dominio/enlace_notekat.dart';
 import '../dominio/espacio.dart';
+import '../dominio/evento_calendario.dart';
 import '../dominio/nota.dart';
 import '../dominio/ruta_carpeta.dart';
+import '../dominio/tarea.dart';
 import '../plugins/ajustes_exportacion.dart';
 import '../plugins/paquetes/manifiesto_plugin.dart';
 import '../plugins/paquetes/paquete_plugin.dart';
+import '../plugins/planificacion/plan.dart';
 import '../plugins/plugin_exportacion.dart';
 import '../plugins/registro_plugins.dart';
 import '../sincronizacion/gestor_calendario.dart';
@@ -95,6 +101,7 @@ part 'pantalla_espacio/busquedas_guardadas.dart';
 part 'pantalla_espacio/comandos.dart';
 part 'pantalla_espacio/entrada.dart';
 part 'pantalla_espacio/importacion.dart';
+part 'pantalla_espacio/recordatorios.dart';
 
 class PantallaEspacio extends StatefulWidget {
   const PantallaEspacio({
@@ -127,6 +134,10 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   String _modulo = 'notas';
   String _seccionOpciones = 'apariencia';
   int _aperturasOpciones = 0;
+
+  /// El día que enseña el calendario al abrirlo desde un recordatorio.
+  DateTime? _diaCalendario;
+  Route<AccionRecordatorio>? _rutaRecordatorio;
   late final _sincronizacion = GestorSincronizacion(c);
   late final _calendario = GestorCalendario(c);
   late final _origenesTareas = GestorOrigenesTareas(c);
@@ -161,6 +172,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
   }
 
   final _focoPantalla = FocusNode(debugLabel: 'pantalla');
+
+  /// El de la bóveda de esta pantalla, aunque después se abra otra.
+  late final ServicioAvisos? _avisos =
+      identical(ServicioAvisos.actual?.controlador, c)
+      ? ServicioAvisos.actual
+      : null;
 
   /// Siempre la misma función: el buzón la compara al dejar de escuchar.
   late final Future<void> Function(EntradaExterna) _alEntrar = _atenderEntrada;
@@ -292,7 +309,12 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     VentanaEscritorio.instancia.antesDeCerrar = _guardarAntesDeCerrar;
     // Lo que se abra desde fuera necesita la pantalla ya puesta.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) BuzonEntrada.instancia.escuchar(_alEntrar);
+      if (!mounted) return;
+      BuzonEntrada.instancia.escuchar(_alEntrar);
+      _avisos?.porAbrir.addListener(_abrirRecordatorioPulsado);
+      _abrirRecordatorioPulsado();
+      _avisos?.addListener(_ofrecerAvisos);
+      _ofrecerAvisos();
     });
   }
 
@@ -399,6 +421,8 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     _origenesTareas.dispose();
     c.avisosDisco.removeListener(_avisarCambiosExternos);
     BuzonEntrada.instancia.dejar(_alEntrar);
+    _avisos?.porAbrir.removeListener(_abrirRecordatorioPulsado);
+    _avisos?.removeListener(_ofrecerAvisos);
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_teclaSinFoco);
     _focoPantalla.dispose();
@@ -419,6 +443,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         // aplicación, aunque se perdiera algún aviso del sistema.
         unawaited(c.traerCambiosExternos(completo: true));
         _sincronizacion.alVolver();
+        unawaited(_avisos?.reanudar());
       // Una ventana de escritorio minimizada sigue comprobando.
       case AppLifecycleState.paused:
         _sincronizacion.alOcultar();
@@ -820,16 +845,27 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     );
   }
 
-  void _crearNota({String? enCarpeta, String? titulo, String contenido = ''}) {
+  /// Con [plantilla], que es una nota, la nueva empieza como ella.
+  void _crearNota({
+    String? enCarpeta,
+    String? titulo,
+    String contenido = '',
+    String? plantilla,
+  }) {
     _cambiarModulo('notas');
     _estructura.currentState?.closeDrawer();
     if (enCarpeta != null) c.desplegarCarpeta(enCarpeta);
-    final nota = c.crearNota(
-      titulo: titulo,
-      contenido: contenido,
-      enCarpeta: enCarpeta,
-      conPlantilla: true,
-    );
+    final copia = plantilla == null
+        ? null
+        : c.crearNotaDePlantilla(plantilla, enCarpeta: enCarpeta);
+    final nota =
+        copia ??
+        c.crearNota(
+          titulo: titulo,
+          contenido: contenido,
+          enCarpeta: enCarpeta,
+          conPlantilla: true,
+        );
     // Se crea para escribir: lo primero que se teclee va al cuerpo.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
@@ -999,6 +1035,7 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
         _seccionOpciones = 'apariencia';
       }
       _modulo = modulo;
+      _diaCalendario = null;
       if (modulo != 'notas') _sinDistracciones = false;
     });
   }
@@ -1094,17 +1131,27 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
     ),
   ];
 
-  /// Plantillas de los plugins importados.
+  /// Las plantillas propias, que son notas, y las de los plugins importados.
   List<Widget> _accionesPlantilla({String? enCarpeta}) {
+    final propias = c.plantillas;
     final plantillas = PluginsInstalados.aportes(
       c.preferencias,
       TipoAporte.plantilla,
     );
-    if (plantillas.isEmpty) return const [];
+    if (propias.isEmpty && plantillas.isEmpty) return const [];
     return [
       SubmenuButton(
-        leadingIcon: const Icon(Icons.extension_outlined, size: 18),
+        key: const Key('crear-con-plantilla'),
+        leadingIcon: const Icon(iconoPlantilla, size: 18),
         menuChildren: [
+          for (final nota in propias)
+            MenuItemButton(
+              key: ValueKey('plantilla-${nota.id}'),
+              onPressed: () =>
+                  _crearNota(enCarpeta: enCarpeta, plantilla: nota.id),
+              child: Text(nota.titulo),
+            ),
+          if (propias.isNotEmpty && plantillas.isNotEmpty) const Divider(),
           for (final (aporte, texto) in plantillas)
             MenuItemButton(
               onPressed: () => _crearNota(
@@ -1167,7 +1214,9 @@ class _EstadoPantallaEspacio extends State<PantallaEspacio>
       alAbrirNota: _abrirEnPosicion,
     ),
     'calendario' when c.calendarioHabilitado => PanelCalendario(
+      key: ValueKey('calendario-$_diaCalendario'),
       controlador: c,
+      dia: _diaCalendario,
       gestor: _calendario,
       alAbrirAjustes: () => _abrirOpciones('calendario'),
     ),

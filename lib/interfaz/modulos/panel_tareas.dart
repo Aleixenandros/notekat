@@ -1,11 +1,14 @@
 // ignore_for_file: deprecated_member_use
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 
 import '../../aplicacion/controlador_boveda.dart';
+import '../../dominio/plazo_tarea.dart';
 import '../../dominio/tarea.dart';
 import '../../idiomas/gestor_idiomas.dart';
 import '../componentes/dialogo_texto.dart';
 import '../componentes/elementos_comunes.dart';
+import '../componentes/recordatorios.dart';
 import '../componentes/selector_espacio.dart';
 import '../tema_aplicacion.dart';
 
@@ -18,6 +21,8 @@ class PanelTareas extends StatefulWidget {
 
 class _EstadoPanelTareas extends State<PanelTareas> {
   String _filtro = 'todas';
+  bool _porFecha = false;
+
   Future<void> _anadir({String? padre}) async {
     final titulo = await showDialog<String>(
       context: context,
@@ -26,6 +31,62 @@ class _EstadoPanelTareas extends State<PanelTareas> {
       ),
     );
     if (titulo != null) widget.controlador.anadirTarea(titulo, padre: padre);
+  }
+
+  Future<void> _recordar(Tarea tarea) async {
+    final elegido = await elegirRecordatorio(
+      context,
+      actual: tarea.recordatorio,
+      vencimiento: tarea.vencimiento,
+    );
+    if (elegido == null || !mounted) return;
+    if (!elegido.isAfter(DateTime.now())) {
+      mostrarAviso(context, t('Esa hora ya ha pasado.'));
+      return;
+    }
+    widget.controlador.recordarTarea(tarea.id, elegido);
+    await comprobarAvisos(context);
+  }
+
+  /// La fecha más próxima de lo que queda por hacer en ella, para que una
+  /// subtarea de hoy no se pierda dentro de una tarea sin fecha. Sin
+  /// vencimiento, cuenta el día en que avisa.
+  static DateTime? _proxima(Tarea tarea) {
+    DateTime? primera;
+    void visitar(Tarea tarea) {
+      if (tarea.completada) return;
+      final fecha = tarea.vencimiento ?? tarea.recordatorio;
+      if (fecha != null && (primera == null || fecha.isBefore(primera!))) {
+        primera = fecha;
+      }
+      tarea.subtareas.forEach(visitar);
+    }
+
+    visitar(tarea);
+    return primera;
+  }
+
+  static Map<PlazoTarea, List<Tarea>> _agrupar(List<Tarea> tareas) {
+    final grupos = {for (final plazo in PlazoTarea.values) plazo: <Tarea>[]};
+    final hoy = DateTime.now();
+    for (final tarea in tareas) {
+      final plazo = PlazoTarea.de(
+        hoy: hoy,
+        fin: _proxima(tarea),
+        completada: tarea.completada,
+      );
+      grupos[plazo]!.add(tarea);
+    }
+    for (final grupo in grupos.values) {
+      mergeSort(
+        grupo,
+        compare: (a, b) {
+          final fa = _proxima(a), fb = _proxima(b);
+          return fa == null || fb == null ? 0 : fa.compareTo(fb);
+        },
+      );
+    }
+    return grupos..removeWhere((_, tareas) => tareas.isEmpty);
   }
 
   @override
@@ -106,25 +167,35 @@ class _EstadoPanelTareas extends State<PanelTareas> {
           ],
         ),
         const SizedBox(height: 24),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: [
-              for (final entrada in {
-                'todas': 'Todas',
-                'pendientes': 'Pendientes',
-                'completadas': 'Completadas',
-              }.entries)
-                ButtonSegment(
-                  value: entrada.key,
-                  label: Text(t(entrada.value)),
-                ),
-            ],
-            selected: {_filtro},
-            onSelectionChanged: (valor) =>
-                setState(() => _filtro = valor.first),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                for (final entrada in {
+                  'todas': 'Todas',
+                  'pendientes': 'Pendientes',
+                  'completadas': 'Completadas',
+                }.entries)
+                  ButtonSegment(
+                    value: entrada.key,
+                    label: Text(t(entrada.value)),
+                  ),
+              ],
+              selected: {_filtro},
+              onSelectionChanged: (valor) =>
+                  setState(() => _filtro = valor.first),
+            ),
+            FilterChip(
+              key: const Key('agrupar-por-fecha'),
+              label: Text(t('Agrupar por fecha')),
+              selected: _porFecha,
+              onSelected: (valor) => setState(() => _porFecha = valor),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
         if (tareas.isEmpty)
@@ -135,19 +206,34 @@ class _EstadoPanelTareas extends State<PanelTareas> {
               mensaje: t('No hay tareas en esta vista.'),
             ),
           ),
-        for (final tarea in tareas)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
-                child: _fila(tarea, 0),
+        if (!_porFecha)
+          for (final tarea in tareas) _tarjeta(tarea)
+        else
+          for (final grupo in _agrupar(tareas).entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+              child: Text(
+                '${t(grupo.key.nombre)} · ${grupo.value.length}',
+                style: TemaAplicacion.tituloApartado.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
             ),
-          ),
+            for (final tarea in grupo.value) _tarjeta(tarea),
+          ],
       ],
     );
   }
+
+  Widget _tarjeta(Tarea tarea) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
+        child: _fila(tarea, 0),
+      ),
+    ),
+  );
 
   Widget _fila(Tarea tarea, int nivel) => Column(
     children: [
@@ -196,6 +282,30 @@ class _EstadoPanelTareas extends State<PanelTareas> {
                       ),
                     ),
                   ),
+                if (tarea.recordatorio case final recordatorio?
+                    when !tarea.completada)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      children: [
+                        Icon(
+                          iconoRecordatorio,
+                          size: 13,
+                          color: TemaAplicacion.tenue(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            textoRecordatorio(context, recordatorio),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: TemaAplicacion.tenue(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -221,6 +331,11 @@ class _EstadoPanelTareas extends State<PanelTareas> {
               }
               if (accion == 'quitar_fecha') {
                 widget.controlador.programarTarea(tarea.id, null);
+                return;
+              }
+              if (accion == 'recordatorio') return _recordar(tarea);
+              if (accion == 'quitar_recordatorio') {
+                widget.controlador.recordarTarea(tarea.id, null);
                 return;
               }
               if (accion == 'editar') {
@@ -268,6 +383,15 @@ class _EstadoPanelTareas extends State<PanelTareas> {
                 PopupMenuItem(
                   value: 'quitar_fecha',
                   child: Text(t('Quitar fecha')),
+                ),
+              PopupMenuItem(
+                value: 'recordatorio',
+                child: Text(t('Recordatorio')),
+              ),
+              if (tarea.recordatorio != null)
+                PopupMenuItem(
+                  value: 'quitar_recordatorio',
+                  child: Text(t('Quitar recordatorio')),
                 ),
               PopupMenuItem(value: 'editar', child: Text(t('Editar tarea'))),
               PopupMenuItem(

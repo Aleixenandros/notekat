@@ -1,17 +1,28 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 
+import '../../../dominio/plazo_tarea.dart';
 import '../../../dominio/tarea.dart';
 import '../../../idiomas/gestor_idiomas.dart';
+import '../../../plugins/planificacion/fechas_plan.dart';
 import '../../../plugins/planificacion/plan.dart';
 import '../../componentes/elementos_comunes.dart';
 import '../../componentes/menu_contextual.dart';
 import '../../tema_aplicacion.dart';
 import 'comunes_plan.dart';
 
-enum AgrupacionLista { ninguna, proyecto, estado, prioridad, hito, responsable }
+enum AgrupacionLista {
+  ninguna,
+  fecha,
+  proyecto,
+  estado,
+  prioridad,
+  hito,
+  responsable,
+}
 
 class VistaLista extends StatefulWidget {
   const VistaLista({super.key, required this.datos, required this.alAnadir});
@@ -46,12 +57,36 @@ class _EstadoVistaLista extends State<VistaLista> {
 
   static const _nombres = {
     AgrupacionLista.ninguna: 'Sin agrupar',
+    AgrupacionLista.fecha: 'Fecha',
     AgrupacionLista.proyecto: 'Proyecto',
     AgrupacionLista.estado: 'Estado',
     AgrupacionLista.prioridad: 'Prioridad',
     AgrupacionLista.hito: 'Hito',
     AgrupacionLista.responsable: 'Responsable',
   };
+
+  /// Sin fechas, cuenta el día en que avisa. Una subtarea que no tiene nada
+  /// de eso sigue a la tarea que la contiene.
+  Periodo? _periodo(NodoPlan nodo) {
+    for (final n in [nodo, ...nodo.ascendientes]) {
+      final avisa = n.tarea.recordatorio;
+      final periodo =
+          n.periodoPropio ??
+          (avisa == null ? null : Periodo(Dias.solo(avisa), Dias.solo(avisa)));
+      if (periodo != null) return periodo;
+    }
+    return null;
+  }
+
+  PlazoTarea _plazo(NodoPlan nodo) {
+    final periodo = _periodo(nodo);
+    return PlazoTarea.de(
+      hoy: d.hoy,
+      inicio: periodo?.inicio,
+      fin: periodo?.fin,
+      completada: nodo.tarea.completada,
+    );
+  }
 
   /// Nodos y rótulos en el orden en que se muestran.
   List<Object> get _filas {
@@ -74,6 +109,7 @@ class _EstadoVistaLista extends State<VistaLista> {
     }
 
     String clave(NodoPlan n) => switch (_agrupacion) {
+      AgrupacionLista.fecha => t(_plazo(n).nombre),
       AgrupacionLista.proyecto => d.proyecto(n.proyecto)?.nombre ?? '',
       AgrupacionLista.estado => EstiloPlan.nombreEstado(n.tarea.estadoActual),
       AgrupacionLista.prioridad => EstiloPlan.nombrePrioridad(
@@ -83,6 +119,8 @@ class _EstadoVistaLista extends State<VistaLista> {
       _ => n.tarea.responsable,
     };
     switch (_agrupacion) {
+      case AgrupacionLista.fecha:
+        orden(PlazoTarea.values.map((p) => t(p.nombre)));
       case AgrupacionLista.estado:
         orden(EstadoTarea.values.map(EstiloPlan.nombreEstado));
       case AgrupacionLista.prioridad:
@@ -96,6 +134,21 @@ class _EstadoVistaLista extends State<VistaLista> {
     }
     for (final nodo in d.hojas) {
       (grupos[clave(nodo)] ??= []).add(nodo);
+    }
+    if (_agrupacion == AgrupacionLista.fecha) {
+      for (final grupo in grupos.values) {
+        // Lo que antes vence, arriba; el mismo día, lo más urgente.
+        mergeSort(
+          grupo,
+          compare: (a, b) {
+            final fa = _periodo(a)?.fin, fb = _periodo(b)?.fin;
+            final dias = fa == null || fb == null ? 0 : fa.compareTo(fb);
+            return dias != 0
+                ? dias
+                : b.tarea.prioridad.index.compareTo(a.tarea.prioridad.index);
+          },
+        );
+      }
     }
     final vacio = switch (_agrupacion) {
       AgrupacionLista.proyecto => 'Sin proyecto',

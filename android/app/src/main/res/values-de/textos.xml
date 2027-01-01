@@ -2,6 +2,9 @@
 <resources>
     <string name="nota_nueva">Neue Notiz</string>
     <string name="nota_hoy">Heutige Notiz</string>
-    <string name="widget_descripcion">Erstellt eine Notiz oder öffnet die heutige.</string>
+    <string name="widget_descripcion">Erstellt eine Notiz, öffnet die heutige und zeigt deine Erinnerungen und neuesten Notizen.</string>
+    <string name="widget_recordatorios">Nächste Erinnerungen</string>
+    <string name="widget_recientes">Neueste Notizen</string>
+    <string name="widget_vacio">Hier erscheinen deine nächsten Erinnerungen und neuesten Notizen.</string>
     <string name="guardar_en_notekat">In Notekat speichern</string>
 </resources>

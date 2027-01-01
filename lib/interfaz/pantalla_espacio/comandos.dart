@@ -91,6 +91,12 @@ extension _ComandosPantalla on _EstadoPantallaEspacio {
         _crearNota,
         atajo: 'Ctrl/Cmd+N',
       ),
+      for (final plantilla in c.plantillas)
+        ComandoPaleta(
+          iconoPlantilla,
+          t('Nueva nota con «{plantilla}»', {'plantilla': plantilla.titulo}),
+          () => _crearNota(plantilla: plantilla.id),
+        ),
       comando(
         Icons.today_outlined,
         'Nota de hoy',
@@ -131,6 +137,13 @@ extension _ComandosPantalla on _EstadoPantallaEspacio {
           nota.favorita ? Icons.star : Icons.star_border,
           nota.favorita ? 'Quitar de favoritas' : 'Añadir a favoritas',
           () => c.alternarFavorita(nota.id),
+        ),
+        comando(
+          iconoPlantilla,
+          nota.plantilla
+              ? 'Dejar de usar como plantilla'
+              : 'Usar como plantilla',
+          () => _alternarPlantilla(nota),
         ),
         comando(
           Icons.drive_file_move_outline,

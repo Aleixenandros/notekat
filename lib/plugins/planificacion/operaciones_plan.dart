@@ -2,6 +2,12 @@ import '../../dominio/tarea.dart';
 import 'fechas_plan.dart';
 import 'plan.dart';
 
+typedef FechasTarea = ({
+  DateTime? inicio,
+  DateTime? fin,
+  DateTime? recordatorio,
+});
+
 /// Cambios sobre el árbol de tareas. Reciben las raíces y devuelven otras.
 abstract final class OperacionesPlan {
   /// Aplica [cambio] a una tarea y ajusta las que la contienen.
@@ -159,6 +165,9 @@ abstract final class OperacionesPlan {
             vencimiento: t.vencimiento == null
                 ? null
                 : Dias.sumar(Dias.solo(t.vencimiento!), dias),
+            recordatorio: t.recordatorio == null
+                ? null
+                : Dias.sumarConHora(t.recordatorio!, dias),
           ),
         );
 
@@ -227,16 +236,18 @@ abstract final class OperacionesPlan {
   }
 
   /// Fechas actuales, para poder recuperarlas con [restaurarFechas].
-  static Map<String, ({DateTime? inicio, DateTime? fin})> fechas(
-    List<Tarea> tareas,
-  ) => {
+  static Map<String, FechasTarea> fechas(List<Tarea> tareas) => {
     for (final nodo in Plan(tareas).nodos)
-      nodo.id: (inicio: nodo.tarea.inicio, fin: nodo.tarea.vencimiento),
+      nodo.id: (
+        inicio: nodo.tarea.inicio,
+        fin: nodo.tarea.vencimiento,
+        recordatorio: nodo.tarea.recordatorio,
+      ),
   };
 
   static List<Tarea> restaurarFechas(
     List<Tarea> tareas,
-    Map<String, ({DateTime? inicio, DateTime? fin})> fechas,
+    Map<String, FechasTarea> fechas,
   ) => [
     for (final tarea in tareas)
       _todas(tarea, (t) {
@@ -247,6 +258,8 @@ abstract final class OperacionesPlan {
           quitarInicio: previas.inicio == null,
           vencimiento: previas.fin,
           quitarVencimiento: previas.fin == null,
+          recordatorio: previas.recordatorio,
+          quitarRecordatorio: previas.recordatorio == null,
         );
       }),
   ];
@@ -376,7 +389,9 @@ abstract final class OperacionesPlan {
     DateTime hoy,
   ) {
     if (tarea.repeticion == RepeticionTarea.ninguna) return null;
-    final referencia = Dias.solo(tarea.vencimiento ?? tarea.inicio ?? hoy);
+    final referencia = Dias.solo(
+      tarea.vencimiento ?? tarea.inicio ?? tarea.recordatorio ?? hoy,
+    );
     DateTime tras(int veces) => switch (tarea.repeticion) {
       RepeticionTarea.diaria => Dias.sumar(referencia, veces),
       RepeticionTarea.semanal => Dias.sumar(referencia, 7 * veces),
@@ -391,7 +406,9 @@ abstract final class OperacionesPlan {
     }
     final dias = Dias.entre(referencia, tras(veces));
     final copia = desplazar(duplicar(tarea, nuevoId), dias);
-    return tarea.vencimiento == null && tarea.inicio == null
+    return tarea.vencimiento == null &&
+            tarea.inicio == null &&
+            tarea.recordatorio == null
         ? copia.copiar(vencimiento: tras(veces))
         : copia;
   }

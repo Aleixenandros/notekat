@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El símbolo de Notekat para los avisos: el sistema solo usa su silueta. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="860"
+    android:viewportHeight="860">
+    <group
+        android:translateX="-194"
+        android:translateY="-203.5">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M280,294 Q280,269 301,278 Q306,281 312,288 L426,423 H822 L938,289 Q949,273 961,277 Q968,282 968,294 V778 C968,905 865,992 738,992 H510 C383,992 280,905 280,778 Z M439.1,601.3 L556.1,688.3 A27,27 0 0,1 556.1,731.7 L439.1,818.7 A27,27 0 0,1 406.9,775.3 L494.7,710 L406.9,644.7 A27,27 0 0,1 439.1,601.3 Z M642,770 H826 A27,27 0 0,1 826,824 H642 A27,27 0 0,1 642,770 Z" />
+    </group>
+</vector>
